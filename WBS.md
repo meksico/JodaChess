@@ -10,23 +10,23 @@
 ## 0. Project Executive Summary Card
 
 > **Project:** `JodaChess` · **Archetype:** `fullstack-web` · **Status:** `ACTIVE` · **Milestone:** `v0.1.0`  
-> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-11-29 17:25 UTC`
+> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-11-29 17:47 UTC`
 
 | Delivery & Velocity | Value | PM / PO Health Score | Value | Band |
 | :--- | :--- | :--- | :---: | :---: |
-| **Progress (`SP`)** | `█▌░░░░░░░░` `16.9%` (`11 / 65 SP` · `3/14` stories) | **Value Delivery Ratio (`VDR`)** | `83.4%` | `GREEN` |
-| **Active Speed** | `6.7 min/SP` (`8.96 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `14.6%` | `GREEN` |
-| **Unit Economics** | Pure `~$0.31/SP` · Loaded TCO `~$0.53/SP` | **Rework Ratio (`RWR`)** | `3.5%` | `GREEN` |
-| **Total Spend (TCO)** | `10.77M` tok (`807k/9.78M/182k`) · `~$5.86` · Cache `92.4%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
-| **Remaining Forecast** | ~6.0h · ~$28.78 | **Calibration Source** | `Local (3 stories)` | `RED` |
+| **Progress (`SP`)** | `██▌░░░░░░░` `24.6%` (`16 / 65 SP` · `4/14` stories) | **Value Delivery Ratio (`VDR`)** | `80.2%` | `GREEN` |
+| **Active Speed** | `5.6 min/SP` (`10.78 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `13.1%` | `GREEN` |
+| **Unit Economics** | Pure `~$0.37/SP` · Loaded TCO `~$0.53/SP` | **Rework Ratio (`RWR`)** | `9.5%` | `GREEN` |
+| **Total Spend (TCO)** | `16.19M` tok (`1.31M/14.65M/228k`) · `~$8.47` · Cache `91.8%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
+| **Remaining Forecast** | ~4.6h · ~$25.93 | **Calibration Source** | `Local (4 stories)` | `RED` |
 
 | Cost Decomposition Bucket | Absolute Tokens | API-Eq. USD | Share (`%`) | Distribution | Band |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `7.15M` | `~$4.00` | `68.3%` | `███████░░░` | `RED` |
-| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `1.42M` | `~$0.88` | `15.1%` | `█▌░░░░░░░░` | `RED` |
-| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `319k` | `~$0.12` | `2.0%` | `░░░░░░░░░░` | `GREEN` |
-| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `1.88M` | `~$0.86` | `14.6%` | `█▌░░░░░░░░` | `GREEN` |
-| **Total Project TCO (`Direct + Overhead`)** | **`10.77M`** | **`~$5.86`** | `100.0%` | `██████████` | **`RED`** |
+| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `9.40M` | `~$5.02` | `59.3%` | `██████░░░░` | `RED` |
+| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `2.73M` | `~$1.77` | `20.9%` | `██░░░░░░░░` | `RED` |
+| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `1.48M` | `~$0.57` | `6.7%` | `▌░░░░░░░░░` | `GREEN` |
+| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `2.58M` | `~$1.11` | `13.1%` | `█▌░░░░░░░░` | `GREEN` |
+| **Total Project TCO (`Direct + Overhead`)** | **`16.19M`** | **`~$8.47`** | `100.0%` | `██████████` | **`RED`** |
 <!-- WBS-SUMMARY-CARD:END -->
 
 ---
