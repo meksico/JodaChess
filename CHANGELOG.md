@@ -2,6 +2,15 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.4] - 2026-11-29
+
+### Added
+- Integrated `chess.js` (`1.4.0`) and Stockfish 19 (`19.0.1` `lite-single` WASM) in a dedicated Web Worker (`frontend/src/engine/stockfishWorker.ts`) via `ChessEnginePort` (`frontend/src/ports/chessEnginePort.ts`) with zero COOP/COEP headers (`#10`).
+- Added automated asset sync script (`frontend/scripts/sync-stockfish.mjs`) copying `stockfish-19-lite-single.js` and `.wasm` into gitignored `frontend/public/engine/` on `postinstall`, `predev`, `prebuild`, and `prepreview` (`#10`).
+- Implemented pure UCI parser (`frontend/src/domain/uciParser.ts`) and deterministic tactical facts & Static Exchange Evaluation (SEE) analyzer (`frontend/src/domain/tacticalFacts.ts`) computing `hangingSquares`, `attackerDefenderMap`, `cpDelta`, `motif`, fork targets, SVG arrows, and FastAPI `TacticalFacts` payloads (`#10`).
+- Wired live Material Balance, live Attacker vs. Defender inspection pill, and asynchronous Web Worker `Hint` analysis into `PlayArenaShell.tsx` with EN/UK localization (`#10`).
+- Added Vitest suites for UCI parsing, tactical math across starting position + all 5 Academy Etudes, and worker lifecycle, plus Chromium Playwright E2E verification of the real Stockfish 19 WASM worker (`#10`).
+
 ## [0.1.3] - 2026-11-29
 
 ### Added

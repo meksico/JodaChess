@@ -1,5 +1,12 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  analyzePosition,
+  STANDARD_START_FEN,
+  uciToSan,
+} from '../domain/tacticalFacts';
+import { createStockfishEngine } from '../engine/stockfishWorker';
 import { useDismissibleOverlay } from '../hooks/useDismissibleOverlay';
+import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
 import { ETUDE_IDS, type AppRoute, type EtudeId, type SparringLevel } from '../shared/routes';
@@ -21,15 +28,12 @@ interface PlayArenaShellProps {
   onNotify: (message: string) => void;
 }
 
-interface BoardSquare {
-  coord: string;
-  isLight: boolean;
-  glyph: string | null;
-  pieceColor: 'w' | 'b' | null;
-  value: number;
-}
-
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
+const RANKS = [8, 7, 6, 5, 4, 3, 2, 1] as const;
+const BOARD_COORDS: readonly string[] = RANKS.flatMap((rank) =>
+  FILES.map((file) => `${file}${rank}`),
+);
+
 const PIECE_GLYPHS: Record<string, string> = {
   K: '♔',
   Q: '♕',
@@ -44,60 +48,6 @@ const PIECE_GLYPHS: Record<string, string> = {
   n: '♞',
   p: '♟',
 };
-const PIECE_VALUES: Record<string, number> = {
-  k: 0,
-  q: 9,
-  r: 5,
-  b: 3,
-  n: 3,
-  p: 1,
-};
-
-const STANDARD_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-
-function parseFenBoard(fen: string): BoardSquare[] {
-  const boardPart = fen.split(' ')[0] ?? STANDARD_FEN.split(' ')[0];
-  const ranks = boardPart.split('/');
-  const squares: BoardSquare[] = [];
-
-  for (let rIdx = 0; rIdx < 8; rIdx += 1) {
-    const rankStr = ranks[rIdx] ?? '8';
-    const rankNum = 8 - rIdx;
-    let fileIdx = 0;
-
-    for (const ch of rankStr) {
-      if (fileIdx >= 8) {
-        break;
-      }
-      const emptyCount = Number(ch);
-      if (Number.isInteger(emptyCount) && emptyCount >= 1 && emptyCount <= 8) {
-        for (let k = 0; k < emptyCount && fileIdx < 8; k += 1) {
-          const coord = `${FILES[fileIdx]}${rankNum}`;
-          squares.push({
-            coord,
-            isLight: (rIdx + fileIdx) % 2 === 0,
-            glyph: null,
-            pieceColor: null,
-            value: 0,
-          });
-          fileIdx += 1;
-        }
-      } else {
-        const coord = `${FILES[fileIdx]}${rankNum}`;
-        const isWhite = ch === ch.toUpperCase();
-        squares.push({
-          coord,
-          isLight: (rIdx + fileIdx) % 2 === 0,
-          glyph: PIECE_GLYPHS[ch] ?? null,
-          pieceColor: isWhite ? 'w' : 'b',
-          value: PIECE_VALUES[ch.toLowerCase()] ?? 0,
-        });
-        fileIdx += 1;
-      }
-    }
-  }
-  return squares;
-}
 
 export function PlayArenaShell({
   t,
@@ -116,11 +66,24 @@ export function PlayArenaShell({
   const [aidsOpen, setAidsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+  const [isAnalyzingHint, setIsAnalyzingHint] = useState(false);
 
   const aidsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const aidsPopoverRef = useRef<HTMLDivElement | null>(null);
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<ChessEnginePort | null>(null);
+  const hintRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      engineRef.current?.terminate();
+      engineRef.current = null;
+    };
+  }, []);
 
   const closeAids = useCallback(() => setAidsOpen(false), []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
@@ -140,8 +103,74 @@ export function PlayArenaShell({
   });
 
   const activeFen =
-    route.mode === 'etude' ? t.etudes[route.id].fen : STANDARD_FEN;
-  const squares = useMemo(() => parseFenBoard(activeFen), [activeFen]);
+    route.mode === 'etude' ? t.etudes[route.id].fen : STANDARD_START_FEN;
+  const tacticalSummary = useMemo(() => analyzePosition(activeFen), [activeFen]);
+  const squares = useMemo(
+    () =>
+      BOARD_COORDS.map((coord, index) => {
+        const row = Math.floor(index / 8);
+        const col = index % 8;
+        const control = tacticalSummary.attackerDefenderMap[coord];
+        const occupant = control?.occupant ?? null;
+        const glyphKey = occupant
+          ? occupant.color === 'w'
+            ? occupant.type.toUpperCase()
+            : occupant.type
+          : null;
+        return {
+          coord,
+          isLight: (row + col) % 2 === 0,
+          glyph: glyphKey ? PIECE_GLYPHS[glyphKey] ?? null : null,
+          pieceColor: occupant?.color ?? null,
+          value: occupant?.value ?? 0,
+        };
+      }),
+    [tacticalSummary],
+  );
+  const selectedControl = selectedSquare
+    ? tacticalSummary.attackerDefenderMap[selectedSquare] ?? null
+    : null;
+  const materialText = t.formatMaterialBalance(tacticalSummary.materialBalance);
+  const materialRatioPct = Math.max(
+    8,
+    Math.min(92, 50 + tacticalSummary.materialBalance * 5),
+  );
+
+  const handleHintClick = async () => {
+    if (isAnalyzingHint) {
+      return;
+    }
+    const reqId = hintRequestIdRef.current + 1;
+    hintRequestIdRef.current = reqId;
+    setIsAnalyzingHint(true);
+    try {
+      if (!engineRef.current) {
+        engineRef.current = createStockfishEngine();
+      }
+      const result = await engineRef.current.analyze({
+        fen: activeFen,
+        depth: 6,
+        multiPv: 2,
+      });
+      if (!mountedRef.current || hintRequestIdRef.current !== reqId) {
+        return;
+      }
+      if (!result.bestMove) {
+        onNotify(t.toasts.engineNoMoves);
+        return;
+      }
+      const bestSan = uciToSan(activeFen, result.bestMove);
+      onNotify(t.toasts.engineHint(bestSan, result.bestMove));
+    } catch {
+      if (mountedRef.current && hintRequestIdRef.current === reqId) {
+        onNotify(t.toasts.engineError);
+      }
+    } finally {
+      if (mountedRef.current && hintRequestIdRef.current === reqId) {
+        setIsAnalyzingHint(false);
+      }
+    }
+  };
 
   const currentScenarioValue =
     route.mode === 'etude' ? route.id : 'sparring';
@@ -201,13 +230,16 @@ export function PlayArenaShell({
           </select>
 
           <div
-            aria-label={t.materialLabel}
+            aria-label={materialText}
             className="flex min-w-0 items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-100"
           >
             <span className="inline-block h-1.5 w-6 overflow-hidden rounded-full bg-slate-950">
-              <span className="block h-full w-1/2 bg-emerald-500" />
+              <span
+                className="block h-full bg-emerald-500 transition-[width] duration-200"
+                style={{ width: `${materialRatioPct}%` }}
+              />
             </span>
-            <span className="truncate">{t.materialLabel}</span>
+            <span className="truncate">{materialText}</span>
           </div>
 
           <button
@@ -312,13 +344,19 @@ export function PlayArenaShell({
             })}
           </div>
 
-          {visualAids.ad && selectedSquare && (
+          {visualAids.ad && selectedControl && (
             <div
               id={ANCHORS.playArenaAdPill}
               role="status"
-              className="absolute bottom-1.5 left-1/2 z-10 -translate-x-1/2 rounded-full border border-sky-400 bg-slate-950/95 px-2.5 py-1 text-[10px] font-bold whitespace-nowrap text-slate-100 shadow-lg"
+              className="absolute bottom-1.5 left-1/2 z-10 max-w-[calc(100%-0.5rem)] -translate-x-1/2 truncate rounded-full border border-sky-400 bg-slate-950/95 px-2.5 py-1 text-[10px] font-bold whitespace-nowrap text-slate-100 shadow-lg"
             >
-              {selectedSquare}: {t.adPillSample}
+              {t.formatAdPill(
+                selectedControl.square,
+                selectedControl.attackers,
+                selectedControl.defenders,
+                selectedControl.tradeOutcome,
+                selectedControl.netTradeValue,
+              )}
             </div>
           )}
         </div>
@@ -461,8 +499,12 @@ export function PlayArenaShell({
         >
           <button
             type="button"
-            onClick={() => onNotify(t.toasts.coachScaffoldHint)}
-            className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
+            aria-busy={isAnalyzingHint}
+            disabled={isAnalyzingHint}
+            onClick={() => {
+              void handleHintClick();
+            }}
+            className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-60"
           >
             {t.hintBtn}
           </button>

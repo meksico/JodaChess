@@ -1,3 +1,4 @@
+import type { TradeOutcome } from '../domain/chessTypes';
 import type { EtudeId, RouteNoticeKey } from './routes';
 import type { Lang, Persona, VisualAidsState } from './types';
 
@@ -23,6 +24,14 @@ export interface CopyDictionary {
   scenarioAria: string;
   sparringOption: string;
   materialLabel: string;
+  formatMaterialBalance: (balance: number) => string;
+  formatAdPill: (
+    square: string,
+    attackers: number,
+    defenders: number,
+    outcome: TradeOutcome,
+    netTradeValue: number,
+  ) => string;
   visualAidsSettings: string;
   aidsBtn: string;
   aidsTitle: string;
@@ -87,6 +96,9 @@ export interface CopyDictionary {
     levelChanged: (level: number) => string;
     pulseSubmitted: string;
     coachScaffoldHint: string;
+    engineHint: (moveSan: string | null, moveUci: string) => string;
+    engineNoMoves: string;
+    engineError: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -113,6 +125,29 @@ export const COPY: Record<Lang, CopyDictionary> = {
     scenarioAria: 'Select Mode or Etude',
     sparringOption: 'Mode B: Street Sparring (Standard)',
     materialLabel: 'Even (0)',
+    formatMaterialBalance: (balance) => {
+      if (balance > 0) {
+        return `You +${balance}`;
+      }
+      if (balance < 0) {
+        return `Coach +${Math.abs(balance)}`;
+      }
+      return 'Even (0)';
+    },
+    formatAdPill: (square, attackers, defenders, outcome, netTradeValue) => {
+      const outcomeLabels: Record<TradeOutcome, string> = {
+        safe: 'Safe',
+        free_capture: 'Free capture',
+        winning_capture: 'Winning capture',
+        even_trade: 'Even trade',
+        losing_capture: 'Losing capture',
+      };
+      const deltaSuffix =
+        netTradeValue !== 0
+          ? ` (${netTradeValue > 0 ? `+${netTradeValue}` : netTradeValue})`
+          : '';
+      return `${square}: ${attackers}A vs ${defenders}D · ${outcomeLabels[outcome]}${deltaSuffix}`;
+    },
     visualAidsSettings: 'Visual Aids Settings',
     aidsBtn: 'Aids',
     aidsTitle: 'Beginner Visual Aids',
@@ -222,6 +257,10 @@ export const COPY: Record<Lang, CopyDictionary> = {
       levelChanged: (level) => `Sparring difficulty set to Lv${level}.`,
       pulseSubmitted: '5-second session pulse saved!',
       coachScaffoldHint: 'Engine & live move worker will activate in the next milestone (#10).',
+      engineHint: (moveSan, moveUci) =>
+        moveSan ? `Hint: ${moveSan} (${moveUci})` : `Hint: ${moveUci}`,
+      engineNoMoves: 'No legal moves available in this position.',
+      engineError: 'Engine hint failed — please try again.',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -250,6 +289,29 @@ export const COPY: Record<Lang, CopyDictionary> = {
     scenarioAria: 'Обрати режим або етюд',
     sparringOption: 'Режим B: Вуличний спаринг (Стандарт)',
     materialLabel: 'Рівно (0)',
+    formatMaterialBalance: (balance) => {
+      if (balance > 0) {
+        return `Ви +${balance}`;
+      }
+      if (balance < 0) {
+        return `Тренер +${Math.abs(balance)}`;
+      }
+      return 'Рівно (0)';
+    },
+    formatAdPill: (square, attackers, defenders, outcome, netTradeValue) => {
+      const outcomeLabels: Record<TradeOutcome, string> = {
+        safe: 'Безпечно',
+        free_capture: 'Вільне взяття',
+        winning_capture: 'Вигідне взяття',
+        even_trade: 'Рівний розмін',
+        losing_capture: 'Програшне взяття',
+      };
+      const deltaSuffix =
+        netTradeValue !== 0
+          ? ` (${netTradeValue > 0 ? `+${netTradeValue}` : netTradeValue})`
+          : '';
+      return `${square}: ${attackers}А vs ${defenders}З · ${outcomeLabels[outcome]}${deltaSuffix}`;
+    },
     visualAidsSettings: 'Налаштування підказок',
     aidsBtn: 'Підказки',
     aidsTitle: 'Візуальні підказки новачка',
@@ -359,6 +421,10 @@ export const COPY: Record<Lang, CopyDictionary> = {
       levelChanged: (level) => `Складність спарингу змінено на Lv${level}.`,
       pulseSubmitted: '5-секундний відгук збережено!',
       coachScaffoldHint: 'Рушій та живі ходи активуються у наступній історії (#10).',
+      engineHint: (moveSan, moveUci) =>
+        moveSan ? `Підказка: ${moveSan} (${moveUci})` : `Підказка: ${moveUci}`,
+      engineNoMoves: 'У цій позиції немає легальних ходів.',
+      engineError: 'Помилка рушія підказки — спробуйте ще раз.',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

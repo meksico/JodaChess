@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.3
+**Version:** 0.1.4
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -135,6 +135,7 @@
 | `0.1.1` | 2026-11-29 | Eugene + Antigravity | Audit refinement: added `REQ-VIS-006`, `REQ-COACH-006`, `REQ-UX-007`, `REQ-FDBK-001` (`Harder` chip + FEN), Section 2.9 exact calibrator/5D formulas, and Appendix A canonical chess-legal etude FENs. |
 | `0.1.2` | 2026-11-29 | Eugene + Antigravity | Story `#6`: Scaffolded typed FastAPI hexagonal backend (`backend/src/jodachess/`), `AuthPort`/`StoragePort`/`CoachPort`, offline local adapters (`DevAuthAdapter`, `InMemoryStorageAdapter`, `DeterministicCoachAdapter`), `/api/health` runtime & dependency diagnostics, and `scripts/quality_check.py`. |
 | `0.1.3` | 2026-11-29 | Eugene + Antigravity | Story `#7`: Scaffolded React/TypeScript/Tailwind CSS v4 landscape-only PWA (`frontend/`), centralized BEM anchors (`anchors.ts`), view-scoped deep-link router (`routes.ts`), mobile portrait guard (`<= 900px`), accessible popovers & `role="status"` toasts, `eslint-plugin-jsx-a11y` strict mode, Vitest, and multi-viewport Playwright E2E suite. |
+| `0.1.4` | 2026-11-29 | Eugene + Antigravity | Story `#10`: Integrated `chess.js` + Stockfish 19 `lite-single` WASM Web Worker (`frontend/src/engine/stockfishWorker.ts`), UCI parser (`uciParser.ts`), deterministic tactical facts & SEE analyzer (`tacticalFacts.ts`), COOP/COEP-free asset sync (`sync-stockfish.mjs`), live Material Balance & A/D pill wiring, and Vitest + Playwright WASM worker tests. |
 
 ---
 

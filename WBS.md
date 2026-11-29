@@ -34,11 +34,11 @@
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
 1. **Active Target (`READY` — Next Up):**
-   - [`#10`](https://github.com/meksico/JodaChess/issues/10) — **`[STORY]` Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer** (`5 SP`, `P0`)
-2. **Queued (`BACKLOG`):**
    - [`#11`](https://github.com/meksico/JodaChess/issues/11) — **`[STORY]` Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow** (`3 SP`, `P0`)
+2. **Queued (`BACKLOG`):**
+   - [`#13`](https://github.com/meksico/JodaChess/issues/13) — **`[STORY]` Build Landscape Board UI with Piece Values, Danger Halos, SVG Arrows & A/D Pill** (`8 SP`, `P0`)
 3. **Last Completed (`DONE`):**
-   - [`#7`](https://github.com/meksico/JodaChess/issues/7) — **`[STORY]` Scaffold React/TS/Tailwind PWA, BEM Anchors, Deep-Link Routes & Landscape Guard** (`5 SP`, `P0`)
+   - [`#10`](https://github.com/meksico/JodaChess/issues/10) — **`[STORY]` Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer** (`5 SP`, `P0`)
 
 ---
 
@@ -63,8 +63,8 @@
 | [`#7`](https://github.com/meksico/JodaChess/issues/7) | Scaffold React/TS/Tailwind PWA, BEM Anchors, Deep-Link Routes & Landscape Guard *(Parent: #5)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
 | [`#8`](https://github.com/meksico/JodaChess/issues/8) | **[EPIC] Playable Chess Arena, Beginner Visual Aids & Curated Academy Etudes** | Epic | P0 - Critical | Σ 21 | READY | — | v0.1.0 |
 | [`#9`](https://github.com/meksico/JodaChess/issues/9) | **[FEAT] Client-Side Chess Engine & Beginner-Friendly Sparring Calibrator** *(Parent: #8)* | Feature | P0 - Critical | Σ 8 | READY | — | v0.1.0 |
-| [`#10`](https://github.com/meksico/JodaChess/issues/10) | Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer *(Parent: #9)* | Story | P0 - Critical | 5 | READY | — | v0.1.0 |
-| [`#11`](https://github.com/meksico/JodaChess/issues/11) | Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow *(Parent: #9)* | Story | P0 - Critical | 3 | BACKLOG | — | v0.1.0 |
+| [`#10`](https://github.com/meksico/JodaChess/issues/10) | Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer *(Parent: #9)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
+| [`#11`](https://github.com/meksico/JodaChess/issues/11) | Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow *(Parent: #9)* | Story | P0 - Critical | 3 | READY | — | v0.1.0 |
 | [`#12`](https://github.com/meksico/JodaChess/issues/12) | **[FEAT] Full Beginner Assist Pack & 5 Curated Academy Etudes** *(Parent: #8)* | Feature | P0 - Critical | Σ 13 | BACKLOG | — | v0.1.0 |
 | [`#13`](https://github.com/meksico/JodaChess/issues/13) | Build Landscape Board UI with Piece Values, Danger Halos, SVG Arrows & A/D Pill *(Parent: #12)* | Story | P0 - Critical | 8 | BACKLOG | — | v0.1.0 |
 | [`#14`](https://github.com/meksico/JodaChess/issues/14) | Implement 5 Curated Academy Taste-Test Etudes & Web Audio Feedback *(Parent: #12)* | Story | P1 - High | 5 | BACKLOG | — | v0.1.0 |

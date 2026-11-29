@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.3`)
+# Architecture — JodaChess (`v0.1.4`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -65,7 +65,7 @@ flowchart LR
     CR -->|"Grounded Prompt (API Key in Secret/Env)"| GM["Gemini Flash API"]
 ```
 
-- **Server CPU Savings:** Stockfish runs in the browser Web Worker (`$0` backend compute).
+- **Server CPU Savings:** Stockfish runs in the browser Web Worker (`$0` backend compute). We use the single-threaded Stockfish 19 `lite-single` WASM engine (`≈1.8MB`) copied to `/engine/` by `scripts/sync-stockfish.mjs`, avoiding COOP/COEP `SharedArrayBuffer` headers that break Firebase Auth Google Sign-In popups.
 - **Scale Path:** When traffic grows, move `dist/` to Firebase Hosting / Cloud CDN while keeping the exact FastAPI Cloud Run API and Firestore collections unchanged.
 
 ---
