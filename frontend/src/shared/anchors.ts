@@ -17,6 +17,7 @@ export const ANCHORS = {
   coachCorner: 'coach-corner',
   coachCornerHeader: 'coach-corner__header',
   coachCornerFeed: 'coach-corner__feed',
+  coachCornerBlunderAlert: 'coach-corner__blunder-alert',
   coachCornerFooter: 'coach-corner__footer',
   scorecardView: 'scorecard-view',
   scorecardViewRadar: 'scorecard-view__radar',

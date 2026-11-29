@@ -34,11 +34,11 @@
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
 1. **Active Target (`READY` — Next Up):**
-   - [`#11`](https://github.com/meksico/JodaChess/issues/11) — **`[STORY]` Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow** (`3 SP`, `P0`)
-2. **Queued (`BACKLOG`):**
    - [`#13`](https://github.com/meksico/JodaChess/issues/13) — **`[STORY]` Build Landscape Board UI with Piece Values, Danger Halos, SVG Arrows & A/D Pill** (`8 SP`, `P0`)
+2. **Queued (`BACKLOG`):**
+   - [`#14`](https://github.com/meksico/JodaChess/issues/14) — **`[STORY]` Implement 5 Curated Academy Taste-Test Etudes & Web Audio Feedback** (`5 SP`, `P1`)
 3. **Last Completed (`DONE`):**
-   - [`#10`](https://github.com/meksico/JodaChess/issues/10) — **`[STORY]` Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer** (`5 SP`, `P0`)
+   - [`#11`](https://github.com/meksico/JodaChess/issues/11) — **`[STORY]` Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow** (`3 SP`, `P0`)
 
 ---
 
@@ -46,7 +46,7 @@
 
 | Milestone | Scope | Target Outcome | Total SP | Completed SP |
 | --- | --- | --- | --- | --- |
-| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 16 |
+| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 24 |
 
 ---
 
@@ -61,12 +61,12 @@
 | [`#5`](https://github.com/meksico/JodaChess/issues/5) | **[FEAT] Hexagonal FastAPI + React/TS/Tailwind PWA Scaffold & Quality Gates** *(Parent: #1)* | Feature | P0 - Critical | Σ 8 | DONE | — | v0.1.0 |
 | [`#6`](https://github.com/meksico/JodaChess/issues/6) | Scaffold FastAPI Backend, Hexagonal Ports, Local Adapters & `/api/health` Diagnostics *(Parent: #5)* | Story | P0 - Critical | 3 | DONE | — | v0.1.0 |
 | [`#7`](https://github.com/meksico/JodaChess/issues/7) | Scaffold React/TS/Tailwind PWA, BEM Anchors, Deep-Link Routes & Landscape Guard *(Parent: #5)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
-| [`#8`](https://github.com/meksico/JodaChess/issues/8) | **[EPIC] Playable Chess Arena, Beginner Visual Aids & Curated Academy Etudes** | Epic | P0 - Critical | Σ 21 | READY | — | v0.1.0 |
-| [`#9`](https://github.com/meksico/JodaChess/issues/9) | **[FEAT] Client-Side Chess Engine & Beginner-Friendly Sparring Calibrator** *(Parent: #8)* | Feature | P0 - Critical | Σ 8 | READY | — | v0.1.0 |
+| [`#8`](https://github.com/meksico/JodaChess/issues/8) | **[EPIC] Playable Chess Arena, Beginner Visual Aids & Curated Academy Etudes** | Epic | P0 - Critical | Σ 21 | IN PROGRESS | — | v0.1.0 |
+| [`#9`](https://github.com/meksico/JodaChess/issues/9) | **[FEAT] Client-Side Chess Engine & Beginner-Friendly Sparring Calibrator** *(Parent: #8)* | Feature | P0 - Critical | Σ 8 | DONE | — | v0.1.0 |
 | [`#10`](https://github.com/meksico/JodaChess/issues/10) | Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer *(Parent: #9)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
-| [`#11`](https://github.com/meksico/JodaChess/issues/11) | Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow *(Parent: #9)* | Story | P0 - Critical | 3 | READY | — | v0.1.0 |
+| [`#11`](https://github.com/meksico/JodaChess/issues/11) | Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow *(Parent: #9)* | Story | P0 - Critical | 3 | DONE | — | v0.1.0 |
 | [`#12`](https://github.com/meksico/JodaChess/issues/12) | **[FEAT] Full Beginner Assist Pack & 5 Curated Academy Etudes** *(Parent: #8)* | Feature | P0 - Critical | Σ 13 | BACKLOG | — | v0.1.0 |
-| [`#13`](https://github.com/meksico/JodaChess/issues/13) | Build Landscape Board UI with Piece Values, Danger Halos, SVG Arrows & A/D Pill *(Parent: #12)* | Story | P0 - Critical | 8 | BACKLOG | — | v0.1.0 |
+| [`#13`](https://github.com/meksico/JodaChess/issues/13) | Build Landscape Board UI with Piece Values, Danger Halos, SVG Arrows & A/D Pill *(Parent: #12)* | Story | P0 - Critical | 8 | READY | — | v0.1.0 |
 | [`#14`](https://github.com/meksico/JodaChess/issues/14) | Implement 5 Curated Academy Taste-Test Etudes & Web Audio Feedback *(Parent: #12)* | Story | P1 - High | 5 | BACKLOG | — | v0.1.0 |
 | [`#15`](https://github.com/meksico/JodaChess/issues/15) | **[EPIC] Open-Mind Gemini Coach, 5D Scorecard & Tester Feedback Loop** | Epic | P0 - Critical | Σ 18 | BACKLOG | — | v0.1.0 |
 | [`#16`](https://github.com/meksico/JodaChess/issues/16) | **[FEAT] Grounded Neuro-Symbolic Coach (Gemini Flash + EN/UK + 2 Personas)** *(Parent: #15)* | Feature | P0 - Critical | Σ 10 | BACKLOG | — | v0.1.0 |

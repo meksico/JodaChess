@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  analyzePosition,
-  STANDARD_START_FEN,
-  uciToSan,
-} from '../domain/tacticalFacts';
+import { analyzePosition, uciToSan } from '../domain/tacticalFacts';
 import { createStockfishEngine } from '../engine/stockfishWorker';
 import { useDismissibleOverlay } from '../hooks/useDismissibleOverlay';
 import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
 import { ETUDE_IDS, type AppRoute, type EtudeId, type SparringLevel } from '../shared/routes';
-import type { Lang, Persona, UserSession, VisualAidsState } from '../shared/types';
+import type { Lang, Persona, ToastTone, UserSession, VisualAidsState } from '../shared/types';
 import { APP_VERSION } from '../shared/version';
+import { useGameStore, type GameStoreEvent } from '../state/gameStore';
 
 interface PlayArenaShellProps {
   t: CopyDictionary;
@@ -20,12 +17,13 @@ interface PlayArenaShellProps {
   visualAids: VisualAidsState;
   route: Extract<AppRoute, { name: 'play' }>;
   user: UserSession;
+  engine?: ChessEnginePort;
   onNavigate: (next: AppRoute) => void;
   onToggleLang: () => void;
   onTogglePersona: () => void;
   onToggleVisualAid: (key: keyof VisualAidsState) => void;
   onSignOut: () => void;
-  onNotify: (message: string) => void;
+  onNotify: (message: string, tone?: ToastTone) => void;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
@@ -56,6 +54,7 @@ export function PlayArenaShell({
   visualAids,
   route,
   user,
+  engine,
   onNavigate,
   onToggleLang,
   onTogglePersona,
@@ -65,25 +64,48 @@ export function PlayArenaShell({
 }: PlayArenaShellProps) {
   const [aidsOpen, setAidsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [isAnalyzingHint, setIsAnalyzingHint] = useState(false);
 
   const aidsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const aidsPopoverRef = useRef<HTMLDivElement | null>(null);
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
-  const engineRef = useRef<ChessEnginePort | null>(null);
+  const ownedEngineRef = useRef<ChessEnginePort | null>(null);
   const hintRequestIdRef = useRef(0);
   const mountedRef = useRef(true);
+
+  if (!engine && !ownedEngineRef.current) {
+    ownedEngineRef.current = createStockfishEngine();
+  }
+  const activeEngine = engine ?? ownedEngineRef.current!;
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      engineRef.current?.terminate();
-      engineRef.current = null;
+      ownedEngineRef.current?.terminate();
+      ownedEngineRef.current = null;
     };
   }, []);
+
+  const handleStoreEvent = useCallback(
+    (event: GameStoreEvent) => {
+      if (event.type === 'blunder_detected') {
+        onNotify(t.toasts.blunderDetected(event.blunder.playedMoveSan), 'warning');
+      } else if (event.type === 'engine_error') {
+        onNotify(t.toasts.aiError, 'error');
+      }
+    },
+    [onNotify, t],
+  );
+
+  const etudeFen = route.mode === 'etude' ? t.etudes[route.id].fen : undefined;
+  const { state: gameState, store } = useGameStore(
+    activeEngine,
+    route,
+    etudeFen,
+    handleStoreEvent,
+  );
 
   const closeAids = useCallback(() => setAidsOpen(false), []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
@@ -102,9 +124,17 @@ export function PlayArenaShell({
     triggerRef: accountTriggerRef,
   });
 
-  const activeFen =
-    route.mode === 'etude' ? t.etudes[route.id].fen : STANDARD_START_FEN;
+  const activeFen = gameState.fen;
   const tacticalSummary = useMemo(() => analyzePosition(activeFen), [activeFen]);
+  const legalTargetSet = useMemo(
+    () => new Set(gameState.legalTargets),
+    [gameState.legalTargets],
+  );
+  const dangerSquareSet = useMemo(
+    () => new Set(gameState.pendingBlunder?.hangingSquares ?? []),
+    [gameState.pendingBlunder],
+  );
+
   const squares = useMemo(
     () =>
       BOARD_COORDS.map((coord, index) => {
@@ -121,14 +151,16 @@ export function PlayArenaShell({
           coord,
           isLight: (row + col) % 2 === 0,
           glyph: glyphKey ? PIECE_GLYPHS[glyphKey] ?? null : null,
+          pieceCode: glyphKey,
           pieceColor: occupant?.color ?? null,
           value: occupant?.value ?? 0,
         };
       }),
     [tacticalSummary],
   );
-  const selectedControl = selectedSquare
-    ? tacticalSummary.attackerDefenderMap[selectedSquare] ?? null
+
+  const selectedControl = gameState.selectedSquare
+    ? tacticalSummary.attackerDefenderMap[gameState.selectedSquare] ?? null
     : null;
   const materialText = t.formatMaterialBalance(tacticalSummary.materialBalance);
   const materialRatioPct = Math.max(
@@ -144,26 +176,24 @@ export function PlayArenaShell({
     hintRequestIdRef.current = reqId;
     setIsAnalyzingHint(true);
     try {
-      if (!engineRef.current) {
-        engineRef.current = createStockfishEngine();
-      }
-      const result = await engineRef.current.analyze({
+      const result = await activeEngine.analyze({
         fen: activeFen,
         depth: 6,
         multiPv: 2,
+        skillLevel: 20,
       });
       if (!mountedRef.current || hintRequestIdRef.current !== reqId) {
         return;
       }
       if (!result.bestMove) {
-        onNotify(t.toasts.engineNoMoves);
+        onNotify(t.toasts.engineNoMoves, 'info');
         return;
       }
       const bestSan = uciToSan(activeFen, result.bestMove);
-      onNotify(t.toasts.engineHint(bestSan, result.bestMove));
+      onNotify(t.toasts.engineHint(bestSan, result.bestMove), 'info');
     } catch {
       if (mountedRef.current && hintRequestIdRef.current === reqId) {
-        onNotify(t.toasts.engineError);
+        onNotify(t.toasts.engineError, 'error');
       }
     } finally {
       if (mountedRef.current && hintRequestIdRef.current === reqId) {
@@ -172,11 +202,28 @@ export function PlayArenaShell({
     }
   };
 
+  const handleRewind = () => {
+    const rewoundSan =
+      gameState.pendingBlunder?.playedMoveSan ??
+      gameState.history[gameState.history.length - 1]?.moveSan ??
+      null;
+    const ok = store.rewind();
+    if (ok) {
+      onNotify(t.toasts.rewindSuccess(rewoundSan), 'info');
+    } else {
+      onNotify(t.toasts.rewindUnavailable, 'info');
+    }
+  };
+
+  const handleNewGame = () => {
+    store.resetGame();
+    onNotify(t.toasts.newGameStarted, 'info');
+  };
+
   const currentScenarioValue =
     route.mode === 'etude' ? route.id : 'sparring';
 
   const handleScenarioChange = (value: string) => {
-    setSelectedSquare(null);
     if (value === 'sparring') {
       onNavigate({ name: 'play', mode: 'sparring', level: 1 });
       return;
@@ -191,7 +238,7 @@ export function PlayArenaShell({
       route.mode === 'sparring' ? route.level : 1;
     const nextLevel = ((currentLevel % 3) + 1) as SparringLevel;
     onNavigate({ name: 'play', mode: 'sparring', level: nextLevel });
-    onNotify(t.toasts.levelChanged(nextLevel));
+    onNotify(t.toasts.levelChanged(nextLevel), 'info');
   };
 
   const displayLevel = route.mode === 'sparring' ? route.level : 1;
@@ -199,6 +246,9 @@ export function PlayArenaShell({
     route.mode === 'etude'
       ? t.etudes[route.id].objective
       : t.sparringObjective;
+  const isBusy =
+    gameState.status === 'evaluating_player' ||
+    gameState.status === 'ai_thinking';
 
   return (
     <main
@@ -306,21 +356,39 @@ export function PlayArenaShell({
             className="grid aspect-square h-full max-h-full max-w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-md border-2 border-slate-700 select-none"
           >
             {squares.map((sq) => {
-              const isSelected = selectedSquare === sq.coord;
+              const isSelected = gameState.selectedSquare === sq.coord;
+              const isLegalTarget = legalTargetSet.has(sq.coord);
+              const isLastMove =
+                gameState.lastMove !== null &&
+                (gameState.lastMove.from === sq.coord ||
+                  gameState.lastMove.to === sq.coord);
+              const isBlunderDanger =
+                visualAids.halos && dangerSquareSet.has(sq.coord);
+
+              let ringClass = '';
+              if (isSelected) {
+                ringClass = 'ring-2 ring-inset ring-sky-400';
+              } else if (isBlunderDanger) {
+                ringClass = 'ring-2 ring-inset ring-rose-500';
+              } else if (isLastMove) {
+                ringClass = 'ring-2 ring-inset ring-amber-400/80';
+              }
+
               return (
                 <button
                   key={sq.coord}
                   type="button"
                   aria-label={sq.coord}
                   aria-pressed={isSelected}
-                  onClick={() =>
-                    setSelectedSquare((prev) => (prev === sq.coord ? null : sq.coord))
-                  }
+                  data-piece={sq.pieceCode ?? undefined}
+                  data-legal-target={isLegalTarget ? 'true' : undefined}
+                  data-last-move={isLastMove ? 'true' : undefined}
+                  onClick={() => store.tapSquare(sq.coord)}
                   className={`relative flex h-full w-full items-center justify-center text-[clamp(14px,4.4vh,34px)] leading-none ${
                     sq.isLight
                       ? 'bg-[#e8dcc4] text-slate-900'
                       : 'bg-[#7d9468] text-slate-950'
-                  } ${isSelected ? 'ring-2 ring-inset ring-sky-400' : ''}`}
+                  } ${ringClass}`}
                 >
                   {sq.glyph && (
                     <span
@@ -333,6 +401,16 @@ export function PlayArenaShell({
                     >
                       {sq.glyph}
                     </span>
+                  )}
+                  {isLegalTarget && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute rounded-full ${
+                        sq.glyph
+                          ? 'inset-1 border-2 border-sky-400/85'
+                          : 'h-2.5 w-2.5 bg-sky-500/75'
+                      }`}
+                    />
                   )}
                   {visualAids.values && sq.value > 0 && (
                     <span className="pointer-events-none absolute top-0.5 right-0.5 rounded bg-slate-950/85 px-0.5 text-[8px] leading-tight font-extrabold text-slate-50">
@@ -484,6 +562,124 @@ export function PlayArenaShell({
           aria-live="polite"
           className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2 py-1.5"
         >
+          {gameState.pendingBlunder && (
+            <article
+              id={ANCHORS.coachCornerBlunderAlert}
+              role="alert"
+              className="rounded-xl border border-rose-400/80 border-l-4 border-l-rose-500 bg-rose-950/75 px-2.5 py-2 text-xs leading-snug text-slate-100"
+            >
+              <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-bold text-rose-200">
+                <span>{t.blunderTitle}</span>
+                <span>{gameState.pendingBlunder.playedMoveSan}</span>
+              </div>
+              <p className="m-0">
+                {t.formatBlunderSummary(
+                  gameState.pendingBlunder.playedMoveSan,
+                  gameState.pendingBlunder.cpDelta,
+                  gameState.pendingBlunder.reasons,
+                  gameState.pendingBlunder.hangingSquares,
+                )}
+              </p>
+              {gameState.pendingBlunder.bestMoveUci && (
+                <p className="mt-1 mb-0 text-[11px] font-semibold text-emerald-300">
+                  {t.formatBlunderSuggestion(
+                    gameState.pendingBlunder.bestMoveSan,
+                    gameState.pendingBlunder.bestMoveUci,
+                  )}
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleRewind}
+                  className="min-h-[28px] rounded-lg border border-amber-300 bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300"
+                >
+                  {t.rewindMoveBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void store.keepBlunderAndContinue();
+                  }}
+                  className="min-h-[28px] rounded-lg border border-slate-500 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
+                >
+                  {t.keepMoveBtn}
+                </button>
+              </div>
+            </article>
+          )}
+
+          {isBusy && (
+            <div
+              role="status"
+              aria-busy="true"
+              className="rounded-lg border border-sky-500/40 bg-sky-950/60 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200"
+            >
+              {gameState.status === 'evaluating_player'
+                ? t.statusEvaluating
+                : t.statusAiThinking}
+            </div>
+          )}
+
+          {gameState.feed.map((entry) => {
+            if (entry.kind === 'game_over') {
+              return (
+                <article
+                  key={entry.id}
+                  className="rounded-xl border border-emerald-500/60 bg-emerald-950/50 px-2.5 py-2 text-xs leading-snug text-slate-100"
+                >
+                  <p className="m-0 font-semibold">
+                    {t.gameOverOutcomes[entry.outcome]}
+                  </p>
+                  <div className="mt-1.5">
+                    <button
+                      type="button"
+                      onClick={handleNewGame}
+                      className="min-h-[28px] rounded-lg border border-emerald-400 bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400"
+                    >
+                      {t.newGameBtn}
+                    </button>
+                  </div>
+                </article>
+              );
+            }
+
+            if (entry.kind === 'ai_move') {
+              return (
+                <article
+                  key={entry.id}
+                  className="rounded-xl border border-slate-700 border-l-4 border-l-sky-400 bg-slate-800 px-2.5 py-2 text-xs leading-snug text-slate-100"
+                >
+                  <div className="mb-0.5 flex items-center justify-between text-[10px] font-bold text-slate-400">
+                    <span>{t.coachNames[persona]}</span>
+                    <span>Lv{entry.level}</span>
+                  </div>
+                  <p className="m-0">{t.formatAiMoveFeed(entry.moveSan, entry.level)}</p>
+                </article>
+              );
+            }
+
+            if (entry.kind === 'rewind') {
+              return (
+                <article
+                  key={entry.id}
+                  className="rounded-xl border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100"
+                >
+                  <p className="m-0">{t.formatRewindFeed(entry.moveSan)}</p>
+                </article>
+              );
+            }
+
+            return (
+              <article
+                key={entry.id}
+                className="rounded-xl border border-rose-500/50 bg-rose-950/40 px-2.5 py-1.5 text-[11px] leading-snug text-rose-100"
+              >
+                <p className="m-0">{entry.message}</p>
+              </article>
+            );
+          })}
+
           <article className="rounded-xl border border-slate-700 border-l-4 border-l-sky-400 bg-slate-800 px-2.5 py-2 text-xs leading-snug text-slate-100">
             <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-400">
               <span>{t.coachNames[persona]}</span>
@@ -500,7 +696,7 @@ export function PlayArenaShell({
           <button
             type="button"
             aria-busy={isAnalyzingHint}
-            disabled={isAnalyzingHint}
+            disabled={isAnalyzingHint || isBusy}
             onClick={() => {
               void handleHintClick();
             }}
@@ -510,15 +706,20 @@ export function PlayArenaShell({
           </button>
           <button
             type="button"
-            onClick={() => onNotify(t.toasts.coachScaffoldHint)}
+            onClick={() => onNotify(t.toasts.coachScaffoldHint, 'info')}
             className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
           >
             {t.whyBtn}
           </button>
           <button
             type="button"
-            onClick={() => onNotify(t.toasts.coachScaffoldHint)}
-            className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
+            disabled={!gameState.canRewind}
+            onClick={handleRewind}
+            className={`flex min-h-[32px] items-center justify-center rounded-lg border px-1 text-[10px] font-bold disabled:opacity-50 ${
+              gameState.pendingBlunder
+                ? 'border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-300'
+                : 'border-slate-600 bg-slate-700 text-slate-100 hover:bg-slate-600'
+            }`}
           >
             {t.rewindBtn}
           </button>

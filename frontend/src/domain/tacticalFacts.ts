@@ -595,6 +595,8 @@ export function analyzeMoveTacticalFacts(
     afterMoverCp !== null &&
     beforeLine.scoreCp - afterMoverCp >= 250;
 
+  const allowsMateIn1 = afterLine?.mateIn === 1 && !afterSummary.isCheckmate;
+
   let motif: TacticalMotif = 'quiet';
   if (isBackRankMate(afterChess, applied.to, applied.piece, moverColor)) {
     motif = 'back_rank_mate';
@@ -602,7 +604,7 @@ export function analyzeMoveTacticalFacts(
     motif = 'checkmate';
   } else if (forkTargets.length >= 2) {
     motif = 'fork';
-  } else if (cpDelta <= -200 || hasValuableMoverHanging) {
+  } else if (cpDelta <= -200 || hasValuableMoverHanging || allowsMateIn1) {
     motif = 'blunder';
   } else if (isMissedOpportunity) {
     motif = 'missed_opportunity';

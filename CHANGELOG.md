@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.5] - 2026-11-29
+
+### Added
+- Implemented 3-level beginner move calibrator (`Lv1`–`Lv3` weighted MultiPV sampling and `Lv1` self-mate-in-1 filter) and deterministic blunder evaluator (`cpDelta <= -200`, valuable hanging piece `>= 3`, or allowing mate-in-1) in `frontend/src/domain/calibrator.ts` (`#11`).
+- Added framework-agnostic `GameStore` and `useGameStore` React hook (`frontend/src/state/gameStore.ts`) managing Street Sparring turns, full-strength blunder evaluation (`skillLevel: 20` with bounded FEN cache), level cycling without losing board state, and 1-tap `Rewind` / `Keep Move` flows (`#11`).
+- Wired interactive Street Sparring board moves, legal-target dots, last-move highlights, blunder danger rings, `#coach-corner__blunder-alert`, and EN/UK localized coach feed & toasts in `PlayArenaShell.tsx` (`#11`).
+- Added Vitest suites (`calibrator.test.ts`, `gameStore.test.ts`) and Chromium Playwright E2E coverage (`sparring-calibrator.spec.ts`) verifying Street Sparring, mid-game difficulty cycling, blunder rewind, and `568×320` zero overflow (`#11`).
+
 ## [0.1.4] - 2026-11-29
 
 ### Added

@@ -10,18 +10,21 @@ import { useAppRouter } from './hooks/useAppRouter';
 import { useLandscapeGuard } from './hooks/useLandscapeGuard';
 import { useToast } from './hooks/useToast';
 import type { ApiPort } from './ports/apiPort';
+import type { ChessEnginePort } from './ports/chessEnginePort';
 import { COPY } from './shared/i18n';
 import { DEFAULT_PLAY_ROUTE, type RouteNoticeKey } from './shared/routes';
 import {
   DEFAULT_VISUAL_AIDS,
   type Lang,
   type Persona,
+  type ToastTone,
   type UserSession,
   type VisualAidsState,
 } from './shared/types';
 
 interface AppProps {
   api?: ApiPort;
+  engine?: ChessEnginePort;
 }
 
 const DEFAULT_USER: UserSession = {
@@ -31,7 +34,7 @@ const DEFAULT_USER: UserSession = {
   isAdmin: true,
 };
 
-export function App({ api = defaultApiAdapter }: AppProps) {
+export function App({ api = defaultApiAdapter, engine }: AppProps) {
   const [lang, setLang] = useState<Lang>('en');
   const [persona, setPersona] = useState<Persona>('academy');
   const [visualAids, setVisualAids] = useState<VisualAidsState>(DEFAULT_VISUAL_AIDS);
@@ -111,12 +114,13 @@ export function App({ api = defaultApiAdapter }: AppProps) {
           visualAids={visualAids}
           route={route}
           user={user}
+          engine={engine}
           onNavigate={(next) => navigate(next)}
           onToggleLang={handleToggleLang}
           onTogglePersona={handleTogglePersona}
           onToggleVisualAid={handleToggleVisualAid}
           onSignOut={handleSignOut}
-          onNotify={(msg) => showToast(msg, 'info')}
+          onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />
       ) : route.name === 'scorecard' ? (
         <ScorecardViewShell

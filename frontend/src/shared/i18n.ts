@@ -1,5 +1,6 @@
+import type { BlunderReason } from '../domain/calibrator';
 import type { TradeOutcome } from '../domain/chessTypes';
-import type { EtudeId, RouteNoticeKey } from './routes';
+import type { EtudeId, RouteNoticeKey, SparringLevel } from './routes';
 import type { Lang, Persona, VisualAidsState } from './types';
 
 export interface EtudeMeta {
@@ -54,7 +55,23 @@ export interface CopyDictionary {
   hintBtn: string;
   whyBtn: string;
   rewindBtn: string;
+  rewindMoveBtn: string;
   finishBtn: string;
+  keepMoveBtn: string;
+  newGameBtn: string;
+  blunderTitle: string;
+  formatBlunderSummary: (
+    moveSan: string,
+    cpDelta: number,
+    reasons: readonly BlunderReason[],
+    hangingSquares: readonly string[],
+  ) => string;
+  formatBlunderSuggestion: (bestMoveSan: string | null, bestMoveUci: string) => string;
+  statusEvaluating: string;
+  statusAiThinking: string;
+  formatAiMoveFeed: (moveSan: string, level: SparringLevel) => string;
+  formatRewindFeed: (moveSan: string | null) => string;
+  gameOverOutcomes: Record<'white_win' | 'black_win' | 'draw', string>;
   scorecardAria: string;
   scorecardTitle: string;
   playAgainBtn: string;
@@ -99,6 +116,11 @@ export interface CopyDictionary {
     engineHint: (moveSan: string | null, moveUci: string) => string;
     engineNoMoves: string;
     engineError: string;
+    blunderDetected: (moveSan: string) => string;
+    rewindSuccess: (moveSan: string | null) => string;
+    rewindUnavailable: string;
+    newGameStarted: string;
+    aiError: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -184,7 +206,35 @@ export const COPY: Record<Lang, CopyDictionary> = {
     hintBtn: 'Hint',
     whyBtn: 'Why?',
     rewindBtn: 'Rewind',
+    rewindMoveBtn: 'Rewind Move',
     finishBtn: 'Finish',
+    keepMoveBtn: 'Keep Move',
+    newGameBtn: 'New Game',
+    blunderTitle: 'Blunder Alert',
+    formatBlunderSummary: (moveSan, cpDelta, reasons, hangingSquares) => {
+      if (reasons.includes('allows_mate_in_1')) {
+        return `${moveSan} allows checkmate in 1 move. Want to take it back?`;
+      }
+      if (reasons.includes('hanging_piece') && hangingSquares.length > 0) {
+        const sqText = hangingSquares.join(', ');
+        return `${moveSan} leaves a piece undefended on ${sqText} (${cpDelta} cp).`;
+      }
+      return `${moveSan} drops material or advantage (${cpDelta} cp).`;
+    },
+    formatBlunderSuggestion: (bestMoveSan, bestMoveUci) =>
+      bestMoveSan
+        ? `Safer idea: ${bestMoveSan} (${bestMoveUci})`
+        : `Safer idea: ${bestMoveUci}`,
+    statusEvaluating: 'Checking your move…',
+    statusAiThinking: 'Coach is thinking…',
+    formatAiMoveFeed: (moveSan, level) => `Coach played ${moveSan} (Lv${level}).`,
+    formatRewindFeed: (moveSan) =>
+      moveSan ? `Rewound ${moveSan} — try another move.` : 'Position restored.',
+    gameOverOutcomes: {
+      white_win: 'Checkmate! You win the sparring game.',
+      black_win: 'Checkmate — Coach wins this round.',
+      draw: 'Game drawn.',
+    },
     scorecardAria: '5D Skill Scorecard',
     scorecardTitle: 'Post-Game 5D Skill Scorecard',
     playAgainBtn: 'Play Again',
@@ -261,6 +311,13 @@ export const COPY: Record<Lang, CopyDictionary> = {
         moveSan ? `Hint: ${moveSan} (${moveUci})` : `Hint: ${moveUci}`,
       engineNoMoves: 'No legal moves available in this position.',
       engineError: 'Engine hint failed — please try again.',
+      blunderDetected: (moveSan) =>
+        `Blunder alert on ${moveSan} — tap Rewind to try again.`,
+      rewindSuccess: (moveSan) =>
+        moveSan ? `Rewound ${moveSan} to prior position.` : 'Rewound to prior position.',
+      rewindUnavailable: 'Nothing to rewind yet.',
+      newGameStarted: 'Started a fresh Street Sparring game.',
+      aiError: 'Coach engine hit an error — tap Rewind or try again.',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -348,7 +405,35 @@ export const COPY: Record<Lang, CopyDictionary> = {
     hintBtn: 'Підказка',
     whyBtn: 'Чому?',
     rewindBtn: 'Назад',
+    rewindMoveBtn: 'Повернути хід',
     finishBtn: 'Фініш',
+    keepMoveBtn: 'Залишити хід',
+    newGameBtn: 'Нова партія',
+    blunderTitle: 'Обережно: позіх!',
+    formatBlunderSummary: (moveSan, cpDelta, reasons, hangingSquares) => {
+      if (reasons.includes('allows_mate_in_1')) {
+        return `Хід ${moveSan} дозволяє мат в 1 хід. Повернути позицію?`;
+      }
+      if (reasons.includes('hanging_piece') && hangingSquares.length > 0) {
+        const sqText = hangingSquares.join(', ');
+        return `Хід ${moveSan} залишає фігуру без захисту на ${sqText} (${cpDelta} cp).`;
+      }
+      return `Хід ${moveSan} втрачає матеріал або перевагу (${cpDelta} cp).`;
+    },
+    formatBlunderSuggestion: (bestMoveSan, bestMoveUci) =>
+      bestMoveSan
+        ? `Надійніший хід: ${bestMoveSan} (${bestMoveUci})`
+        : `Надійніший хід: ${bestMoveUci}`,
+    statusEvaluating: 'Перевіряю ваш хід…',
+    statusAiThinking: 'Тренер думає…',
+    formatAiMoveFeed: (moveSan, level) => `Тренер зіграв ${moveSan} (Lv${level}).`,
+    formatRewindFeed: (moveSan) =>
+      moveSan ? `Скасовано ${moveSan} — спробуйте інший хід.` : 'Позицію відновлено.',
+    gameOverOutcomes: {
+      white_win: 'Мат! Ви перемогли у спарингу.',
+      black_win: 'Мат — тренер переміг у цій партії.',
+      draw: 'Партія завершилась унічию.',
+    },
     scorecardAria: '5D-картка навичок',
     scorecardTitle: 'Післяматчева 5D-картка навичок',
     playAgainBtn: 'Зіграти ще',
@@ -425,6 +510,13 @@ export const COPY: Record<Lang, CopyDictionary> = {
         moveSan ? `Підказка: ${moveSan} (${moveUci})` : `Підказка: ${moveUci}`,
       engineNoMoves: 'У цій позиції немає легальних ходів.',
       engineError: 'Помилка рушія підказки — спробуйте ще раз.',
+      blunderDetected: (moveSan) =>
+        `Позіх на ході ${moveSan} — натисніть «Назад», щоб переходити.`,
+      rewindSuccess: (moveSan) =>
+        moveSan ? `Хід ${moveSan} скасовано.` : 'Попередню позицію відновлено.',
+      rewindUnavailable: 'Поки що нічого скасовувати.',
+      newGameStarted: 'Розпочато нову партію вуличного спарингу.',
+      aiError: 'Збій рушія тренера — натисніть «Назад» або спробуйте знову.',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

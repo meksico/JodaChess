@@ -27,6 +27,7 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.coachCorner).toBe('coach-corner');
     expect(ANCHORS.coachCornerHeader).toBe('coach-corner__header');
     expect(ANCHORS.coachCornerFeed).toBe('coach-corner__feed');
+    expect(ANCHORS.coachCornerBlunderAlert).toBe('coach-corner__blunder-alert');
     expect(ANCHORS.coachCornerFooter).toBe('coach-corner__footer');
     expect(ANCHORS.scorecardView).toBe('scorecard-view');
     expect(ANCHORS.scorecardViewRadar).toBe('scorecard-view__radar');
