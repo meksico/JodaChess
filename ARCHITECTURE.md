@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.6`)
+# Architecture — JodaChess (`v0.1.7`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -24,7 +24,11 @@ Both backend (Python/FastAPI) and frontend (TypeScript/React) separate domain ru
 flowchart TD
     subgraph Domain["Core Domain (Zero External SDKs)"]
         D1["TacticalFacts, CoachPromptInput, FeedbackEvent, GamePulse"]
-        D2["5D Skill Scorecard Calculator & Beginner Calibrator"]
+        D2["5D Skill Scorecard, Beginner Calibrator & Curated Etudes (domain/etudes.ts)"]
+    end
+
+    subgraph Audio["Client Tactile Feedback"]
+        A1["Web Audio Synthesizer (audio/soundFx.ts)"]
     end
 
     subgraph Ports["Ports (Interfaces)"]
@@ -109,7 +113,7 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 - `portrait-guard`
 - `play-arena`, `play-arena__hud`, `play-arena__scenario-select`, `play-arena__material-bar`, `play-arena__captured-strip`, `play-arena__board`, `play-arena__arrows`, `play-arena__ad-pill`
 - `visual-aids-popover`, `account-menu-popover`
-- `coach-corner`, `coach-corner__header`, `coach-corner__feed`, `coach-corner__footer`
+- `coach-corner`, `coach-corner__header`, `coach-corner__etude-bar`, `coach-corner__feed`, `coach-corner__etude-result`, `coach-corner__blunder-alert`, `coach-corner__footer`
 - `scorecard-view`, `scorecard-view__radar`, `scorecard-view__pulse`
 - `admin-feedback`, `admin-feedback__kpis`, `admin-feedback__list`
 - `toast-banner`

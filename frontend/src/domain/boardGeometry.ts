@@ -72,6 +72,7 @@ export interface CapturedPiecesSummary {
 export interface ResolveArrowsInput {
   pendingBlunder: PendingBlunderState | null;
   hintArrows: readonly ArrowHint[];
+  etudeArrows?: readonly ArrowHint[];
   tacticalSummary: PositionTacticalSummary;
   lastAiMove: { from: SquareCoord; to: SquareCoord } | null;
   inspectedControl: SquareControlInfo | null;
@@ -193,6 +194,7 @@ export function resolveActiveBoardArrows(params: ResolveArrowsInput): ArrowHint[
   const {
     pendingBlunder,
     hintArrows,
+    etudeArrows,
     tacticalSummary,
     lastAiMove,
     inspectedControl,
@@ -201,6 +203,10 @@ export function resolveActiveBoardArrows(params: ResolveArrowsInput): ArrowHint[
 
   if (pendingBlunder) {
     return dedupeArrowsByPair(pendingBlunder.arrows);
+  }
+
+  if (etudeArrows && etudeArrows.length > 0) {
+    return dedupeArrowsByPair([...hintArrows, ...etudeArrows]);
   }
 
   const combined: ArrowHint[] = [...hintArrows, ...tacticalSummary.arrows];

@@ -13,6 +13,12 @@ import type {
   TacticalMotif,
 } from '../domain/chessTypes';
 import {
+  evaluateEtudeMove,
+  getEtudeDefinition,
+  type EtudeAttemptOutcome,
+  type EtudeFeedbackKey,
+} from '../domain/etudes';
+import {
   analyzeMoveTacticalFacts,
   getLegalMovesForSquare,
   STANDARD_START_FEN,
@@ -26,7 +32,18 @@ export type GameStatus =
   | 'evaluating_player'
   | 'blunder_alert'
   | 'ai_thinking'
-  | 'game_over';
+  | 'game_over'
+  | 'etude_solved'
+  | 'etude_retry';
+
+export interface EtudeAttemptState {
+  etudeId: EtudeId;
+  outcome: EtudeAttemptOutcome;
+  feedbackKey: EtudeFeedbackKey;
+  playedMoveSan: string;
+  playedMoveUci: string;
+  arrows: ArrowHint[];
+}
 
 export interface MoveHistoryRecord {
   ply: number;
@@ -77,6 +94,14 @@ export type GameFeedEntry =
       id: string;
       kind: 'error';
       message: string;
+    }
+  | {
+      id: string;
+      kind: 'etude_feedback';
+      etudeId: EtudeId;
+      outcome: EtudeAttemptOutcome;
+      feedbackKey: EtudeFeedbackKey;
+      moveSan: string;
     };
 
 export interface GameState {
@@ -90,6 +115,7 @@ export interface GameState {
   lastMove: { from: SquareCoord; to: SquareCoord } | null;
   history: MoveHistoryRecord[];
   pendingBlunder: PendingBlunderState | null;
+  etudeAttempt: EtudeAttemptState | null;
   feed: GameFeedEntry[];
   blundersDetected: number;
   blundersRewound: number;
@@ -100,7 +126,21 @@ export interface GameState {
 
 export type GameStoreEvent =
   | { type: 'blunder_detected'; blunder: PendingBlunderState }
-  | { type: 'engine_error'; message: string };
+  | { type: 'engine_error'; message: string }
+  | {
+      type: 'move_played';
+      playedBy: 'player' | 'ai';
+      captured: boolean;
+      isCheckmate: boolean;
+    }
+  | { type: 'etude_solved'; etudeId: EtudeId; moveSan: string }
+  | { type: 'etude_trap'; etudeId: EtudeId; moveSan: string }
+  | {
+      type: 'etude_try_again';
+      etudeId: EtudeId;
+      moveSan: string;
+      captured: boolean;
+    };
 
 export interface GameStoreOptions {
   engine: ChessEnginePort;
@@ -119,9 +159,10 @@ function computeCanRewind(
   status: GameStatus,
   historyLength: number,
   pendingBlunder: PendingBlunderState | null,
+  etudeAttempt: EtudeAttemptState | null,
 ): boolean {
-  if (mode !== 'sparring') {
-    return false;
+  if (mode === 'etude') {
+    return etudeAttempt !== null;
   }
   if (status === 'evaluating_player' || status === 'ai_thinking') {
     return false;
@@ -137,7 +178,9 @@ function createInitialState(
   const level: SparringLevel = route.mode === 'sparring' ? route.level : 1;
   const etudeId: EtudeId | null = route.mode === 'etude' ? route.id : null;
   const fen =
-    route.mode === 'etude' ? (etudeFen ?? STANDARD_START_FEN) : STANDARD_START_FEN;
+    route.mode === 'etude'
+      ? (etudeFen ?? getEtudeDefinition(route.id).fen)
+      : STANDARD_START_FEN;
 
   return {
     mode,
@@ -150,6 +193,7 @@ function createInitialState(
     lastMove: null,
     history: [],
     pendingBlunder: null,
+    etudeAttempt: null,
     feed: [],
     blundersDetected: 0,
     blundersRewound: 0,
@@ -217,6 +261,7 @@ export class GameStore {
       next.status,
       next.history.length,
       next.pendingBlunder,
+      next.etudeAttempt,
     );
     this.state = next;
     this.emitChange();
@@ -287,8 +332,7 @@ export class GameStore {
     if (
       route.mode === 'etude' &&
       this.state.mode === 'etude' &&
-      this.state.etudeId === route.id &&
-      this.state.fen === (etudeFen ?? STANDARD_START_FEN)
+      this.state.etudeId === route.id
     ) {
       return;
     }
@@ -298,8 +342,22 @@ export class GameStore {
     this.emitChange();
   }
 
+  resetEtude(): void {
+    if (this.state.mode !== 'etude' || !this.state.etudeId) {
+      return;
+    }
+    this.cancelInFlightWork();
+    const etude = getEtudeDefinition(this.state.etudeId);
+    this.state = createInitialState(
+      { name: 'play', mode: 'etude', id: this.state.etudeId },
+      etude.fen,
+    );
+    this.emitChange();
+  }
+
   resetGame(): void {
-    if (this.state.mode !== 'sparring') {
+    if (this.state.mode === 'etude') {
+      this.resetEtude();
       return;
     }
     this.cancelInFlightWork();
@@ -323,8 +381,42 @@ export class GameStore {
 
   tapSquare(square: SquareCoord): void {
     if (this.state.mode === 'etude') {
-      const nextSelected =
-        this.state.selectedSquare === square ? null : square;
+      if (this.state.status !== 'idle') {
+        const nextSelected =
+          this.state.selectedSquare === square ? null : square;
+        this.updateState({
+          selectedSquare: nextSelected,
+          legalTargets: [],
+        });
+        return;
+      }
+
+      const { selectedSquare, legalTargets, fen } = this.state;
+      if (selectedSquare && legalTargets.includes(square)) {
+        this.submitEtudeMove(selectedSquare, square);
+        return;
+      }
+
+      const chess = new Chess(fen);
+      const occupant = chess.get(square as Square);
+      if (occupant && occupant.color === 'w' && chess.turn() === 'w') {
+        if (selectedSquare === square) {
+          this.updateState({
+            selectedSquare: null,
+            legalTargets: [],
+          });
+          return;
+        }
+        const moves = getLegalMovesForSquare(fen, square);
+        const targets = [...new Set(moves.map((m) => m.to))];
+        this.updateState({
+          selectedSquare: square,
+          legalTargets: targets,
+        });
+        return;
+      }
+
+      const nextSelected = selectedSquare === square ? null : square;
       this.updateState({
         selectedSquare: nextSelected,
         legalTargets: [],
@@ -366,6 +458,85 @@ export class GameStore {
       selectedSquare: nextSelected,
       legalTargets: [],
     });
+  }
+
+  submitEtudeMove(
+    from: SquareCoord,
+    to: SquareCoord,
+    promotion?: 'q' | 'r' | 'b' | 'n',
+  ): boolean {
+    if (
+      this.state.mode !== 'etude' ||
+      this.state.status !== 'idle' ||
+      !this.state.etudeId
+    ) {
+      return false;
+    }
+
+    const preChess = new Chess(this.state.fen);
+    const movingPiece = preChess.get(from as Square);
+    const effectivePromotion =
+      promotion ??
+      (movingPiece?.type === 'p' && to[1] === '8' ? 'q' : undefined);
+    const uciCandidate = `${from}${to}${effectivePromotion ?? ''}`;
+
+    const evaluated = evaluateEtudeMove(this.state.etudeId, uciCandidate);
+    if (!evaluated) {
+      return false;
+    }
+
+    const etudeAttempt: EtudeAttemptState = {
+      etudeId: evaluated.etudeId,
+      outcome: evaluated.outcome,
+      feedbackKey: evaluated.feedbackKey,
+      playedMoveSan: evaluated.playedMoveSan,
+      playedMoveUci: evaluated.playedMoveUci,
+      arrows: evaluated.arrows,
+    };
+
+    this.updateState({
+      fen: evaluated.afterFen,
+      status: evaluated.isSolved ? 'etude_solved' : 'etude_retry',
+      selectedSquare: null,
+      legalTargets: [],
+      lastMove: { from: evaluated.from, to: evaluated.to },
+      etudeAttempt,
+      errorMessage: null,
+      feed: [
+        {
+          id: this.nextFeedId('etude'),
+          kind: 'etude_feedback',
+          etudeId: evaluated.etudeId,
+          outcome: evaluated.outcome,
+          feedbackKey: evaluated.feedbackKey,
+          moveSan: evaluated.playedMoveSan,
+        },
+        ...this.state.feed,
+      ],
+    });
+
+    if (evaluated.outcome === 'solved') {
+      this.onEvent?.({
+        type: 'etude_solved',
+        etudeId: evaluated.etudeId,
+        moveSan: evaluated.playedMoveSan,
+      });
+    } else if (evaluated.outcome === 'trap') {
+      this.onEvent?.({
+        type: 'etude_trap',
+        etudeId: evaluated.etudeId,
+        moveSan: evaluated.playedMoveSan,
+      });
+    } else {
+      this.onEvent?.({
+        type: 'etude_try_again',
+        etudeId: evaluated.etudeId,
+        moveSan: evaluated.playedMoveSan,
+        captured: evaluated.captured !== null,
+      });
+    }
+
+    return true;
   }
 
   async submitPlayerMove(
@@ -431,6 +602,12 @@ export class GameStore {
           },
           ...this.state.feed,
         ],
+      });
+      this.onEvent?.({
+        type: 'move_played',
+        playedBy: 'player',
+        captured: applied.captured !== null,
+        isCheckmate: afterChess.isCheckmate(),
       });
       return true;
     }
@@ -524,6 +701,12 @@ export class GameStore {
       history: [...this.state.history, record],
       status: 'ai_thinking',
     });
+    this.onEvent?.({
+      type: 'move_played',
+      playedBy: 'player',
+      captured: applied.captured !== null,
+      isCheckmate: false,
+    });
 
     await this.runAiReply(applied.afterFen, generation);
     return true;
@@ -551,8 +734,31 @@ export class GameStore {
   }
 
   rewind(): boolean {
-    if (this.state.mode !== 'sparring') {
-      return false;
+    if (this.state.mode === 'etude') {
+      if (!this.state.etudeAttempt || !this.state.etudeId) {
+        return false;
+      }
+      const etude = getEtudeDefinition(this.state.etudeId);
+      const rewoundSan = this.state.etudeAttempt.playedMoveSan;
+      this.updateState({
+        fen: etude.fen,
+        status: 'idle',
+        selectedSquare: null,
+        legalTargets: [],
+        lastMove: null,
+        etudeAttempt: null,
+        errorMessage: null,
+        feed: [
+          {
+            id: this.nextFeedId('rewind'),
+            kind: 'rewind',
+            moveSan: rewoundSan,
+            restoredPly: 0,
+          },
+          ...this.state.feed,
+        ],
+      });
+      return true;
     }
     if (
       this.state.status === 'evaluating_player' ||
@@ -715,6 +921,12 @@ export class GameStore {
         pendingBlunder: null,
         errorMessage: null,
         feed: nextFeed,
+      });
+      this.onEvent?.({
+        type: 'move_played',
+        playedBy: 'ai',
+        captured: applied.captured !== null,
+        isCheckmate: afterChess.isCheckmate(),
       });
     } catch (err) {
       if (generation !== this.generationId) {

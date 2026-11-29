@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createWebAudioSoundFx, type SoundFxPort } from '../audio/soundFx';
 import {
   computeCapturedSinceStart,
   resolveActiveBoardArrows,
 } from '../domain/boardGeometry';
 import type { ArrowHint } from '../domain/chessTypes';
+import { getEtudeDefinition, getNextEtudeId } from '../domain/etudes';
 import {
   analyzePosition,
   STANDARD_START_FEN,
@@ -29,6 +31,9 @@ interface PlayArenaShellProps {
   route: Extract<AppRoute, { name: 'play' }>;
   user: UserSession;
   engine?: ChessEnginePort;
+  soundFx?: SoundFxPort;
+  solvedEtudes?: readonly EtudeId[];
+  onEtudeSolved?: (id: EtudeId) => void;
   onNavigate: (next: AppRoute) => void;
   onToggleLang: () => void;
   onTogglePersona: () => void;
@@ -45,6 +50,9 @@ export function PlayArenaShell({
   route,
   user,
   engine,
+  soundFx,
+  solvedEtudes = [],
+  onEtudeSolved,
   onNavigate,
   onToggleLang,
   onTogglePersona,
@@ -60,6 +68,7 @@ export function PlayArenaShell({
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
   const ownedEngineRef = useRef<ChessEnginePort | null>(null);
+  const ownedSoundFxRef = useRef<SoundFxPort | null>(null);
   const hintRequestIdRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -68,24 +77,59 @@ export function PlayArenaShell({
   }
   const activeEngine = engine ?? ownedEngineRef.current!;
 
+  if (!soundFx && !ownedSoundFxRef.current) {
+    ownedSoundFxRef.current = createWebAudioSoundFx({
+      enabled: visualAids.sound,
+    });
+  }
+  const activeSoundFx = soundFx ?? ownedSoundFxRef.current!;
+
+  useEffect(() => {
+    activeSoundFx.setEnabled(visualAids.sound);
+  }, [activeSoundFx, visualAids.sound]);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       ownedEngineRef.current?.terminate();
       ownedEngineRef.current = null;
+      ownedSoundFxRef.current?.dispose();
+      ownedSoundFxRef.current = null;
     };
   }, []);
 
   const handleStoreEvent = useCallback(
     (event: GameStoreEvent) => {
-      if (event.type === 'blunder_detected') {
-        onNotify(t.toasts.blunderDetected(event.blunder.playedMoveSan), 'warning');
-      } else if (event.type === 'engine_error') {
-        onNotify(t.toasts.aiError, 'error');
+      switch (event.type) {
+        case 'blunder_detected':
+          activeSoundFx.play('blunder');
+          onNotify(t.toasts.blunderDetected(event.blunder.playedMoveSan), 'warning');
+          break;
+        case 'engine_error':
+          onNotify(t.toasts.aiError, 'error');
+          break;
+        case 'move_played':
+          activeSoundFx.play(
+            event.isCheckmate ? 'win' : event.captured ? 'capture' : 'move',
+          );
+          break;
+        case 'etude_solved':
+          activeSoundFx.play('win');
+          onEtudeSolved?.(event.etudeId);
+          onNotify(t.toasts.etudeSolved(event.moveSan), 'success');
+          break;
+        case 'etude_trap':
+          activeSoundFx.play('blunder');
+          onNotify(t.toasts.etudeTrap(event.moveSan), 'warning');
+          break;
+        case 'etude_try_again':
+          activeSoundFx.play(event.captured ? 'capture' : 'move');
+          onNotify(t.toasts.etudeTryAgain(event.moveSan), 'info');
+          break;
       }
     },
-    [onNotify, t],
+    [activeSoundFx, onEtudeSolved, onNotify, t],
   );
 
   const etudeFen = route.mode === 'etude' ? t.etudes[route.id].fen : undefined;
@@ -137,6 +181,7 @@ export function PlayArenaShell({
       resolveActiveBoardArrows({
         pendingBlunder: gameState.pendingBlunder,
         hintArrows,
+        etudeArrows: gameState.etudeAttempt?.arrows,
         tacticalSummary,
         lastAiMove,
         inspectedControl,
@@ -144,6 +189,7 @@ export function PlayArenaShell({
       }),
     [
       gameState.pendingBlunder,
+      gameState.etudeAttempt,
       hintArrows,
       tacticalSummary,
       lastAiMove,
@@ -153,6 +199,17 @@ export function PlayArenaShell({
   );
 
   const handleHintClick = async () => {
+    if (route.mode === 'etude') {
+      const etude = getEtudeDefinition(route.id);
+      if (gameState.status === 'etude_retry') {
+        store.resetEtude();
+      }
+      setHintArrows([...etude.hintArrows]);
+      const bestSan = uciToSan(etude.fen, etude.hintMoveUci);
+      onNotify(t.toasts.engineHint(bestSan, etude.hintMoveUci), 'info');
+      return;
+    }
+
     if (isAnalyzingHint) {
       return;
     }
@@ -199,14 +256,22 @@ export function PlayArenaShell({
   const handleRewind = () => {
     const rewoundSan =
       gameState.pendingBlunder?.playedMoveSan ??
+      gameState.etudeAttempt?.playedMoveSan ??
       gameState.history[gameState.history.length - 1]?.moveSan ??
       null;
     const ok = store.rewind();
     if (ok) {
+      activeSoundFx.play('move');
       onNotify(t.toasts.rewindSuccess(rewoundSan), 'info');
     } else {
       onNotify(t.toasts.rewindUnavailable, 'info');
     }
+  };
+
+  const handleRetryEtude = () => {
+    setHintArrows([]);
+    store.resetEtude();
+    onNotify(t.toasts.etudeReset, 'info');
   };
 
   const handleNewGame = () => {
@@ -238,6 +303,7 @@ export function PlayArenaShell({
   };
 
   const displayLevel = route.mode === 'sparring' ? route.level : 1;
+  const nextEtudeId = route.mode === 'etude' ? getNextEtudeId(route.id) : null;
   const objectiveText =
     route.mode === 'etude'
       ? t.etudes[route.id].objective
@@ -259,6 +325,7 @@ export function PlayArenaShell({
           materialBalance={tacticalSummary.materialBalance}
           capturedByWhite={captured.capturedByWhite}
           visualAids={visualAids}
+          solvedEtudes={solvedEtudes}
           aidsOpen={aidsOpen}
           onToggleAids={() => setAidsOpen((prev) => !prev)}
           onCloseAids={closeAids}
@@ -391,11 +458,45 @@ export function PlayArenaShell({
           </div>
         )}
 
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sky-500/25 bg-sky-500/10 px-2 py-1 text-[11px] text-slate-100">
+        <div
+          id={ANCHORS.coachCornerEtudeBar}
+          className="flex shrink-0 items-center justify-between gap-1.5 border-b border-sky-500/25 bg-sky-500/10 px-2 py-1 text-[11px] text-slate-100"
+        >
           <span className="min-w-0 truncate">{objectiveText}</span>
-          <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
-            v{APP_VERSION}
-          </span>
+          {route.mode === 'etude' ? (
+            <div className="flex shrink-0 items-center gap-1">
+              <span
+                aria-label={t.etudeProgressAria(solvedEtudes.length, 5)}
+                className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300"
+              >
+                {solvedEtudes.length}/5 ✓
+              </span>
+              {gameState.etudeAttempt !== null && (
+                <button
+                  type="button"
+                  onClick={handleRetryEtude}
+                  className="rounded border border-slate-600 bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-100 hover:bg-slate-700"
+                >
+                  {t.retryEtudeBtn}
+                </button>
+              )}
+              {gameState.status === 'etude_solved' && nextEtudeId !== null && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate({ name: 'play', mode: 'etude', id: nextEtudeId })
+                  }
+                  className="rounded border border-emerald-400 bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950 hover:bg-emerald-400"
+                >
+                  {t.nextEtudeBtn}
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+              v{APP_VERSION}
+            </span>
+          )}
         </div>
 
         <div
@@ -403,6 +504,90 @@ export function PlayArenaShell({
           aria-live="polite"
           className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2 py-1.5"
         >
+          {route.mode === 'etude' && gameState.etudeAttempt && (
+            <article
+              id={ANCHORS.coachCornerEtudeResult}
+              role="status"
+              data-outcome={gameState.etudeAttempt.outcome}
+              className={`rounded-xl border border-l-4 px-2.5 py-2 text-xs leading-snug text-slate-100 ${
+                gameState.etudeAttempt.outcome === 'solved'
+                  ? 'border-emerald-400/80 border-l-emerald-500 bg-emerald-950/60'
+                  : gameState.etudeAttempt.outcome === 'trap'
+                    ? 'border-rose-400/80 border-l-rose-500 bg-rose-950/70'
+                    : 'border-amber-400/80 border-l-amber-500 bg-amber-950/55'
+              }`}
+            >
+              <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-bold">
+                <span>
+                  {gameState.etudeAttempt.outcome === 'solved'
+                    ? t.etudeSolvedTitle
+                    : gameState.etudeAttempt.outcome === 'trap'
+                      ? t.etudeTrapTitle
+                      : t.etudeTryAgainTitle}
+                </span>
+                <span>{gameState.etudeAttempt.playedMoveSan}</span>
+              </div>
+              <p className="m-0">
+                {t.etudeFeedback[gameState.etudeAttempt.feedbackKey][persona]}
+              </p>
+              {gameState.etudeAttempt.outcome === 'solved' &&
+                solvedEtudes.length >= 5 && (
+                  <p className="mt-1 mb-0 text-[11px] font-semibold text-emerald-300">
+                    {t.allEtudesCompletedBanner}
+                  </p>
+                )}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {gameState.etudeAttempt.outcome === 'solved' &&
+                  (nextEtudeId !== null ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate({
+                          name: 'play',
+                          mode: 'etude',
+                          id: nextEtudeId,
+                        })
+                      }
+                      className="min-h-[28px] rounded-lg border border-emerald-400 bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400"
+                    >
+                      {t.nextEtudeBtn}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate({
+                          name: 'play',
+                          mode: 'sparring',
+                          level: 1,
+                        })
+                      }
+                      className="min-h-[28px] rounded-lg border border-sky-400 bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-sky-400"
+                    >
+                      {t.startSparringBtn}
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  onClick={handleRetryEtude}
+                  className="min-h-[28px] rounded-lg border border-slate-500 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
+                >
+                  {t.retryEtudeBtn}
+                </button>
+                {gameState.etudeAttempt.outcome !== 'solved' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleHintClick();
+                    }}
+                    className="min-h-[28px] rounded-lg border border-emerald-400/70 bg-emerald-950/70 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900"
+                  >
+                    {t.hintBtn}
+                  </button>
+                )}
+              </div>
+            </article>
+          )}
           {gameState.pendingBlunder && (
             <article
               id={ANCHORS.coachCornerBlunderAlert}
@@ -511,6 +696,10 @@ export function PlayArenaShell({
               );
             }
 
+            if (entry.kind === 'etude_feedback') {
+              return null;
+            }
+
             return (
               <article
                 key={entry.id}
@@ -526,7 +715,11 @@ export function PlayArenaShell({
               <span>{t.coachNames[persona]}</span>
               <span>{route.mode === 'etude' ? route.id : `Lv${displayLevel}`}</span>
             </div>
-            <p className="m-0">{t.coachWelcome[persona]}</p>
+            <p className="m-0">
+              {route.mode === 'etude'
+                ? t.etudes[route.id].intro[persona]
+                : t.coachWelcome[persona]}
+            </p>
           </article>
         </div>
 

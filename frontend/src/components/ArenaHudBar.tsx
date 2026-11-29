@@ -4,7 +4,7 @@ import type { PieceType } from '../domain/chessTypes';
 import { useDismissibleOverlay } from '../hooks/useDismissibleOverlay';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
-import { ETUDE_IDS } from '../shared/routes';
+import { ETUDE_IDS, type EtudeId } from '../shared/routes';
 import type { VisualAidsState } from '../shared/types';
 
 interface ArenaHudBarProps {
@@ -13,6 +13,7 @@ interface ArenaHudBarProps {
   materialBalance: number;
   capturedByWhite: readonly Exclude<PieceType, 'k'>[];
   visualAids: VisualAidsState;
+  solvedEtudes?: readonly EtudeId[];
   aidsOpen: boolean;
   onToggleAids: () => void;
   onCloseAids: () => void;
@@ -26,6 +27,7 @@ export function ArenaHudBar({
   materialBalance,
   capturedByWhite,
   visualAids,
+  solvedEtudes = [],
   aidsOpen,
   onToggleAids,
   onCloseAids,
@@ -68,6 +70,7 @@ export function ArenaHudBar({
           {ETUDE_IDS.map((etudeId) => (
             <option key={etudeId} value={etudeId}>
               {t.etudes[etudeId].title}
+              {solvedEtudes.includes(etudeId) ? ' ✓' : ''}
             </option>
           ))}
         </select>

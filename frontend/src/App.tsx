@@ -12,7 +12,7 @@ import { useToast } from './hooks/useToast';
 import type { ApiPort } from './ports/apiPort';
 import type { ChessEnginePort } from './ports/chessEnginePort';
 import { COPY } from './shared/i18n';
-import { DEFAULT_PLAY_ROUTE, type RouteNoticeKey } from './shared/routes';
+import { DEFAULT_PLAY_ROUTE, type EtudeId, type RouteNoticeKey } from './shared/routes';
 import {
   DEFAULT_VISUAL_AIDS,
   type Lang,
@@ -39,10 +39,15 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
   const [persona, setPersona] = useState<Persona>('academy');
   const [visualAids, setVisualAids] = useState<VisualAidsState>(DEFAULT_VISUAL_AIDS);
   const [user, setUser] = useState<UserSession>(DEFAULT_USER);
+  const [solvedEtudes, setSolvedEtudes] = useState<EtudeId[]>([]);
 
   const isPortraitBlocked = useLandscapeGuard();
   const { toast, showToast, dismissToast } = useToast();
   const t = COPY[lang];
+
+  const handleEtudeSolved = useCallback((id: EtudeId) => {
+    setSolvedEtudes((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
 
   const handleRouteNotice = useCallback(
     (notice: RouteNoticeKey) => {
@@ -115,6 +120,8 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
           route={route}
           user={user}
           engine={engine}
+          solvedEtudes={solvedEtudes}
+          onEtudeSolved={handleEtudeSolved}
           onNavigate={(next) => navigate(next)}
           onToggleLang={handleToggleLang}
           onTogglePersona={handleTogglePersona}

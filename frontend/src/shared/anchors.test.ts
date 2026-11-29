@@ -29,7 +29,9 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.accountMenuPopover).toBe('account-menu-popover');
     expect(ANCHORS.coachCorner).toBe('coach-corner');
     expect(ANCHORS.coachCornerHeader).toBe('coach-corner__header');
+    expect(ANCHORS.coachCornerEtudeBar).toBe('coach-corner__etude-bar');
     expect(ANCHORS.coachCornerFeed).toBe('coach-corner__feed');
+    expect(ANCHORS.coachCornerEtudeResult).toBe('coach-corner__etude-result');
     expect(ANCHORS.coachCornerBlunderAlert).toBe('coach-corner__blunder-alert');
     expect(ANCHORS.coachCornerFooter).toBe('coach-corner__footer');
     expect(ANCHORS.scorecardView).toBe('scorecard-view');

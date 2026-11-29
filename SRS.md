@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.6
+**Version:** 0.1.7
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -138,6 +138,7 @@
 | `0.1.4` | 2026-11-29 | Eugene + Antigravity | Story `#10`: Integrated `chess.js` + Stockfish 19 `lite-single` WASM Web Worker (`frontend/src/engine/stockfishWorker.ts`), UCI parser (`uciParser.ts`), deterministic tactical facts & SEE analyzer (`tacticalFacts.ts`), COOP/COEP-free asset sync (`sync-stockfish.mjs`), live Material Balance & A/D pill wiring, and Vitest + Playwright WASM worker tests. |
 | `0.1.5` | 2026-11-29 | Eugene + Antigravity | Story `#11`: Implemented 3-level beginner move calibrator (`Lv1`–`Lv3` weighted MultiPV sampling + `Lv1` self-mate-in-1 filter) and Socratic blunder takeback (`frontend/src/domain/calibrator.ts`, `frontend/src/state/gameStore.ts`), live Street Sparring loop, 1-tap `Rewind` + `Keep Move` alert card (`#coach-corner__blunder-alert`), EN/UK copy, and Vitest + Playwright E2E coverage. |
 | `0.1.6` | 2026-11-29 | Eugene + Antigravity | Story `#13`: Built modular Landscape Board UI (`ChessBoard.tsx`, `BoardArrowsOverlay.tsx`, `ArenaHudBar.tsx`, `boardGeometry.ts`) with piece value badges (`1/3/3/5/9`), pulsing danger halos for both player and opponent hanging pieces, multi-color SVG tactical & inspection arrows (`#play-arena__arrows`), scenario-relative captured pieces strip (`#play-arena__captured-strip`), trade-outcome A/D inspection pill with 1-tap & `Escape` dismissal, and Vitest + 5-viewport Playwright E2E audit. |
+| `0.1.7` | 2026-11-29 | Eugene + Antigravity | Story `#14`: Implemented 5 Curated Academy Taste-Test Etudes (`frontend/src/domain/etudes.ts`), Web Audio synthesizer (`frontend/src/audio/soundFx.ts`), interactive etude move evaluation & trap/solve feedback cards (`#coach-corner__etude-bar`, `#coach-corner__etude-result`), `0/5`..`5/5` progression with `Retry Etude` / `Next Etude →` / `Rewind`, EN/UK persona copy, Visual Aids mute toggle wiring, and Vitest + Playwright E2E verification. |
 
 ---
 
@@ -147,6 +148,6 @@
 | --- | --- | --- | --- | --- | --- |
 | `etude-1` | Free Lunch | `6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1` | `Nc4xe5` (`+5`) | — | Spotting undefended opponent pieces |
 | `etude-2` | Count Before You Bite | `6k1/5ppp/2p1p3/3r4/6b1/4N3/3Q1PPP/6K1 w - - 0 1` | `Ne3xg4` (`+3`) | `Qd2xd5`, `Ne3xd5` | Counting attackers vs. defenders (`c6`/`e6` guard `d5`) |
-| `etude-3` | Save Your Queen | `6k1/5pbp/6p1/8/3Q4/8/5PPP/6K1 w - - 0 1` | `Qd4-e3`, `Qd4-c3`, `Qd4-d2` | `Qd4-f6` (stays on `g7` diagonal) | Danger halos & rescuing high-value pieces |
+| `etude-3` | Save Your Queen | `6k1/5pbp/6p1/8/3Q4/8/5PPP/6K1 w - - 0 1` | `Qd4-e3`, `Qd4-d2`, `Qd4-c4` | `Qd4-f6`, `Qd4-c3` (stays on `g7` diagonal) | Danger halos & rescuing high-value pieces |
 | `etude-4` | Back-Rank Rescue | `6k1/r4ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1` | `Re1-e8#` | `Re1-e5` (missed mate) | Recognizing back-rank pawn cages |
 | `etude-5` | Your First Fork | `r3k3/5pp1/8/3N4/8/8/5PPP/6K1 w - - 0 1` | `Nd5-c7+` | `Nd5-e7`, `Nd5-f6` | Knight L-shape double attack (King + Rook) |

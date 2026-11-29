@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.7] - 2026-11-29
+
+### Added
+- Implemented 5 Curated Academy Taste-Test Etudes (*Free Lunch*, *Count Before You Bite*, *Save Your Queen*, *Back-Rank Rescue*, *Your First Fork*) in `frontend/src/domain/etudes.ts` using canonical `SRS.md` Appendix A FENs with deterministic win/trap/try-again evaluation and curated SVG feedback arrows (`#14`).
+- Added zero-dependency Web Audio synthesizer (`frontend/src/audio/soundFx.ts`) generating distinct `move`, `capture`, `blunder`, and `win` chimes controlled live by the Visual Aids `Tactile Sound Effects` toggle (`#14`).
+- Extended `GameStore` and `PlayArenaShell` with interactive etude move handling, `Retry Etude`, `Rewind`, sequential `Next Etude →` progression, `0/5`..`5/5 ✓` mastery tracker, `#coach-corner__etude-bar` and `#coach-corner__etude-result` BEM anchors, and bilingual EN/UK Academy & Hustler feedback (`#14`).
+- Added Vitest unit suites (`etudes.test.ts`, `soundFx.test.ts`, plus `gameStore.test.ts` and `boardGeometry.test.ts` coverage) and 5-viewport Playwright E2E coverage (`academy-etudes-audio.spec.ts`) verifying all 5 etudes, Web Audio oscillator synthesis/muting, and zero overflow down to `568×320` (`#14`).
+
 ## [0.1.6] - 2026-11-29
 
 ### Added
