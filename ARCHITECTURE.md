@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.0`)
+# Architecture — JodaChess (`v0.1.1`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -86,14 +86,45 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 ### Firestore Collections
 - `users/{uid}`: `email`, `displayName`, `preferredLang` (`en|uk`), `preferredPersona` (`academy|hustler`), `latestScores5d`, `createdAt`, `lastSeenAt`
 - `games/{gameId}`: `uid`, `mode` (`sparring|etude`), `etudeId`, `level`, `pgn`, `scores5d`, `highlightMove`, `turningPoint`, `createdAt`
-- `feedback_events/{eventId}`: `uid`, `gameId`, `fen`, `moveSan`, `persona`, `lang`, `coachText`, `reaction` (`helpful|simpler|arrows|confusing`), `createdAt`
+- `feedback_events/{eventId}`: `uid`, `gameId`, `fen`, `moveSan`, `persona`, `lang`, `coachText`, `reaction` (`helpful|simpler|arrows|harder|confusing`), `createdAt`
 - `pulses/{pulseId}`: `uid`, `gameId`, `rating` (`too_easy|just_right|brain_fried`), `note`, `createdAt`
 
-### FastAPI Endpoints (Planned `S1.2.1` / `S3.1.1`)
-- `GET /api/health` — Diagnostic runtime snapshot (`APP_VERSION`, `sys.executable`, `sys.version`, `sys.platform`, active adapters, dependency status).
-- `GET /api/me` — Authenticated user profile & `isAdmin` flag (`ADMIN_EMAILS`).
-- `POST /api/coach/comment` — Accepts structured tactical facts + persona + language; returns grounded commentary (Gemini Flash or deterministic fallback).
-- `POST /api/games` — Saves completed game + deterministic 5D scorecard.
-- `POST /api/feedback/reaction` — Logs per-comment quick-tap reaction + FEN snapshot.
-- `POST /api/feedback/pulse` — Logs 5-second post-game pulse + optional note.
-- `GET /api/admin/feedback` — Returns aggregated metrics & transcripts (admin-gated).
+### FastAPI Endpoints & Payload Contracts
+- `GET /api/health` → `{ "status": "ok", "version": "0.1.1", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev", "storage": "memory", "coach": "deterministic" }, "workspace": "..." }`
+- `GET /api/me` → `{ "uid": "...", "email": "...", "displayName": "...", "isAdmin": false, "preferredLang": "en", "preferredPersona": "academy" }`
+- `POST /api/coach/comment`
+  - Request: `{ "fen": "...", "moveSan": "Nf3xe5", "actor": "player|ai", "trigger": "ai_move|blunder|missed|brilliant|hint|why|simpler", "persona": "academy|hustler", "lang": "en|uk", "level": 1, "tacticalFacts": { "materialBalance": -1, "cpDelta": -320, "hangingSquares": ["e5"], "attackerDefender": { "square": "e5", "attackers": 1, "defenders": 1 }, "bestMove": "f3g5", "arrows": [{"from": "c6", "to": "e5", "color": "red"}] } }`
+  - Response: `{ "text": "...", "simplerText": "...", "mode": "gemini|fallback", "arrows": [...], "latencyMs": 142 }`
+- `POST /api/games` → Request: `{ "mode": "sparring|etude", "etudeId": null, "level": 1, "pgn": "...", "scores5d": { "material": 84, "tactics": 72, "calculation": 61, "kingSafety": 78, "tempo": 68 }, "highlightMove": "...", "turningPoint": "..." }` → Response: `{ "gameId": "...", "savedAt": "..." }`
+- `POST /api/feedback/reaction` → Request: `{ "gameId": "...", "fen": "...", "moveSan": "...", "persona": "academy|hustler", "lang": "en|uk", "coachText": "...", "reaction": "helpful|simpler|arrows|harder|confusing" }` → Response: `{ "eventId": "..." }`
+- `POST /api/feedback/pulse` → Request: `{ "gameId": "...", "rating": "too_easy|just_right|brain_fried", "note": "..." }` → Response: `{ "pulseId": "..." }`
+- `GET /api/admin/feedback` *(403 unless email in `ADMIN_EMAILS`)* → `{ "kpis": { "totalEvents": 12, "helpfulRate": 0.82, "justRightCount": 7, "confusingCount": 1 }, "events": [...] }`
+
+---
+
+## 6. Frontend BEM Anchors (`src/shared/anchors.ts`) & Deep-Link Routes (`src/shared/routes.ts`)
+
+### Canonical BEM Anchor Registry (`RULE-BEM-ID`)
+- `signin-view`, `signin-view__card`
+- `portrait-guard`
+- `play-arena`, `play-arena__hud`, `play-arena__board`, `play-arena__ad-pill`
+- `visual-aids-popover`, `account-menu-popover`
+- `coach-corner`, `coach-corner__header`, `coach-corner__feed`, `coach-corner__footer`
+- `scorecard-view`, `scorecard-view__radar`, `scorecard-view__pulse`
+- `admin-feedback`, `admin-feedback__kpis`, `admin-feedback__list`
+- `toast-banner`
+
+### Canonical Route Map (`RULE-ROUTING`)
+- `/signin` — Google Sign-In Gate
+- `/play?mode=sparring&level=1` — Street Sparring (`mode` and `level` scoped strictly to `/play`)
+- `/play?mode=etude&id=etude-1` — Curated Academy Etude (`id` in `etude-1..etude-5`, scoped to `/play`)
+- `/scorecard/:gameId` — Post-Game 5D Scorecard & 5s Pulse (missing `gameId` falls back cleanly to `/play` with `role="status"` toast)
+- `/admin/feedback?filter=all` — Admin Feedback Dashboard (`filter` in `all|confusing|pulse`, scoped to `/admin/feedback`)
+
+---
+
+## 7. Cloud Run `europe-west1` Always-Free Guardrails
+- **Deploy flags:** `--region=europe-west1 --min-instances=0 --max-instances=3 --memory=512Mi --cpu=1 --allow-unauthenticated` (authentication enforced via Firebase ID JWT on `/api/*`).
+- **Secret Hygiene:** `GEMINI_API_KEY` stored in GCP Secret Manager and mounted at runtime; never baked into Docker image or `.env`.
+- **Firebase Auth:** Add the Cloud Run `*.run.app` domain to Firebase Console → Authentication → Settings → Authorized domains.
+- **Cost Safety:** Configure a GCP Billing Budget alert at `$1` (`50%`, `90%`, `100%`) and `$5` hard-awareness threshold.

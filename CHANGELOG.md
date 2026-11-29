@@ -2,6 +2,13 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-11-29
+
+### Fixed & Added
+- Upgraded clickable prototype (`docs/prototype/index.html`) with 100% chess-legal moves & Etude 2 position (`Ne3xg4` vs. `c6/e6` pawn guards on `d5`), real AI replies + last-move highlights + captured pieces strip in Street Sparring, Missed Opportunity coaching, Live vs. Debrief toggle, `🔥 Harder` chip, 100% `EN`/`UK` translation across all 4 screens, in-app Account menu + Etude `0/5` progress + `Next Etude →` CTA, SVG 5D Radar, Admin FEN & filter chips, toast `✕` dismiss, and live viewport constraint inspector + Gemini fallback simulator.
+- Enriched `SRS.md` (`v0.1.1`) with `REQ-VIS-006`, `REQ-COACH-006`, `REQ-UX-007`, exact Beginner Calibrator & 5D Scorecard formulas (Section 2.9), and Appendix A canonical etude FENs.
+- Enriched `ARCHITECTURE.md` (`v0.1.1`) with FastAPI JSON schemas, `anchors.ts`/`routes.ts` catalogs, and Cloud Run `europe-west1` Always-Free flags.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

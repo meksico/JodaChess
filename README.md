@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.1.0` (POC Baseline + Clickable Landscape UX Prototype)  
+> **Version:** `0.1.1` (POC Baseline + Clickable Landscape UX Prototype)  
 > **Target Audience:** Absolute beginners learning piece values, safe captures, and core tactics.  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 
@@ -31,8 +31,8 @@ Use the top prototype bar to switch simulated devices (`568×320` iPhone SE Land
 
 - **GitHub Repository:** [`meksico/JodaChess`](https://github.com/meksico/JodaChess) *(Private)*
 - **GitHub Project (v2):** [JodaChess v0.1 POC](https://github.com/users/meksico/projects/7)
-- [`SRS.md`](SRS.md) — Software Requirements Specification (`v0.1.0`, `REQ-*` IDs & Traceability)
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Neuro-Symbolic flow, Hexagonal ports/adapters, `568×320` pixel budget & GCP Free-Tier topology
+- [`SRS.md`](SRS.md) — Software Requirements Specification (`v0.1.1`, `REQ-*` IDs, Scoring Formulas & Canonical FENs)
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Neuro-Symbolic flow, Hexagonal ports/adapters, API schemas, `anchors.ts`/`routes.ts`, `568×320` budget & GCP Free-Tier guardrails
 - [`WBS.md`](WBS.md) — Live Work Breakdown Structure, Story Points, Token Telemetry & Executive Summary Card
 - [`CHANGELOG.md`](CHANGELOG.md) — Semantic version release history
 - [`docs/prototype/index.html`](docs/prototype/index.html) — Clickable interactive mobile-landscape UI/UX prototype
