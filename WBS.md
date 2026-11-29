@@ -34,11 +34,11 @@
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
 1. **Active Target (`READY` — Next Up):**
-   - [`#7`](https://github.com/meksico/JodaChess/issues/7) — **`[STORY]` Scaffold React/TS/Tailwind PWA, BEM Anchors, Deep-Link Routes & Landscape Guard** (`5 SP`, `P0`)
-2. **Queued (`READY`):**
    - [`#10`](https://github.com/meksico/JodaChess/issues/10) — **`[STORY]` Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer** (`5 SP`, `P0`)
+2. **Queued (`BACKLOG`):**
+   - [`#11`](https://github.com/meksico/JodaChess/issues/11) — **`[STORY]` Implement 3-Level Beginner Move Calibrator & Blunder Takeback Flow** (`3 SP`, `P0`)
 3. **Last Completed (`DONE`):**
-   - [`#6`](https://github.com/meksico/JodaChess/issues/6) — **`[STORY]` Scaffold FastAPI Backend, Hexagonal Ports, Local Adapters & `/api/health` Diagnostics** (`3 SP`, `P0`)
+   - [`#7`](https://github.com/meksico/JodaChess/issues/7) — **`[STORY]` Scaffold React/TS/Tailwind PWA, BEM Anchors, Deep-Link Routes & Landscape Guard** (`5 SP`, `P0`)
 
 ---
 
@@ -46,7 +46,7 @@
 
 | Milestone | Scope | Target Outcome | Total SP | Completed SP |
 | --- | --- | --- | --- | --- |
-| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 11 |
+| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 16 |
 
 ---
 
@@ -54,13 +54,13 @@
 
 | Issue | Title & Scope | WBS Level | Priority | SP | Status | Actual Spend | Milestone |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`#1`](https://github.com/meksico/JodaChess/issues/1) | **[EPIC] JodaChess v0.1 POC Governance, UX Prototype & Foundation** | Epic | P0 - Critical | Σ 16 | IN PROGRESS | — | v0.1.0 |
+| [`#1`](https://github.com/meksico/JodaChess/issues/1) | **[EPIC] JodaChess v0.1 POC Governance, UX Prototype & Foundation** | Epic | P0 - Critical | Σ 16 | DONE | — | v0.1.0 |
 | [`#2`](https://github.com/meksico/JodaChess/issues/2) | **[FEAT] Project Baseline, SRS & Clickable Landscape UX Prototype** *(Parent: #1)* | Feature | P0 - Critical | Σ 8 | DONE | — | v0.1.0 |
 | [`#3`](https://github.com/meksico/JodaChess/issues/3) | Author SRS v0.1.0, ARCHITECTURE, README, CHANGELOG & GitHub Templates *(Parent: #2)* | Story | P0 - Critical | 3 | DONE | — | v0.1.0 |
 | [`#4`](https://github.com/meksico/JodaChess/issues/4) | Build Clickable Landscape UI/UX Prototype & Constraint Validator *(Parent: #2)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
-| [`#5`](https://github.com/meksico/JodaChess/issues/5) | **[FEAT] Hexagonal FastAPI + React/TS/Tailwind PWA Scaffold & Quality Gates** *(Parent: #1)* | Feature | P0 - Critical | Σ 8 | IN PROGRESS | — | v0.1.0 |
+| [`#5`](https://github.com/meksico/JodaChess/issues/5) | **[FEAT] Hexagonal FastAPI + React/TS/Tailwind PWA Scaffold & Quality Gates** *(Parent: #1)* | Feature | P0 - Critical | Σ 8 | DONE | — | v0.1.0 |
 | [`#6`](https://github.com/meksico/JodaChess/issues/6) | Scaffold FastAPI Backend, Hexagonal Ports, Local Adapters & `/api/health` Diagnostics *(Parent: #5)* | Story | P0 - Critical | 3 | DONE | — | v0.1.0 |
-| [`#7`](https://github.com/meksico/JodaChess/issues/7) | Scaffold React/TS/Tailwind PWA, BEM Anchors, Deep-Link Routes & Landscape Guard *(Parent: #5)* | Story | P0 - Critical | 5 | READY | — | v0.1.0 |
+| [`#7`](https://github.com/meksico/JodaChess/issues/7) | Scaffold React/TS/Tailwind PWA, BEM Anchors, Deep-Link Routes & Landscape Guard *(Parent: #5)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
 | [`#8`](https://github.com/meksico/JodaChess/issues/8) | **[EPIC] Playable Chess Arena, Beginner Visual Aids & Curated Academy Etudes** | Epic | P0 - Critical | Σ 21 | READY | — | v0.1.0 |
 | [`#9`](https://github.com/meksico/JodaChess/issues/9) | **[FEAT] Client-Side Chess Engine & Beginner-Friendly Sparring Calibrator** *(Parent: #8)* | Feature | P0 - Critical | Σ 8 | READY | — | v0.1.0 |
 | [`#10`](https://github.com/meksico/JodaChess/issues/10) | Integrate `chess.js` + `stockfish.wasm` Web Worker & Structured Tactical Analyzer *(Parent: #9)* | Story | P0 - Critical | 5 | READY | — | v0.1.0 |

@@ -1,0 +1,193 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ANCHORS } from '../src/shared/anchors';
+
+interface ViewportSpec {
+  name: string;
+  width: number;
+  height: number;
+}
+
+const PORTRAIT_VIEWPORTS: readonly ViewportSpec[] = [
+  { name: 'SE Portrait', width: 320, height: 568 },
+  { name: 'Phone Portrait 375', width: 375, height: 667 },
+  { name: 'Phone Portrait 390', width: 390, height: 844 },
+  { name: 'Tablet Portrait', width: 768, height: 1024 },
+];
+
+const LANDSCAPE_VIEWPORTS: readonly ViewportSpec[] = [
+  { name: 'SE Landscape', width: 568, height: 320 },
+  { name: 'Phone Landscape 667', width: 667, height: 375 },
+  { name: 'Phone Landscape 844', width: 844, height: 390 },
+  { name: 'Tablet Landscape', width: 1024, height: 768 },
+  { name: 'Desktop', width: 1280, height: 800 },
+];
+
+async function assertZeroHorizontalOverflow(page: Page) {
+  const result = await page.evaluate(() => {
+    const docOverflow =
+      document.documentElement.scrollWidth > document.documentElement.clientWidth;
+    const vw = window.innerWidth;
+    const outOfBounds: Array<{ tag: string; id: string; left: number; right: number }> = [];
+
+    for (const el of document.querySelectorAll('*')) {
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        continue;
+      }
+      if (rect.right > vw + 0.5 || rect.left < -0.5) {
+        outOfBounds.push({
+          tag: el.tagName.toLowerCase(),
+          id: el.id,
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+        });
+      }
+    }
+
+    return {
+      docOverflow,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      outOfBounds,
+    };
+  });
+
+  expect(result.docOverflow, `scrollWidth=${result.scrollWidth} > clientWidth=${result.clientWidth}`).toBe(
+    false,
+  );
+  expect(result.outOfBounds, JSON.stringify(result.outOfBounds)).toEqual([]);
+}
+
+test.describe('JodaChess PWA, Layout Guard, Routing & Overlay E2E', () => {
+  test('serves PWA manifest with orientation: landscape', async ({ request }) => {
+    const res = await request.get('/manifest.webmanifest');
+    expect(res.status()).toBe(200);
+    const manifest = (await res.json()) as {
+      display: string;
+      orientation: string;
+      start_url: string;
+    };
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.orientation).toBe('landscape');
+    expect(manifest.start_url).toBe('/play?mode=sparring&level=1');
+  });
+
+  for (const vp of PORTRAIT_VIEWPORTS) {
+    test(`renders Portrait Guard cleanly at ${vp.name} (${vp.width}x${vp.height})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/play?mode=sparring&level=1');
+
+      await expect(page.locator(`#${ANCHORS.portraitGuard}`)).toBeVisible();
+      await expect(page.getByRole('heading', { name: /rotate your phone/i })).toBeVisible();
+      await expect(page.locator(`#${ANCHORS.playArena}`)).toHaveCount(0);
+      await assertZeroHorizontalOverflow(page);
+    });
+  }
+
+  for (const vp of LANDSCAPE_VIEWPORTS) {
+    test(`audits zero overflow across all routes at ${vp.name} (${vp.width}x${vp.height})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+
+      for (const path of [
+        '/signin',
+        '/play?mode=sparring&level=1',
+        '/play?mode=etude&id=etude-1',
+        '/scorecard/demo-game',
+        '/admin/feedback?filter=all',
+      ]) {
+        await page.goto(path);
+        await expect(page.locator(`#${ANCHORS.portraitGuard}`)).toHaveCount(0);
+        await assertZeroHorizontalOverflow(page);
+      }
+
+      if (vp.width === 568 && vp.height === 320) {
+        await page.goto('/play?mode=sparring&level=1');
+        const verticalOverflow = await page.evaluate(
+          () => document.documentElement.scrollHeight > document.documentElement.clientHeight,
+        );
+        expect(verticalOverflow).toBe(false);
+      }
+    });
+  }
+
+  test('supports deep-link cold load, view-scoped params, popstate history, and missing game fallback', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/play?mode=etude&id=etude-3');
+
+    const select = page.getByLabel(/select mode or etude/i);
+    await expect(select).toHaveValue('etude-3');
+
+    await page.getByRole('button', { name: /account menu/i }).click();
+    await page.getByRole('button', { name: /admin feedback dashboard/i }).click();
+
+    await expect(page).toHaveURL(/\/admin\/feedback\?filter=all$/);
+    expect(page.url()).not.toContain('mode=');
+    expect(page.url()).not.toContain('id=');
+
+    await page.getByRole('button', { name: 'Confusing' }).click();
+    await expect(page).toHaveURL(/\/admin\/feedback\?filter=confusing$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/feedback\?filter=all$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/play\?mode=etude&id=etude-3$/);
+    await expect(page.getByLabel(/select mode or etude/i)).toHaveValue('etude-3');
+
+    await page.goForward();
+    await expect(page).toHaveURL(/\/admin\/feedback\?filter=all$/);
+
+    await page.goto('/scorecard/nonexistent-game');
+    await expect(page).toHaveURL(/\/play\?mode=sparring&level=1$/);
+    await expect(page.locator(`#${ANCHORS.toastBanner}`)).toBeVisible();
+  });
+
+  test('dismisses Visual Aids and Account Menu popovers on Escape and click-outside, and dismisses toast', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/play?mode=sparring&level=1');
+
+    const aidsButton = page.getByRole('button', { name: /visual aids settings/i });
+    await aidsButton.click();
+    const aidsDialog = page.getByRole('dialog', { name: /beginner visual aids/i });
+    await expect(aidsDialog).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(aidsDialog).toHaveCount(0);
+
+    await aidsButton.click();
+    await expect(aidsDialog).toBeVisible();
+    await page.locator(`#${ANCHORS.coachCornerFeed}`).click();
+    await expect(aidsDialog).toHaveCount(0);
+
+    const accountButton = page.getByRole('button', { name: /account menu/i });
+    await accountButton.click();
+    const accountDialog = page.getByRole('dialog', { name: /account menu/i });
+    await expect(accountDialog).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(accountDialog).toHaveCount(0);
+
+    await accountButton.click();
+    await expect(accountDialog).toBeVisible();
+    await page.locator(`#${ANCHORS.coachCornerHeader}`).click({ position: { x: 20, y: 15 } });
+    await expect(accountDialog).toHaveCount(0);
+
+    await page.getByRole('button', { name: /switch language/i }).click();
+    const toast = page.locator(`#${ANCHORS.toastBanner}`);
+    await expect(toast).toBeVisible();
+    await page.getByRole('button', { name: /закрити сповіщення/i }).click();
+    await expect(toast).toHaveCount(0);
+  });
+});

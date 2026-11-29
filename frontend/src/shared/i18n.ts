@@ -1,0 +1,369 @@
+import type { EtudeId, RouteNoticeKey } from './routes';
+import type { Lang, Persona, VisualAidsState } from './types';
+
+export interface EtudeMeta {
+  id: EtudeId;
+  title: string;
+  objective: string;
+  fen: string;
+}
+
+export interface CopyDictionary {
+  guardAria: string;
+  guardTitle: string;
+  guardDesc: string;
+  signinAria: string;
+  signinHeading: string;
+  signinSub: string;
+  signinBullets: readonly string[];
+  signinCardTitle: string;
+  googleLabel: string;
+  signinQuota: string;
+  playArenaAria: string;
+  scenarioAria: string;
+  sparringOption: string;
+  materialLabel: string;
+  visualAidsSettings: string;
+  aidsBtn: string;
+  aidsTitle: string;
+  closeVisualAids: string;
+  aidLabels: Record<keyof VisualAidsState, string>;
+  chessboardAria: string;
+  adPillSample: string;
+  coachCornerAria: string;
+  coachNames: Record<Persona, string>;
+  switchPersonaAria: string;
+  switchLangAria: string;
+  cycleDifficultyAria: string;
+  accountMenuAria: string;
+  closeAccountMenuAria: string;
+  navScorecard: string;
+  navAdmin: string;
+  navSignout: string;
+  sparringObjective: string;
+  coachWelcome: Record<Persona, string>;
+  hintBtn: string;
+  whyBtn: string;
+  rewindBtn: string;
+  finishBtn: string;
+  scorecardAria: string;
+  scorecardTitle: string;
+  playAgainBtn: string;
+  bestMoveLbl: string;
+  turningPtLbl: string;
+  pulseTitle: string;
+  pulseSub: string;
+  pulseEasy: string;
+  pulseRight: string;
+  pulseHard: string;
+  pulseNoteLabel: string;
+  pulseNotePlaceholder: string;
+  submitPulseBtn: string;
+  dimLabels: {
+    material: string;
+    tactics: string;
+    calculation: string;
+    kingSafety: string;
+    tempo: string;
+  };
+  adminAria: string;
+  adminTitle: string;
+  fltAll: string;
+  fltConfusing: string;
+  fltPulses: string;
+  backBoard: string;
+  kpiSessions: string;
+  kpiHelpful: string;
+  kpiRight: string;
+  kpiConfused: string;
+  dismissNotification: string;
+  etudes: Record<EtudeId, EtudeMeta>;
+  toasts: {
+    signedIn: string;
+    signedOut: string;
+    aidToggled: (label: string, enabled: boolean) => string;
+    langSwitched: string;
+    personaSwitched: (name: string) => string;
+    levelChanged: (level: number) => string;
+    pulseSubmitted: string;
+    coachScaffoldHint: string;
+    routeNotices: Record<RouteNoticeKey, string>;
+  };
+}
+
+export const COPY: Record<Lang, CopyDictionary> = {
+  en: {
+    guardAria: 'Orientation Guard',
+    guardTitle: 'Rotate your phone to landscape',
+    guardDesc:
+      'JodaChess uses a side-by-side board and AI coach layout so you never scroll away from the pieces.',
+    signinAria: 'Sign In',
+    signinHeading: 'JodaChess — Your Open-Mind AI Coach',
+    signinSub:
+      'Learn piece values, safe captures, and real street intuition with an AI mentor that thinks out loud.',
+    signinBullets: [
+      'Live piece values (1/3/3/5/9) & hanging-piece danger halos',
+      'Plain-language commentary + visual tactical arrows',
+      '5 beginner micro-etudes + gentle Street Sparring',
+    ],
+    signinCardTitle: 'Tester Sign-In (v0.1 POC)',
+    googleLabel: 'Continue with Google',
+    signinQuota: 'Free POC access · Saves your 5D progress & feedback',
+    playArenaAria: 'Play Arena',
+    scenarioAria: 'Select Mode or Etude',
+    sparringOption: 'Mode B: Street Sparring (Standard)',
+    materialLabel: 'Even (0)',
+    visualAidsSettings: 'Visual Aids Settings',
+    aidsBtn: 'Aids',
+    aidsTitle: 'Beginner Visual Aids',
+    closeVisualAids: 'Close Visual Aids',
+    aidLabels: {
+      values: '1/3/3/5/9 Piece Values',
+      halos: 'Danger Halos (Hanging)',
+      arrows: 'Coach Tactical Arrows',
+      ad: 'Attacker vs Defender Pill',
+      sound: 'Tactile Sound Effects',
+    },
+    chessboardAria: 'Chessboard',
+    adPillSample: 'Inspect square: 1 Attacker vs 1 Defender (Even trade)',
+    coachCornerAria: "Coach's Corner",
+    coachNames: {
+      academy: 'Academy Coach',
+      hustler: 'Park Hustler',
+    },
+    switchPersonaAria: 'Switch Coach Persona',
+    switchLangAria: 'Switch Language',
+    cycleDifficultyAria: 'Cycle Difficulty',
+    accountMenuAria: 'Account Menu',
+    closeAccountMenuAria: 'Close Account Menu',
+    navScorecard: '5D Scorecard & Pulse',
+    navAdmin: 'Admin Feedback Dashboard',
+    navSignout: 'Sign Out',
+    sparringObjective: 'Street Sparring: play a full game with live Open-Mind coaching.',
+    coachWelcome: {
+      academy:
+        'Welcome to the board! Tap any square to inspect attackers vs defenders, or toggle your visual aids above.',
+      hustler:
+        'Alright rookie, eyes on the board. Count your guards before you swing—this park rewards sharp eyes!',
+    },
+    hintBtn: 'Hint',
+    whyBtn: 'Why?',
+    rewindBtn: 'Rewind',
+    finishBtn: 'Finish',
+    scorecardAria: '5D Skill Scorecard',
+    scorecardTitle: 'Post-Game 5D Skill Scorecard',
+    playAgainBtn: 'Play Again',
+    bestMoveLbl: 'Best Move',
+    turningPtLbl: 'Biggest Turning Point',
+    pulseTitle: '5-Second Session Pulse',
+    pulseSub: 'How did the coach & difficulty feel in this session?',
+    pulseEasy: 'Too easy',
+    pulseRight: 'Just right',
+    pulseHard: 'Brain fried',
+    pulseNoteLabel: 'Optional 1-line note',
+    pulseNotePlaceholder: 'e.g. Loved the danger halos on my queen!',
+    submitPulseBtn: 'Save Pulse & Continue',
+    dimLabels: {
+      material: 'Material Discipline',
+      tactics: 'Tactical Vision',
+      calculation: 'Calculation Depth',
+      kingSafety: 'King Safety & Defense',
+      tempo: 'Tempo & Initiative',
+    },
+    adminAria: 'Admin Feedback Dashboard',
+    adminTitle: 'Tester Feedback & Transcript Review',
+    fltAll: 'All',
+    fltConfusing: 'Confusing',
+    fltPulses: 'Pulses',
+    backBoard: 'Back to Board',
+    kpiSessions: 'Feedback Events',
+    kpiHelpful: 'Helpful Rate',
+    kpiRight: 'Just Right Pulses',
+    kpiConfused: 'Confusing Flags',
+    dismissNotification: 'Dismiss notification',
+    etudes: {
+      'etude-1': {
+        id: 'etude-1',
+        title: 'Etude 1: Free Lunch',
+        objective: 'Spot and capture the undefended Black Rook (+5).',
+        fen: '6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1',
+      },
+      'etude-2': {
+        id: 'etude-2',
+        title: 'Etude 2: Count Before You Bite',
+        objective: 'Check attackers vs defenders on d5 before capturing.',
+        fen: '6k1/5ppp/2p1p3/3r4/6b1/4N3/3Q1PPP/6K1 w - - 0 1',
+      },
+      'etude-3': {
+        id: 'etude-3',
+        title: 'Etude 3: Save Your Queen',
+        objective: 'Move your Queen off the g7 Bishop diagonal to safety.',
+        fen: '6k1/5pbp/6p1/8/3Q4/8/5PPP/6K1 w - - 0 1',
+      },
+      'etude-4': {
+        id: 'etude-4',
+        title: 'Etude 4: Back-Rank Rescue',
+        objective: 'Spot the back-rank mate threat on e8.',
+        fen: '6k1/r4ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+      },
+      'etude-5': {
+        id: 'etude-5',
+        title: 'Etude 5: Your First Fork',
+        objective: 'Fork King and Rook with your Knight from c7.',
+        fen: 'r3k3/5pp1/8/3N4/8/8/5PPP/6K1 w - - 0 1',
+      },
+    },
+    toasts: {
+      signedIn: 'Signed in as local tester (offline dev mode).',
+      signedOut: 'Signed out to Sign-In Gate.',
+      aidToggled: (label, enabled) => `${label}: ${enabled ? 'ON' : 'OFF'}`,
+      langSwitched: 'Interface switched to English (EN).',
+      personaSwitched: (name) => `Coach persona switched to ${name}.`,
+      levelChanged: (level) => `Sparring difficulty set to Lv${level}.`,
+      pulseSubmitted: '5-second session pulse saved!',
+      coachScaffoldHint: 'Engine & live move worker will activate in the next milestone (#10).',
+      routeNotices: {
+        invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
+        missingGame: 'Scorecard game was not found — returned to Play Arena.',
+        unknownRoute: 'Route not found — returned to Play Arena.',
+      },
+    },
+  },
+  uk: {
+    guardAria: 'Контроль орієнтації екрана',
+    guardTitle: 'Поверніть телефон горизонтально',
+    guardDesc:
+      'JodaChess показує дошку та AI-тренера поруч, щоб ви бачили фігури та підказки без прокрутки.',
+    signinAria: 'Вхід у систему',
+    signinHeading: 'JodaChess — Ваш відкритий AI-тренер',
+    signinSub:
+      'Вивчайте цінність фігур, безпечні взяття та тактичну інтуїцію з наставником, який пояснює кожен крок.',
+    signinBullets: [
+      'Підказки цінності фігур (1/3/3/5/9) і ореоли небезпеки',
+      'Прості пояснення + стрілки тактики на дошці',
+      '5 навчальних етюдів + спокійна тренувальна партія',
+    ],
+    signinCardTitle: 'Вхід тестера (v0.1 POC)',
+    googleLabel: 'Продовжити з Google',
+    signinQuota: 'Безкоштовний POC-доступ · Зберігає 5D прогрес і відгуки',
+    playArenaAria: 'Ігрова арена',
+    scenarioAria: 'Обрати режим або етюд',
+    sparringOption: 'Режим B: Вуличний спаринг (Стандарт)',
+    materialLabel: 'Рівно (0)',
+    visualAidsSettings: 'Налаштування підказок',
+    aidsBtn: 'Підказки',
+    aidsTitle: 'Візуальні підказки новачка',
+    closeVisualAids: 'Закрити налаштування підказок',
+    aidLabels: {
+      values: 'Цінність фігур (1/3/3/5/9)',
+      halos: 'Ореоли загрози (незахищені)',
+      arrows: 'Стрілки тактики тренера',
+      ad: 'Лічильник Атака / Захист',
+      sound: 'Звукові ефекти ходів',
+    },
+    chessboardAria: 'Шахова дошка',
+    adPillSample: 'Перевірка клітинки: 1 Атака проти 1 Захисту (Рівний розмін)',
+    coachCornerAria: 'Куточок тренера',
+    coachNames: {
+      academy: 'Тренер Академії',
+      hustler: 'Парковий Майстер',
+    },
+    switchPersonaAria: 'Змінити стиль тренера',
+    switchLangAria: 'Змінити мову',
+    cycleDifficultyAria: 'Змінити складність',
+    accountMenuAria: 'Меню акаунта',
+    closeAccountMenuAria: 'Закрити меню акаунта',
+    navScorecard: '5D-картка навичок і пульс',
+    navAdmin: 'Панель відгуків (Admin)',
+    navSignout: 'Вийти',
+    sparringObjective: 'Вуличний спаринг: зіграйте партію з живим коментарем тренера.',
+    coachWelcome: {
+      academy:
+        'Вітаю за дошкою! Натисніть на клітинку для перевірки атак і захисту або налаштуйте підказки зліва.',
+      hustler:
+        'Ну що, новачку, дивись уважно на дошку. Рахуй захисників перед тим, як бити!',
+    },
+    hintBtn: 'Підказка',
+    whyBtn: 'Чому?',
+    rewindBtn: 'Назад',
+    finishBtn: 'Фініш',
+    scorecardAria: '5D-картка навичок',
+    scorecardTitle: 'Післяматчева 5D-картка навичок',
+    playAgainBtn: 'Зіграти ще',
+    bestMoveLbl: 'Найкращий хід',
+    turningPtLbl: 'Ключовий момент',
+    pulseTitle: '5-секундний пульс сесії',
+    pulseSub: 'Як відчувалися складність та пояснення тренера?',
+    pulseEasy: 'Занадто легко',
+    pulseRight: 'Саме те',
+    pulseHard: 'Мозок кипить',
+    pulseNoteLabel: 'Коротка нотатка (необовʼязково)',
+    pulseNotePlaceholder: 'напр. Сподобалися ореоли загрози для ферзя!',
+    submitPulseBtn: 'Зберегти відгук',
+    dimLabels: {
+      material: 'Дисципліна матеріалу',
+      tactics: 'Тактичне бачення',
+      calculation: 'Глибина розрахунку',
+      kingSafety: 'Безпека короля',
+      tempo: 'Темп і ініціатива',
+    },
+    adminAria: 'Панель відгуків адміністратора',
+    adminTitle: 'Відгуки тестерів та аналіз коментарів',
+    fltAll: 'Усі',
+    fltConfusing: 'Незрозумілі',
+    fltPulses: 'Пульси',
+    backBoard: 'До дошки',
+    kpiSessions: 'Події відгуку',
+    kpiHelpful: 'Частка корисних',
+    kpiRight: 'Пульсів «Саме те»',
+    kpiConfused: 'Прапорців «Незрозуміло»',
+    dismissNotification: 'Закрити сповіщення',
+    etudes: {
+      'etude-1': {
+        id: 'etude-1',
+        title: 'Етюд 1: Безкоштовний обід',
+        objective: 'Знайдіть і заберіть незахищену туру чорних (+5).',
+        fen: '6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1',
+      },
+      'etude-2': {
+        id: 'etude-2',
+        title: 'Етюд 2: Рахуй перед взяттям',
+        objective: 'Перевірте баланс атак і захисту на d5 перед взяттям.',
+        fen: '6k1/5ppp/2p1p3/3r4/6b1/4N3/3Q1PPP/6K1 w - - 0 1',
+      },
+      'etude-3': {
+        id: 'etude-3',
+        title: 'Етюд 3: Врятуй ферзя',
+        objective: 'Відведіть ферзя з небезпечної діагоналі слона g7.',
+        fen: '6k1/5pbp/6p1/8/3Q4/8/5PPP/6K1 w - - 0 1',
+      },
+      'etude-4': {
+        id: 'etude-4',
+        title: 'Етюд 4: Удар по 8-й горизонталі',
+        objective: 'Знайдіть матову загрозу по останній горизонталі на e8.',
+        fen: '6k1/r4ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+      },
+      'etude-5': {
+        id: 'etude-5',
+        title: 'Етюд 5: Перша вилка конем',
+        objective: 'Поставте вилку королю та турі конем з c7.',
+        fen: 'r3k3/5pp1/8/3N4/8/8/5PPP/6K1 w - - 0 1',
+      },
+    },
+    toasts: {
+      signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
+      signedOut: 'Вихід виконано на екран входу.',
+      aidToggled: (label, enabled) => `${label}: ${enabled ? 'УВІМК' : 'ВИМК'}`,
+      langSwitched: 'Мову інтерфейсу змінено на українську (UK).',
+      personaSwitched: (name) => `Стиль тренера змінено на «${name}».`,
+      levelChanged: (level) => `Складність спарингу змінено на Lv${level}.`,
+      pulseSubmitted: '5-секундний відгук збережено!',
+      coachScaffoldHint: 'Рушій та живі ходи активуються у наступній історії (#10).',
+      routeNotices: {
+        invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
+        missingGame: 'Партію не знайдено — повернення на ігрову арену.',
+        unknownRoute: 'Сторінку не знайдено — повернення на ігрову арену.',
+      },
+    },
+  },
+};

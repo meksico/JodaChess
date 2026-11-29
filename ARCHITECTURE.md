@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.2`)
+# Architecture — JodaChess (`v0.1.3`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 

@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-11-29
+
+### Added
+- Scaffolded React 19 + TypeScript + Vite + Tailwind CSS v4 landscape-only PWA under `frontend/` with `manifest.webmanifest` (`orientation: "landscape"`) and SVG app icon (`#7`).
+- Centralized BEM landmark IDs in `frontend/src/shared/anchors.ts` and view-scoped deep-link routing (`parseRoute`, `buildRouteUrl`, `popstate` history parity, safe missing-resource fallback) in `frontend/src/shared/routes.ts` (`#7`).
+- Implemented `PortraitGuard` (`<= 900px` portrait rotate overlay), `SignInView`, `PlayArenaShell`, `ScorecardViewShell`, `AdminFeedbackShell`, `ToastBanner` (`role="status"`), and click-outside + `Escape` overlay dismissal (`#7`).
+- Configured `eslint-plugin-jsx-a11y` strict mode, Vitest unit tests, multi-viewport Playwright E2E suite (`320×568`..`1280×800`), and extended `scripts/quality_check.py` SemVer parity checks to `frontend/` (`#7`).
+
 ## [0.1.2] - 2026-11-29
 
 ### Added

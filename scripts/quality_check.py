@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import re
 import sys
 import tomllib
@@ -167,6 +168,20 @@ def _check_semver_parity(root: Path) -> list[str]:
         "SRS.md": srs_ver,
         ".env.example": env_ver,
     }
+
+    pkg_json_path = root / "frontend" / "package.json"
+    if pkg_json_path.is_file():
+        pkg_data = json.loads(pkg_json_path.read_text(encoding="utf-8"))
+        versions["frontend/package.json"] = str(pkg_data.get("version", "")).strip()
+
+    fe_ver_path = root / "frontend" / "src" / "shared" / "version.ts"
+    if fe_ver_path.is_file():
+        fe_text = fe_ver_path.read_text(encoding="utf-8")
+        fe_match = re.search(r"APP_VERSION\s*=\s*['\"]([^'\"]+)['\"]", fe_text)
+        if fe_match is None:
+            return ["frontend/src/shared/version.ts: missing APP_VERSION literal"]
+        versions["frontend/src/shared/version.ts"] = fe_match.group(1).strip()
+
     if len(set(versions.values())) != 1:
         errors.append(f"SemVer mismatch detected: {versions}")
     return errors

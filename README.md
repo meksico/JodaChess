@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.1.2` (Hexagonal FastAPI Backend + Clickable Landscape UX Prototype)  
+> **Version:** `0.1.3` (Hexagonal FastAPI Backend + React/TS/Tailwind PWA Scaffold)  
 > **Target Audience:** Absolute beginners learning piece values, safe captures, and core tactics.  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 
@@ -37,6 +37,21 @@ Use the top prototype bar to switch simulated devices (`568×320` iPhone SE Land
 .venv/bin/python -m jodachess --version
 .venv/bin/python -m jodachess
 # Inspect diagnostics at http://127.0.0.1:8000/api/health
+```
+
+---
+
+## Frontend Quickstart (React + TypeScript + Tailwind PWA)
+
+```bash
+cd frontend
+npm install
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run dev
+# Open http://127.0.0.1:5173/play?mode=sparring&level=1
 ```
 
 ---
