@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "project_id": "jodachess",
+  "name": "JodaChess",
+  "repo_slug": "meksico/JodaChess",
+  "archetype": "fullstack-web",
+  "status": "ACTIVE",
+  "active_milestone": "v0.1.0",
+  "sync_global": true,
+  "total_sp": 65,
+  "completed_sp": 8,
+  "total_stories": 14,
+  "completed_stories": 2,
+  "updated_at": "2026-11-29T16:58:12Z"
+}
