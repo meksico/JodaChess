@@ -39,6 +39,8 @@ export interface CopyDictionary {
   closeVisualAids: string;
   aidLabels: Record<keyof VisualAidsState, string>;
   chessboardAria: string;
+  capturedPiecesAria: string;
+  dismissAdPillAria: string;
   adPillSample: string;
   coachCornerAria: string;
   coachNames: Record<Persona, string>;
@@ -182,6 +184,8 @@ export const COPY: Record<Lang, CopyDictionary> = {
       sound: 'Tactile Sound Effects',
     },
     chessboardAria: 'Chessboard',
+    capturedPiecesAria: 'Captured opponent pieces',
+    dismissAdPillAria: 'Dismiss square inspection',
     adPillSample: 'Inspect square: 1 Attacker vs 1 Defender (Even trade)',
     coachCornerAria: "Coach's Corner",
     coachNames: {
@@ -381,6 +385,8 @@ export const COPY: Record<Lang, CopyDictionary> = {
       sound: 'Звукові ефекти ходів',
     },
     chessboardAria: 'Шахова дошка',
+    capturedPiecesAria: 'Захоплені фігури суперника',
+    dismissAdPillAria: 'Закрити перевірку клітинки',
     adPillSample: 'Перевірка клітинки: 1 Атака проти 1 Захисту (Рівний розмін)',
     coachCornerAria: 'Куточок тренера',
     coachNames: {

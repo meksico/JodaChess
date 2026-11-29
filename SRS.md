@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.5
+**Version:** 0.1.6
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -137,6 +137,7 @@
 | `0.1.3` | 2026-11-29 | Eugene + Antigravity | Story `#7`: Scaffolded React/TypeScript/Tailwind CSS v4 landscape-only PWA (`frontend/`), centralized BEM anchors (`anchors.ts`), view-scoped deep-link router (`routes.ts`), mobile portrait guard (`<= 900px`), accessible popovers & `role="status"` toasts, `eslint-plugin-jsx-a11y` strict mode, Vitest, and multi-viewport Playwright E2E suite. |
 | `0.1.4` | 2026-11-29 | Eugene + Antigravity | Story `#10`: Integrated `chess.js` + Stockfish 19 `lite-single` WASM Web Worker (`frontend/src/engine/stockfishWorker.ts`), UCI parser (`uciParser.ts`), deterministic tactical facts & SEE analyzer (`tacticalFacts.ts`), COOP/COEP-free asset sync (`sync-stockfish.mjs`), live Material Balance & A/D pill wiring, and Vitest + Playwright WASM worker tests. |
 | `0.1.5` | 2026-11-29 | Eugene + Antigravity | Story `#11`: Implemented 3-level beginner move calibrator (`Lv1`–`Lv3` weighted MultiPV sampling + `Lv1` self-mate-in-1 filter) and Socratic blunder takeback (`frontend/src/domain/calibrator.ts`, `frontend/src/state/gameStore.ts`), live Street Sparring loop, 1-tap `Rewind` + `Keep Move` alert card (`#coach-corner__blunder-alert`), EN/UK copy, and Vitest + Playwright E2E coverage. |
+| `0.1.6` | 2026-11-29 | Eugene + Antigravity | Story `#13`: Built modular Landscape Board UI (`ChessBoard.tsx`, `BoardArrowsOverlay.tsx`, `ArenaHudBar.tsx`, `boardGeometry.ts`) with piece value badges (`1/3/3/5/9`), pulsing danger halos for both player and opponent hanging pieces, multi-color SVG tactical & inspection arrows (`#play-arena__arrows`), scenario-relative captured pieces strip (`#play-arena__captured-strip`), trade-outcome A/D inspection pill with 1-tap & `Escape` dismissal, and Vitest + 5-viewport Playwright E2E audit. |
 
 ---
 

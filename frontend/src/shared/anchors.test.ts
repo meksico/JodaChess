@@ -20,7 +20,10 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.portraitGuard).toBe('portrait-guard');
     expect(ANCHORS.playArena).toBe('play-arena');
     expect(ANCHORS.playArenaHud).toBe('play-arena__hud');
+    expect(ANCHORS.playArenaMaterialBar).toBe('play-arena__material-bar');
+    expect(ANCHORS.playArenaCapturedStrip).toBe('play-arena__captured-strip');
     expect(ANCHORS.playArenaBoard).toBe('play-arena__board');
+    expect(ANCHORS.playArenaArrows).toBe('play-arena__arrows');
     expect(ANCHORS.playArenaAdPill).toBe('play-arena__ad-pill');
     expect(ANCHORS.visualAidsPopover).toBe('visual-aids-popover');
     expect(ANCHORS.accountMenuPopover).toBe('account-menu-popover');

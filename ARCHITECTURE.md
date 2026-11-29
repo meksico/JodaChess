@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.4`)
+# Architecture — JodaChess (`v0.1.6`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -107,7 +107,7 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 ### Canonical BEM Anchor Registry (`RULE-BEM-ID`)
 - `signin-view`, `signin-view__card`
 - `portrait-guard`
-- `play-arena`, `play-arena__hud`, `play-arena__board`, `play-arena__ad-pill`
+- `play-arena`, `play-arena__hud`, `play-arena__scenario-select`, `play-arena__material-bar`, `play-arena__captured-strip`, `play-arena__board`, `play-arena__arrows`, `play-arena__ad-pill`
 - `visual-aids-popover`, `account-menu-popover`
 - `coach-corner`, `coach-corner__header`, `coach-corner__feed`, `coach-corner__footer`
 - `scorecard-view`, `scorecard-view__radar`, `scorecard-view__pulse`

@@ -311,6 +311,16 @@ export class GameStore {
     this.emitChange();
   }
 
+  clearSelection(): void {
+    if (this.state.selectedSquare === null && this.state.legalTargets.length === 0) {
+      return;
+    }
+    this.updateState({
+      selectedSquare: null,
+      legalTargets: [],
+    });
+  }
+
   tapSquare(square: SquareCoord): void {
     if (this.state.mode === 'etude') {
       const nextSelected =

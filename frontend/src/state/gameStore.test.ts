@@ -244,4 +244,28 @@ describe('GameStore (Street Sparring & Blunder Takeback)', () => {
     expect(store.getSnapshot().fen).toBe(STANDARD_START_FEN);
     expect(store.getSnapshot().history).toHaveLength(0);
   });
+
+  it('clears active square selection and legal targets via clearSelection()', () => {
+    const engine = createMockEngine((req) => ({
+      fen: req.fen,
+      depth: req.depth,
+      bestMove: 'e2e4',
+      ponderMove: null,
+      lines: [],
+      elapsedMs: 1,
+    }));
+
+    const store = new GameStore({
+      engine,
+      initialRoute: { name: 'play', mode: 'sparring', level: 1 },
+    });
+
+    store.tapSquare('e2');
+    expect(store.getSnapshot().selectedSquare).toBe('e2');
+    expect(store.getSnapshot().legalTargets.length).toBeGreaterThan(0);
+
+    store.clearSelection();
+    expect(store.getSnapshot().selectedSquare).toBeNull();
+    expect(store.getSnapshot().legalTargets).toEqual([]);
+  });
 });

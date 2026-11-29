@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.6] - 2026-11-29
+
+### Added
+- Extracted pure board geometry, vector arrow trimming, scenario-relative captured piece counting, and arrow precedence resolution into `frontend/src/domain/boardGeometry.ts` (`#13`).
+- Built modular landscape board components `ChessBoard.tsx`, `BoardArrowsOverlay.tsx`, and `ArenaHudBar.tsx` with inward-pulsing hanging-piece danger halos (`player` & `opponent`), piece value badges (`1/3/3/5/9`), directional color-coded SVG tactical & A/D inspection arrows (`#play-arena__arrows`), scenario-relative captured pieces strip (`#play-arena__captured-strip`), and trade-outcome A/D inspection pill with `✕` and `Escape` dismissal (`#13`).
+- Wired live Stockfish `Hint` green SVG arrow drawing, `GameStore.clearSelection()`, and new BEM anchors (`playArenaMaterialBar`, `playArenaCapturedStrip`, `playArenaArrows`) in `anchors.ts` and `ARCHITECTURE.md` (`#13`).
+- Added Vitest suites (`boardGeometry.test.ts`, `ChessBoard.test.tsx`) and 5-viewport Playwright E2E coverage (`board-visual-aids.spec.ts`) verifying live Visual Aids toggles, danger halos, SVG arrows, A/D inspection, and zero overflow down to `568×320` (`#13`).
+
 ## [0.1.5] - 2026-11-29
 
 ### Added

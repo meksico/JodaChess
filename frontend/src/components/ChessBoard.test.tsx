@@ -1,0 +1,179 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { resolveActiveBoardArrows } from '../domain/boardGeometry';
+import { analyzePosition } from '../domain/tacticalFacts';
+import { ANCHORS } from '../shared/anchors';
+import { COPY } from '../shared/i18n';
+import { DEFAULT_VISUAL_AIDS, type VisualAidsState } from '../shared/types';
+import { ChessBoard } from './ChessBoard';
+
+const t = COPY.en;
+
+function renderBoard(
+  fen: string,
+  overrides: {
+    selectedSquare?: string | null;
+    visualAids?: Partial<VisualAidsState>;
+    onTapSquare?: (sq: string) => void;
+    onClearSelection?: () => void;
+  } = {},
+) {
+  const tacticalSummary = analyzePosition(fen);
+  const visualAids: VisualAidsState = {
+    ...DEFAULT_VISUAL_AIDS,
+    ...overrides.visualAids,
+  };
+  const selectedSquare = overrides.selectedSquare ?? null;
+  const inspectedControl = selectedSquare
+    ? tacticalSummary.attackerDefenderMap[selectedSquare] ?? null
+    : null;
+  const arrows = resolveActiveBoardArrows({
+    pendingBlunder: null,
+    hintArrows: [],
+    tacticalSummary,
+    lastAiMove: null,
+    inspectedControl,
+    showInspectionArrows: visualAids.ad,
+  });
+
+  return render(
+    <ChessBoard
+      t={t}
+      tacticalSummary={tacticalSummary}
+      selectedSquare={selectedSquare}
+      legalTargets={[]}
+      lastMove={null}
+      pendingBlunder={null}
+      arrows={arrows}
+      visualAids={visualAids}
+      onTapSquare={overrides.onTapSquare ?? vi.fn()}
+      onClearSelection={overrides.onClearSelection ?? vi.fn()}
+    />,
+  );
+}
+
+describe('ChessBoard', () => {
+  it('renders piece value badges when values=true and hides them when values=false', () => {
+    const { container, rerender } = renderBoard(t.etudes['etude-1'].fen, {
+      visualAids: { values: true },
+    });
+
+    expect(container.querySelectorAll('[data-piece-value="5"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-piece-value="3"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-piece-value="1"]').length).toBeGreaterThanOrEqual(6);
+
+    const summary = analyzePosition(t.etudes['etude-1'].fen);
+    rerender(
+      <ChessBoard
+        t={t}
+        tacticalSummary={summary}
+        selectedSquare={null}
+        legalTargets={[]}
+        lastMove={null}
+        pendingBlunder={null}
+        arrows={[]}
+        visualAids={{ ...DEFAULT_VISUAL_AIDS, values: false }}
+        onTapSquare={vi.fn()}
+        onClearSelection={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelectorAll('[data-piece-value]')).toHaveLength(0);
+  });
+
+  it('renders pulsing danger halos on both opponent and player hanging pieces and toggles cleanly', () => {
+    const { container: etude1Container } = renderBoard(t.etudes['etude-1'].fen);
+    const e5Btn = screen.getByRole('button', { name: 'e5' });
+    expect(e5Btn).toHaveAttribute('data-hanging', 'true');
+    expect(e5Btn).toHaveAttribute('data-hanging-side', 'opponent');
+    expect(etude1Container.querySelectorAll('[data-danger-halo="true"]')).toHaveLength(1);
+
+    const { container: etude3Container, rerender } = renderBoard(t.etudes['etude-3'].fen);
+    const d4Btn = etude3Container.querySelector('button[aria-label="d4"]');
+    expect(d4Btn).toHaveAttribute('data-hanging', 'true');
+    expect(d4Btn).toHaveAttribute('data-hanging-side', 'player');
+
+    const etude3Summary = analyzePosition(t.etudes['etude-3'].fen);
+    rerender(
+      <ChessBoard
+        t={t}
+        tacticalSummary={etude3Summary}
+        selectedSquare={null}
+        legalTargets={[]}
+        lastMove={null}
+        pendingBlunder={null}
+        arrows={etude3Summary.arrows}
+        visualAids={{ ...DEFAULT_VISUAL_AIDS, halos: false }}
+        onTapSquare={vi.fn()}
+        onClearSelection={vi.fn()}
+      />,
+    );
+
+    expect(etude3Container.querySelectorAll('[data-danger-halo="true"]')).toHaveLength(0);
+  });
+
+  it('renders SVG arrows overlay when arrows=true and unmounts when arrows=false', () => {
+    const { container, rerender } = renderBoard(t.etudes['etude-3'].fen);
+    const svg = container.querySelector(`#${ANCHORS.playArenaArrows}`);
+    expect(svg).toBeInTheDocument();
+    const redArrow = container.querySelector(
+      '[data-arrow-from="g7"][data-arrow-to="d4"][data-arrow-color="red"]',
+    );
+    expect(redArrow).toBeInTheDocument();
+
+    const etude3Summary = analyzePosition(t.etudes['etude-3'].fen);
+    rerender(
+      <ChessBoard
+        t={t}
+        tacticalSummary={etude3Summary}
+        selectedSquare={null}
+        legalTargets={[]}
+        lastMove={null}
+        pendingBlunder={null}
+        arrows={etude3Summary.arrows}
+        visualAids={{ ...DEFAULT_VISUAL_AIDS, arrows: false }}
+        onTapSquare={vi.fn()}
+        onClearSelection={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector(`#${ANCHORS.playArenaArrows}`)).not.toBeInTheDocument();
+  });
+
+  it('shows A/D inspection pill with trade outcome, dismisses on click, and hides when ad=false', async () => {
+    const user = userEvent.setup();
+    const onClearSelection = vi.fn();
+
+    const { container, rerender } = renderBoard(t.etudes['etude-2'].fen, {
+      selectedSquare: 'd5',
+      onClearSelection,
+    });
+
+    const pill = screen.getByRole('status');
+    expect(pill).toHaveAttribute('id', ANCHORS.playArenaAdPill);
+    expect(pill).toHaveAttribute('data-trade-outcome', 'winning_capture');
+    expect(pill).toHaveTextContent(/d5:\s*2A vs 2D/i);
+
+    await user.click(screen.getByRole('button', { name: t.dismissAdPillAria }));
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
+
+    const etude2Summary = analyzePosition(t.etudes['etude-2'].fen);
+    rerender(
+      <ChessBoard
+        t={t}
+        tacticalSummary={etude2Summary}
+        selectedSquare="d5"
+        legalTargets={[]}
+        lastMove={null}
+        pendingBlunder={null}
+        arrows={[]}
+        visualAids={{ ...DEFAULT_VISUAL_AIDS, ad: false }}
+        onTapSquare={vi.fn()}
+        onClearSelection={onClearSelection}
+      />,
+    );
+
+    expect(container.querySelector(`#${ANCHORS.playArenaAdPill}`)).not.toBeInTheDocument();
+  });
+});
