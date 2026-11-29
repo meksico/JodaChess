@@ -1,0 +1,1949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>JodaChess v0.1 — Clickable Mobile-Landscape UX Prototype</title>
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-panel: #1e293b;
+      --bg-card: #26334a;
+      --bg-elevated: #334155;
+      --border: rgba(148, 163, 184, 0.22);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --sq-light: #e8dcc4;
+      --sq-dark: #7d9468;
+      --sq-selected: rgba(56, 189, 248, 0.6);
+      --sq-last: rgba(250, 204, 21, 0.45);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      background: #020617;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 0;
+    }
+
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Prototype Harness Top Bar */
+    .harness {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      min-height: 40px;
+      flex-wrap: wrap;
+    }
+
+    .harness.is-collapsed {
+      min-height: 28px;
+      padding: 3px 12px;
+    }
+
+    .harness.is-collapsed .harness__controls {
+      display: none;
+    }
+
+    .harness__brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+    }
+
+    .harness__controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .harness__group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-panel);
+      padding: 2px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .harness__btn {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .harness__btn:hover {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+    }
+
+    .harness__btn[aria-pressed="true"] {
+      background: var(--accent-strong);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Device Frame Stage */
+    .stage {
+      width: 100%;
+      height: calc(100dvh - 42px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      overflow: auto;
+      background: radial-gradient(circle at top, #0f172a 0%, #020617 75%);
+    }
+
+    .stage.is-full {
+      padding: 0;
+    }
+
+    .device-frame {
+      position: relative;
+      background: var(--bg-app);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    .device-frame.mode-full {
+      width: 100%;
+      height: 100%;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    /* Screen Container */
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .screen.is-active {
+      display: flex;
+    }
+
+    /* Portrait Rotate Guard Overlay */
+    .portrait-guard {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.97);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+
+    .portrait-guard.is-visible {
+      display: flex;
+    }
+
+    .portrait-guard__icon {
+      width: 64px;
+      height: 44px;
+      border: 3px solid var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      animation: tiltPhone 1.8s ease-in-out infinite;
+    }
+
+    @keyframes tiltPhone {
+      0%, 100% { transform: rotate(90deg); }
+      50% { transform: rotate(0deg); }
+    }
+
+    /* Screen 1: Sign-In Gate */
+    #signin-view {
+      align-items: center;
+      justify-content: center;
+      padding: clamp(10px, 2.5vw, 28px);
+      background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+    }
+
+    .signin-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: clamp(12px, 2.5vw, 28px);
+      width: 100%;
+      max-width: 820px;
+      align-items: center;
+    }
+
+    .signin-pitch h1 {
+      margin: 0 0 8px 0;
+      font-size: clamp(18px, 2.8vw, 28px);
+      line-height: 1.15;
+    }
+
+    .signin-pitch p {
+      margin: 0 0 10px 0;
+      font-size: clamp(11px, 1.5vw, 14px);
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .signin-bullets {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
+      font-size: clamp(11px, 1.35vw, 13px);
+    }
+
+    .signin-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(12px, 2vw, 22px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-google {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-google:hover {
+      background: #f1f5f9;
+    }
+
+    /* Screen 2: Play Arena (Side-by-Side Split) */
+    #play-arena {
+      flex-direction: row;
+      width: 100%;
+      height: 100%;
+    }
+
+    .arena-left {
+      flex: 0 0 51%;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 4px 6px;
+      gap: 4px;
+      background: #0b1120;
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      height: 34px;
+      flex-shrink: 0;
+      min-width: 0;
+    }
+
+    .mode-select {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      min-height: 30px;
+      max-width: 52%;
+      text-overflow: ellipsis;
+    }
+
+    .material-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .material-bar-track {
+      width: 34px;
+      height: 6px;
+      background: #020617;
+      border-radius: 99px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .material-bar-fill {
+      background: var(--green);
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .icon-btn {
+      min-width: 32px;
+      min-height: 32px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      gap: 4px;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-elevated);
+    }
+
+    /* Board Wrapper: strictly square and fits 100% height minus HUD */
+    .board-stage {
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #play-arena__board {
+      position: relative;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      user-select: none;
+    }
+
+    .square {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(18px, 4.8vh, 36px);
+      line-height: 1;
+      border: none;
+      padding: 0;
+    }
+
+    .square.is-light { background: var(--sq-light); color: #1e293b; }
+    .square.is-dark { background: var(--sq-dark); color: #0f172a; }
+    .square.is-selected { box-shadow: inset 0 0 0 3px var(--accent); background-color: #93c5fd; }
+    .square.is-legal::after {
+      content: "";
+      position: absolute;
+      width: 28%;
+      height: 28%;
+      border-radius: 50%;
+      background: rgba(2, 132, 199, 0.55);
+      pointer-events: none;
+    }
+
+    .square.is-hanging::before {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border-radius: 50%;
+      border: 2.5px solid var(--red);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+      animation: pulseHalo 1.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes pulseHalo {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.93); }
+    }
+
+    .piece-glyph {
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+    }
+
+    .piece-glyph.is-white {
+      color: #ffffff;
+      text-shadow: 0 0 2px #0f172a, 0 1px 2px #0f172a;
+    }
+
+    .piece-glyph.is-black {
+      color: #0f172a;
+      text-shadow: 0 0 1px rgba(255, 255, 255, 0.45);
+    }
+
+    .sq-coord {
+      position: absolute;
+      font-size: 8px;
+      font-weight: 700;
+      opacity: 0.72;
+      pointer-events: none;
+      line-height: 1;
+    }
+    .sq-coord.rank { top: 2px; left: 2px; }
+    .sq-coord.file { bottom: 2px; right: 2px; }
+
+    .piece-value-badge {
+      position: absolute;
+      top: 1px;
+      right: 2px;
+      z-index: 3;
+      background: rgba(15, 23, 42, 0.86);
+      color: #f8fafc;
+      border-radius: 4px;
+      padding: 0 3px;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1.25;
+      pointer-events: none;
+    }
+
+    .board-arrows-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Attacker vs Defender Floating Pill */
+    .ad-pill {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .ad-pill.is-visible { display: flex; }
+
+    /* Visual Aids Popover */
+    #visual-aids-popover {
+      position: absolute;
+      top: 40px;
+      right: 8px;
+      z-index: 30;
+      width: 226px;
+      background: var(--bg-panel);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #visual-aids-popover.is-open { display: flex; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      padding: 5px 6px;
+      border-radius: 8px;
+      background: var(--bg-card);
+    }
+
+    .toggle-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #475569;
+    }
+
+    .toggle-row[aria-pressed="true"] .toggle-pill {
+      background: var(--green);
+      color: #052e16;
+    }
+
+    /* Right Pane: Coach's Corner */
+    #coach-corner {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-app);
+    }
+
+    .coach-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 4px 8px;
+      height: 36px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .coach-identity {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .coach-switches {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .chip-btn {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 7px;
+      min-height: 26px;
+      border-radius: 7px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .chip-btn:hover { background: var(--bg-elevated); }
+    .chip-btn.is-active {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .etude-objective {
+      padding: 5px 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .coach-feed {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .coach-msg {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 7px 9px;
+      font-size: 12px;
+      line-height: 1.38;
+    }
+
+    .coach-msg.kind-blunder { border-left-color: var(--red); background: rgba(239, 68, 68, 0.1); }
+    .coach-msg.kind-brilliant { border-left-color: var(--green); background: rgba(34, 197, 94, 0.1); }
+    .coach-msg.kind-plan { border-left-color: var(--amber); }
+
+    .coach-msg__meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .coach-msg__simpler {
+      margin-top: 5px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      font-size: 11px;
+      color: #bae6fd;
+    }
+
+    .reaction-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .react-chip {
+      font-size: 10px;
+      padding: 2px 7px;
+      min-height: 24px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .react-chip:hover { color: var(--text-main); background: var(--bg-elevated); }
+    .react-chip[aria-pressed="true"] {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: var(--green);
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .coach-footer {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      padding: 5px 8px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .action-btn {
+      min-height: 34px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .action-btn:hover { background: var(--bg-elevated); }
+    .action-btn.is-primary { background: var(--accent-strong); color: #ffffff; border-color: var(--accent); }
+
+    /* Screen 3: 5D Scorecard & Pulse */
+    #scorecard-view {
+      padding: 10px 14px;
+      gap: 12px;
+      overflow-y: auto;
+      background: var(--bg-app);
+    }
+
+    .scorecard-cols {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 12px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .panel-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .dim-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+    }
+
+    .dim-head {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+
+    .dim-track {
+      width: 100%;
+      height: 7px;
+      background: #0b1120;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .dim-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-strong), var(--green));
+      border-radius: 99px;
+    }
+
+    .pulse-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .pulse-btn {
+      min-height: 44px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 4px;
+      text-align: center;
+    }
+
+    .pulse-btn[aria-pressed="true"] {
+      background: var(--accent-strong);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 36px;
+      border-radius: 8px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    /* Screen 4: Admin Feedback Dashboard */
+    #admin-feedback {
+      flex-direction: column;
+      padding: 10px 14px;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .admin-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .kpi-card__val { font-size: 18px; font-weight: 800; color: var(--accent); }
+    .kpi-card__lbl { font-size: 10px; color: var(--text-muted); }
+
+    .feedback-list {
+      display: grid;
+      gap: 6px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .feedback-item {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Toast Region (role="status") */
+    .toast-banner {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      color: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: 90%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast-banner.is-visible { display: flex; }
+
+    /* Compact tweaks specifically for 568x320 worst-case height */
+    .device-frame[data-viewport="568x320"] .coach-msg { padding: 5px 7px; font-size: 11px; }
+    .device-frame[data-viewport="568x320"] .coach-footer { padding: 4px 6px; }
+    .device-frame[data-viewport="568x320"] .action-btn { min-height: 30px; font-size: 10px; }
+    .device-frame[data-viewport="568x320"] .piece-value-badge { font-size: 8px; }
+  </style>
+</head>
+<body>
+  <!-- Prototype Simulator Harness -->
+  <header class="harness" id="proto-harness">
+    <div class="harness__brand">
+      <span>♟️ JodaChess v0.1 UX Prototype</span>
+      <button type="button" class="harness__btn" id="harness-toggle" aria-expanded="true">Hide Bar</button>
+    </div>
+    <div class="harness__controls">
+      <div class="harness__group" role="group" aria-label="Viewport Simulator">
+        <button type="button" class="harness__btn vp-btn" data-vp="568x320" aria-pressed="false">SE 568×320</button>
+        <button type="button" class="harness__btn vp-btn" data-vp="844x390" aria-pressed="true">Phone 844×390</button>
+        <button type="button" class="harness__btn vp-btn" data-vp="390x844" aria-pressed="false">Portrait 390×844</button>
+        <button type="button" class="harness__btn vp-btn" data-vp="1180x700" aria-pressed="false">Desktop 1180×700</button>
+        <button type="button" class="harness__btn vp-btn" data-vp="full" aria-pressed="false">Full</button>
+      </div>
+      <div class="harness__group" role="group" aria-label="Screen Flow">
+        <button type="button" class="harness__btn scr-btn" data-scr="signin-view" aria-pressed="false">1. Sign-In</button>
+        <button type="button" class="harness__btn scr-btn" data-scr="play-arena" aria-pressed="true">2. Play Arena</button>
+        <button type="button" class="harness__btn scr-btn" data-scr="scorecard-view" aria-pressed="false">3. 5D Scorecard</button>
+        <button type="button" class="harness__btn scr-btn" data-scr="admin-feedback" aria-pressed="false">4. Admin Feedback</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Device Frame -->
+  <main class="stage" id="proto-stage">
+    <div class="device-frame" id="device-frame" data-viewport="844x390" style="width: 844px; height: 390px;">
+      <!-- Portrait Rotate Guard -->
+      <section class="portrait-guard" id="portrait-guard" aria-label="Orientation Guard">
+        <div class="portrait-guard__icon" aria-hidden="true">📱</div>
+        <h2 id="guard-title" style="margin:0;font-size:18px;">Rotate your phone to landscape</h2>
+        <p id="guard-desc" style="margin:0;font-size:13px;color:#94a3b8;max-width:300px;">
+          JodaChess uses a side-by-side board &amp; AI coach view so you never scroll away from the pieces.
+        </p>
+      </section>
+
+      <!-- Screen 1: Google Sign-In Gate -->
+      <section class="screen" id="signin-view" aria-label="Sign In">
+        <div class="signin-grid">
+          <div class="signin-pitch">
+            <h1 id="signin-heading">♟️ JodaChess — Your Open-Mind AI Coach</h1>
+            <p id="signin-sub">Learn piece values, safe captures, and real street intuition with an AI mentor that thinks out loud.</p>
+            <ul class="signin-bullets" id="signin-bullets">
+              <li>✅ Live piece values (1/3/3/5/9) &amp; hanging-piece danger halos</li>
+              <li>✅ Plain-language commentary + visual tactical arrows</li>
+              <li>✅ 5 beginner micro-etudes + gentle Street Sparring</li>
+            </ul>
+          </div>
+          <div class="signin-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong id="signin-card-title" style="font-size:13px;">Tester Sign-In (v0.1 POC)</strong>
+              <button type="button" class="chip-btn lang-toggle-btn" aria-label="Switch Language">EN / UK</button>
+            </div>
+            <button type="button" class="btn-google" id="google-signin-btn">
+              <span aria-hidden="true">G</span>
+              <span id="google-signin-label">Continue with Google</span>
+            </button>
+            <span id="signin-quota-note" style="font-size:10px;color:#94a3b8;text-align:center;">
+              Free POC access · Saves your 5D progress &amp; feedback
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen 2: Play Arena (Landscape Side-by-Side Split) -->
+      <section class="screen is-active" id="play-arena" aria-label="Play Arena">
+        <!-- Left Pane: Chessboard & HUD -->
+        <div class="arena-left">
+          <div class="hud-bar">
+            <label for="scenario-select" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Scenario</label>
+            <select id="scenario-select" class="mode-select" aria-label="Select Mode or Etude">
+              <option value="sparring">⚔️ Street Sparring</option>
+              <option value="etude-1">🎓 1. Free Lunch (Capture)</option>
+              <option value="etude-2">🎓 2. Count Before You Bite</option>
+              <option value="etude-3">🎓 3. Save Your Queen</option>
+              <option value="etude-4">🎓 4. Back-Rank Rescue</option>
+              <option value="etude-5">🎓 5. Your First Fork</option>
+            </select>
+
+            <div class="material-pill" id="material-pill" aria-label="Material Balance">
+              <div class="material-bar-track" aria-hidden="true">
+                <div class="material-bar-fill" id="material-bar-fill" style="width: 50%;"></div>
+              </div>
+              <span id="material-label">Even (0)</span>
+            </div>
+
+            <button type="button" class="icon-btn" id="visual-aids-btn" aria-expanded="false" aria-controls="visual-aids-popover" aria-label="Visual Aids Settings">
+              👁 <span id="aids-btn-text">Aids</span>
+            </button>
+          </div>
+
+          <!-- Visual Aids Popover -->
+          <div id="visual-aids-popover" role="dialog" aria-label="Beginner Visual Aids">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;">
+              <span id="aids-title">Beginner Visual Aids</span>
+              <button type="button" class="chip-btn" id="close-aids-btn" aria-label="Close Visual Aids">✕</button>
+            </div>
+            <button type="button" class="toggle-row" data-aid="values" aria-pressed="true">
+              <span>1/3/3/5/9 Piece Values</span><span class="toggle-pill">ON</span>
+            </button>
+            <button type="button" class="toggle-row" data-aid="halos" aria-pressed="true">
+              <span>Danger Halos (Hanging)</span><span class="toggle-pill">ON</span>
+            </button>
+            <button type="button" class="toggle-row" data-aid="arrows" aria-pressed="true">
+              <span>Coach Tactical Arrows</span><span class="toggle-pill">ON</span>
+            </button>
+            <button type="button" class="toggle-row" data-aid="ad" aria-pressed="true">
+              <span>Attacker vs Defender Pill</span><span class="toggle-pill">ON</span>
+            </button>
+            <button type="button" class="toggle-row" data-aid="sound" aria-pressed="true">
+              <span>Web Audio Sounds</span><span class="toggle-pill">ON</span>
+            </button>
+          </div>
+
+          <!-- Board Stage -->
+          <div class="board-stage">
+            <div id="play-arena__board" role="grid" aria-label="Chessboard"></div>
+            <div class="ad-pill" id="ad-pill" role="status"></div>
+          </div>
+        </div>
+
+        <!-- Right Pane: Coach's Corner -->
+        <aside id="coach-corner" aria-label="Coach's Corner">
+          <div class="coach-header">
+            <div class="coach-identity">
+              <span id="coach-avatar" aria-hidden="true">🎓</span>
+              <span id="coach-name">Academy Coach</span>
+            </div>
+            <div class="coach-switches">
+              <button type="button" class="chip-btn" id="persona-btn" aria-pressed="false" title="Switch Coach Persona">🎓 / 🕶️</button>
+              <button type="button" class="chip-btn lang-toggle-btn" id="lang-btn" aria-label="Switch Language">EN</button>
+              <button type="button" class="chip-btn" id="level-btn" aria-label="Cycle Difficulty">Lv1</button>
+            </div>
+          </div>
+
+          <div class="etude-objective" id="etude-objective">
+            <span id="objective-text">Goal: Play a safe move or capture an undefended piece.</span>
+            <button type="button" class="chip-btn" id="reset-scenario-btn" aria-label="Reset Position">↻</button>
+          </div>
+
+          <div class="coach-feed" id="coach-feed" aria-live="polite"></div>
+
+          <div class="coach-footer">
+            <button type="button" class="action-btn" id="btn-hint">💡 <span data-i18n="hint">Hint</span></button>
+            <button type="button" class="action-btn" id="btn-why">❓ <span data-i18n="why">Why?</span></button>
+            <button type="button" class="action-btn" id="btn-rewind">↩️ <span data-i18n="rewind">Rewind</span></button>
+            <button type="button" class="action-btn is-primary" id="btn-finish">🏁 <span data-i18n="finish">Finish</span></button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Screen 3: Post-Game 5D Scorecard & 5s Pulse -->
+      <section class="screen" id="scorecard-view" aria-label="5D Skill Scorecard">
+        <div class="scorecard-cols">
+          <div class="panel-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong id="sc-title" style="font-size:14px;">📊 Post-Game 5D Skill Scorecard</strong>
+              <button type="button" class="chip-btn" id="play-again-btn">← Back to Board</button>
+            </div>
+            <div id="sc-bars" style="display:grid;gap:7px;"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;">
+              <div style="background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);border-radius:8px;padding:7px;font-size:11px;">
+                <strong style="color:#86efac;">🌟 Best Move</strong>
+                <div id="sc-best-move" style="margin-top:3px;color:#e2e8f0;">Nc4×e5 — Won an undefended Rook (+5 pts)!</div>
+              </div>
+              <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:7px;font-size:11px;">
+                <strong style="color:#fcd34d;">⚡ Turning Point</strong>
+                <div id="sc-turning-point" style="margin-top:3px;color:#e2e8f0;">Rewound Qd4×f6 trap and saved 9 points.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <strong id="pulse-title" style="font-size:13px;">💬 5-Second Pulse Check</strong>
+            <p id="pulse-sub" style="margin:0;font-size:11px;color:#94a3b8;">How did that session feel?</p>
+            <div class="pulse-options" role="group" aria-label="Session Difficulty Pulse">
+              <button type="button" class="pulse-btn" data-pulse="too_easy" aria-pressed="false">😴 Too easy</button>
+              <button type="button" class="pulse-btn" data-pulse="just_right" aria-pressed="true">🎯 Just right</button>
+              <button type="button" class="pulse-btn" data-pulse="brain_fried" aria-pressed="false">🤯 Brain fried</button>
+            </div>
+            <label for="pulse-note" style="font-size:11px;color:#94a3b8;">1-line note (optional):</label>
+            <input id="pulse-note" class="text-input" type="text" placeholder="e.g. Loved the red danger ring!" />
+            <button type="button" class="action-btn is-primary" id="submit-pulse-btn" style="min-height:40px;">
+              Submit Feedback &amp; View Admin Log
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen 4: Admin Feedback & Transcript Dashboard -->
+      <section class="screen" id="admin-feedback" aria-label="Admin Feedback Dashboard">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:14px;">🛡️ Admin Feedback &amp; Transcripts (POC Review)</strong>
+          <button type="button" class="chip-btn" id="admin-back-btn">← Play Arena</button>
+        </div>
+        <div class="admin-kpis">
+          <div class="kpi-card"><div class="kpi-card__val" id="kpi-games">3</div><div class="kpi-card__lbl">Sessions Logged</div></div>
+          <div class="kpi-card"><div class="kpi-card__val" id="kpi-helpful">82%</div><div class="kpi-card__lbl">Helpful Reactions</div></div>
+          <div class="kpi-card"><div class="kpi-card__val" id="kpi-right">2</div><div class="kpi-card__lbl">"Just Right" Pulses</div></div>
+          <div class="kpi-card"><div class="kpi-card__val" id="kpi-confused">1</div><div class="kpi-card__lbl">Confusing Flags</div></div>
+        </div>
+        <div class="feedback-list" id="feedback-list"></div>
+      </section>
+
+      <!-- Accessible Toast Region -->
+      <div class="toast-banner" id="toast-banner" role="status" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const PIECE_GLYPHS = {
+        wK: "♔", wQ: "♕", wR: "♖", wB: "♗", wN: "♘", wP: "♙",
+        bK: "♚", bQ: "♛", bR: "♜", bB: "♝", bN: "♞", bP: "♟"
+      };
+      const PIECE_VALS = { K: 0, Q: 9, R: 5, B: 3, N: 3, P: 1 };
+      const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
+
+      const I18N = {
+        en: {
+          guardTitle: "Rotate your phone to landscape",
+          guardDesc: "JodaChess uses a side-by-side board & AI coach view so you never scroll away from the pieces.",
+          signinHeading: "♟️ JodaChess — Your Open-Mind AI Coach",
+          signinSub: "Learn piece values, safe captures, and real street intuition with an AI mentor that thinks out loud.",
+          googleLabel: "Continue with Google",
+          hint: "Hint", why: "Why?", rewind: "Rewind", finish: "Finish",
+          academyName: "Academy Coach", hustlerName: "Park Hustler",
+          aidsTitle: "Beginner Visual Aids",
+          scTitle: "📊 Post-Game 5D Skill Scorecard",
+          pulseTitle: "💬 5-Second Pulse Check",
+          pulseSub: "How did that session feel?"
+        },
+        uk: {
+          guardTitle: "Поверніть телефон горизонтально",
+          guardDesc: "JodaChess показує дошку та AI-тренера поруч, щоб ви бачили всі фігури без прокрутки.",
+          signinHeading: "♟️ JodaChess — Відкритий AI-тренер з шахів",
+          signinSub: "Вивчайте цінність фігур, безпечні взяття та логіку гри з наставником, який думає вголос.",
+          googleLabel: "Увійти через Google",
+          hint: "Підказка", why: "Чому?", rewind: "Назад", finish: "Фініш",
+          academyName: "Тренер Академії", hustlerName: "Вуличний Профі",
+          aidsTitle: "Візуальні підказки",
+          scTitle: "📊 5D Картка навичок після гри",
+          pulseTitle: "💬 5-секундне опитування",
+          pulseSub: "Як вам ця сесія?"
+        }
+      };
+
+      const SCENARIOS = {
+        "sparring": {
+          objective: {
+            en: "Street Sparring: Tap a White piece to move. Try Qc2xf5 (blunder trap) or Bc4-b3 / Nf3xe5!",
+            uk: "Вулична партія: Оберіть білу фігуру. Спробуйте пастку Qc2xf5 або сильний хід Nf3xe5!"
+          },
+          pieces: {
+            e8: "bK", d8: "bQ", a8: "bR", f8: "bR", c8: "bB", c6: "bN", f6: "bN",
+            a7: "bP", b7: "bP", d6: "bP", e5: "bP", f7: "bP", g7: "bP", h7: "bP",
+            e1: "wK", c2: "wQ", a1: "wR", h1: "wR", c4: "wB", c1: "wB", f3: "wN", b1: "wN",
+            a2: "wP", b2: "wP", d3: "wP", e4: "wP", f2: "wP", g2: "wP", h2: "wP"
+          },
+          hanging: ["e5"],
+          adMap: {
+            e5: { a: 1, d: 1, labelEn: "⚔️ 1 Attacker vs 🛡️ 1 Defender (Equal)", labelUk: "⚔️ 1 атака vs 🛡️ 1 захист (Рівно)" },
+            f6: { a: 0, d: 2, labelEn: "🛡️ 2 Defenders — Guarded", labelUk: "🛡️ 2 захисники — Захищено" },
+            c4: { a: 0, d: 1, labelEn: "🛡️ Safe Bishop (+3)", labelUk: "🛡️ Безпечний слон (+3)" }
+          },
+          moves: {
+            f3: ["e5", "g5", "d4"],
+            c2: ["f5", "e2", "d2"],
+            c4: ["b3", "b5", "f7"]
+          },
+          blunderTargets: { "c2-f5": { from: "c2", to: "f5", dangerFrom: "f6" } },
+          bestMove: { from: "c4", to: "f7" },
+          intro: {
+            academy: {
+              en: "I'm guarding my e5 pawn with my Knight on c6. Look for hanging pieces or check the f7 square near my King!",
+              uk: "Я захищаю пішака e5 конем на c6. Подивіться на незахищені фігури або на слабке поле f7 біля мого короля!"
+            },
+            hustler: {
+              en: "My e5 pawn looks tasty, huh? Careful — c6 has it covered, unless you spot something sharper on f7!",
+              uk: "Пішак на e5 виглядає апетитно? Обережно — кінь на c6 його тримає, але глянь на поле f7!"
+            }
+          },
+          simpler: {
+            en: "Simple rule: Count attackers vs defenders before capturing.",
+            uk: "Просте правило: Порахуй нападників і захисників перед взяттям."
+          },
+          arrows: [{ from: "c6", to: "e5", color: "#f59e0b" }]
+        },
+        "etude-1": {
+          objective: {
+            en: "Etude 1 — Free Lunch: Spot the undefended Black Rook (5 pts) and capture it!",
+            uk: "Етюд 1 — Безкоштовний обід: Знайдіть незахищену чорну туру (5 очок) і заберіть її!"
+          },
+          pieces: {
+            g8: "bK", e5: "bR", f7: "bP", g7: "bP", h7: "bP",
+            g1: "wK", c4: "wN", f2: "wP", g2: "wP", h2: "wP"
+          },
+          hanging: ["e5"],
+          adMap: {
+            e5: { a: 1, d: 0, labelEn: "⚔️ 1 Attacker vs 🛡️ 0 Defenders — FREE +5!", labelUk: "⚔️ 1 атака vs 🛡️ 0 захисників — БЕЗКОШТОВНО +5!" }
+          },
+          moves: { c4: ["e5", "d6", "b6"] },
+          bestMove: { from: "c4", to: "e5" },
+          intro: {
+            academy: {
+              en: "See that red ring on e5? My Rook has 0 defenders! Your Knight on c4 is worth 3, and my Rook is worth 5.",
+              uk: "Бачиш червоне кільце на e5? Моя тура без захисту! Твій кінь на c4 коштує 3, а тура — 5."
+            },
+            hustler: {
+              en: "Whoops, I left my 5-point Rook hanging out on e5 with zero backup. Free lunch if you spot it!",
+              uk: "Ой, я забув туру на 5 очок на e5 без жодного захисту. Безкоштовний обід, якщо помітиш!"
+            }
+          },
+          simpler: {
+            en: "Tap your Knight on c4, then tap the glowing Rook on e5.",
+            uk: "Натисни на коня на c4, а потім на підсвічену туру на e5."
+          },
+          arrows: [{ from: "c4", to: "e5", color: "#22c55e" }]
+        },
+        "etude-2": {
+          objective: {
+            en: "Etude 2 — Count Before You Bite: Tap pieces to compare attackers vs defenders, then take the safe Bishop!",
+            uk: "Етюд 2 — Рахуй перед укусом: Перевір атаки й захисти та забери безпечного слона!"
+          },
+          pieces: {
+            g8: "bK", d5: "bR", c6: "bP", e6: "bP", f5: "bB",
+            g1: "wK", c3: "wN", f3: "wN", d2: "wQ", g2: "wP", h2: "wP"
+          },
+          hanging: ["f5"],
+          adMap: {
+            d5: { a: 2, d: 2, labelEn: "⚠️ 2 vs 2 Trap! Rook=5 vs Queen=9", labelUk: "⚠️ Пастка 2 на 2! Не бий ферзем" },
+            f5: { a: 1, d: 0, labelEn: "⚔️ 1 Attacker vs 🛡️ 0 Defenders — Safe +3!", labelUk: "⚔️ 1 атака vs 🛡️ 0 захистів — Безпечно +3!" }
+          },
+          moves: { d2: ["d5", "e2"], f3: ["d4", "h4"], c3: ["d5"] },
+          blunderTargets: { "d2-d5": { from: "d2", to: "d5", dangerFrom: "c6" } },
+          bestMove: { from: "d2", to: "e2" },
+          intro: {
+            academy: {
+              en: "My Rook on d5 is guarded by TWO pawns (c6 & e6). Don't trade your 9-point Queen for it! Check the safe capture.",
+              uk: "Мою туру на d5 захищають ДВА пішаки (c6 і e6). Не віддавай ферзя (9) за неї!"
+            },
+            hustler: {
+              en: "Go ahead, take my Rook on d5 with your Queen... I dare you. Count those pawns first!",
+              uk: "Давай, бий туру на d5 ферзем... Спершу порахуй моїх пішаків!"
+            }
+          },
+          simpler: {
+            en: "Avoid d5 (guarded by pawns). Move your Queen safely or inspect d5 first.",
+            uk: "Уникай d5 (пішаки б'ють у відповідь). Перевір поле кліком."
+          },
+          arrows: [
+            { from: "c6", to: "d5", color: "#ef4444" },
+            { from: "e6", to: "d5", color: "#ef4444" }
+          ]
+        },
+        "etude-3": {
+          objective: {
+            en: "Etude 3 — Save Your Queen: Your 9-point Queen on d4 is under attack! Move her to safety.",
+            uk: "Етюд 3 — Врятуй ферзя: Твій ферзь (9 очок) на d4 під боєм! Відведи його в безпеку."
+          },
+          pieces: {
+            g8: "bK", g7: "bB", f7: "bP", g6: "bP", h7: "bP",
+            g1: "wK", d4: "wQ", f2: "wP", g2: "wP", h2: "wP"
+          },
+          hanging: ["d4"],
+          adMap: {
+            d4: { a: 1, d: 0, labelEn: "🚨 DANGER! Bishop g7 attacks your Queen (9 pts)", labelUk: "🚨 НЕБЕЗПЕКА! Слон g7 б'є твого ферзя (9)" }
+          },
+          moves: { d4: ["e3", "c3", "d2", "f6"] },
+          blunderTargets: { "d4-f6": { from: "d4", to: "f6", dangerFrom: "g7" } },
+          bestMove: { from: "d4", to: "e3" },
+          intro: {
+            academy: {
+              en: "Alarm bell! My Bishop on g7 has laser vision aimed right at your Queen on d4. Rescue your 9 points!",
+              uk: "Тривога! Мій слон на g7 націлився прямо на твого ферзя на d4. Рятуй 9 очок!"
+            },
+            hustler: {
+              en: "Sneaky diagonal, right? Leave that Queen on d4 and she's mine next turn.",
+              uk: "Хитра діагональ, правда? Залиш ферзя на d4 — і я заберу його наступним ходом."
+            }
+          },
+          simpler: {
+            en: "Tap your Queen on d4 and move her off the g7–a1 diagonal (like e3).",
+            uk: "Натисни на ферзя на d4 і відведи з діагоналі (наприклад, на e3)."
+          },
+          arrows: [{ from: "g7", to: "d4", color: "#ef4444" }, { from: "d4", to: "e3", color: "#22c55e" }]
+        },
+        "etude-4": {
+          objective: {
+            en: "Etude 4 — Back-Rank Rescue: Black's King is trapped behind its own pawns! Deliver checkmate on e8.",
+            uk: "Етюд 4 — Мат по останній лінії: Король чорних заблокований власними пішаками! Постав мат на e8."
+          },
+          pieces: {
+            g8: "bK", f7: "bP", g7: "bP", h7: "bP", a7: "bR",
+            g1: "wK", e1: "wR", f2: "wP", g2: "wP", h2: "wP"
+          },
+          hanging: [],
+          adMap: {
+            e8: { a: 1, d: 0, labelEn: "👑 Back-Rank Mate Square!", labelUk: "👑 Поле мату по 8-й лінії!" }
+          },
+          moves: { e1: ["e8", "e5"] },
+          bestMove: { from: "e1", to: "e8" },
+          intro: {
+            academy: {
+              en: "My King has zero escape squares because f7, g7, h7 block the exit. Slide your Rook all the way to the back rank!",
+              uk: "Мій король не має куди тікати — пішаки f7, g7, h7 заважають. Веди туру на останню лінію!"
+            },
+            hustler: {
+              en: "I got greedy and forgot to give my King a breathing hole. Can you punish the back rank?",
+              uk: "Я забув зробити «кватирку» для короля. Покараєш мене матом?"
+            }
+          },
+          simpler: {
+            en: "Move your Rook from e1 straight up to e8 for checkmate!",
+            uk: "Посунь туру з e1 прямо на e8 — це мат!"
+          },
+          arrows: [{ from: "e1", to: "e8", color: "#22c55e" }]
+        },
+        "etude-5": {
+          objective: {
+            en: "Etude 5 — Your First Fork: Jump your Knight to c7 to attack BOTH the King and the Rook!",
+            uk: "Етюд 5 — Твоя перша вилка: Стрибни конем на c7, щоб атакувати і Короля, і Туру!"
+          },
+          pieces: {
+            e8: "bK", a8: "bR", f7: "bP", g7: "bP",
+            g1: "wK", d5: "wN", f2: "wP", g2: "wP", h2: "wP"
+          },
+          hanging: ["a8"],
+          adMap: {
+            c7: { a: 1, d: 0, labelEn: "🍴 Fork Square! Hits King e8 + Rook a8", labelUk: "🍴 Вилка! Б'є короля e8 і туру a8" }
+          },
+          moves: { d5: ["c7", "e7", "f6"] },
+          bestMove: { from: "d5", to: "c7" },
+          intro: {
+            academy: {
+              en: "Knights love jumping in L-shapes to attack two big targets at once. Find the square that hits e8 AND a8!",
+              uk: "Коні обожнюють стрибати буквою «Г» і бити дві фігури одразу. Знайди поле, що б'є e8 і a8!"
+            },
+            hustler: {
+              en: "Two juicy targets, one sneaky Knight. Hit my King and Rook together and I have to pay up!",
+              uk: "Дві жирні цілі, один хитрий кінь. Вдар короля і туру разом!"
+            }
+          },
+          simpler: {
+            en: "Move your Knight from d5 to c7.",
+            uk: "Постав коня з d5 на c7."
+          },
+          arrows: [{ from: "d5", to: "c7", color: "#22c55e" }]
+        }
+      };
+
+      const state = {
+        lang: "en",
+        persona: "academy",
+        level: 1,
+        scenarioId: "sparring",
+        pieces: {},
+        prevPieces: null,
+        selectedSq: null,
+        arrows: [],
+        hanging: [],
+        aids: { values: true, halos: true, arrows: true, ad: true, sound: true },
+        feed: [],
+        pulseChoice: "just_right",
+        feedbackLog: [
+          { user: "alex@gmail.com", scenario: "Etude 1: Free Lunch", reaction: "helpful", pulse: "just_right", note: "Danger ring made it super clear!", time: "2m ago" },
+          { user: "marta@gmail.com", scenario: "Street Sparring", reaction: "confusing", pulse: "brain_fried", note: "Wanted arrow on why Qc2xf5 loses Queen", time: "9m ago" }
+        ]
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function playTone(type) {
+        if (!state.aids.sound) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          const now = ctx.currentTime;
+          if (type === "move") { osc.frequency.setValueAtTime(340, now); gain.gain.setValueAtTime(0.08, now); }
+          else if (type === "capture") { osc.frequency.setValueAtTime(520, now); gain.gain.setValueAtTime(0.11, now); }
+          else if (type === "blunder") { osc.type = "sawtooth"; osc.frequency.setValueAtTime(175, now); gain.gain.setValueAtTime(0.09, now); }
+          else if (type === "win") { osc.frequency.setValueAtTime(660, now); gain.gain.setValueAtTime(0.11, now); }
+          osc.start(now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.stop(now + 0.17);
+        } catch (_) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = $("toast-banner");
+        el.textContent = msg;
+        el.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("is-visible"), 2600);
+      }
+
+      function sqToXY(sq) {
+        const fileIdx = FILES.indexOf(sq[0]);
+        const rankIdx = 8 - parseInt(sq[1], 10);
+        return { x: (fileIdx + 0.5) * 12.5, y: (rankIdx + 0.5) * 12.5 };
+      }
+
+      function computeMaterial() {
+        let w = 0, b = 0;
+        Object.values(state.pieces).forEach((p) => {
+          const v = PIECE_VALS[p[1]] || 0;
+          if (p[0] === "w") w += v; else b += v;
+        });
+        const diff = w - b;
+        const pct = Math.max(10, Math.min(90, 50 + diff * 3.5));
+        $("material-bar-fill").style.width = pct + "%";
+        $("material-label").textContent = diff > 0 ? `You +${diff}` : diff < 0 ? `Coach +${Math.abs(diff)}` : "Even (0)";
+      }
+
+      function loadScenario(id) {
+        state.scenarioId = id;
+        const sc = SCENARIOS[id];
+        state.pieces = { ...sc.pieces };
+        state.prevPieces = null;
+        state.selectedSq = null;
+        state.hanging = [...sc.hanging];
+        state.arrows = [...sc.arrows];
+        state.feed = [{
+          id: Date.now(),
+          kind: "plan",
+          authorKey: state.persona,
+          text: sc.intro,
+          simpler: sc.simpler,
+          showSimpler: false,
+          reaction: null
+        }];
+        $("ad-pill").classList.remove("is-visible");
+        renderAll();
+      }
+
+      function renderBoard() {
+        const board = $("play-arena__board");
+        board.innerHTML = "";
+        const sc = SCENARIOS[state.scenarioId];
+        const legalTargets = state.selectedSq && sc.moves[state.selectedSq] ? sc.moves[state.selectedSq] : [];
+
+        for (let r = 8; r >= 1; r--) {
+          for (let f = 0; f < 8; f++) {
+            const sq = FILES[f] + r;
+            const isLight = (r + f) % 2 === 1;
+            const piece = state.pieces[sq];
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "square " + (isLight ? "is-light" : "is-dark");
+            if (state.selectedSq === sq) btn.classList.add("is-selected");
+            if (legalTargets.includes(sq)) btn.classList.add("is-legal");
+            if (state.aids.halos && state.hanging.includes(sq)) btn.classList.add("is-hanging");
+            btn.dataset.sq = sq;
+            btn.setAttribute("aria-label", piece ? `${sq} ${piece}` : `Empty ${sq}`);
+
+            if (f === 0) {
+              const rk = document.createElement("span");
+              rk.className = "sq-coord rank";
+              rk.textContent = String(r);
+              btn.appendChild(rk);
+            }
+            if (r === 1) {
+              const fl = document.createElement("span");
+              fl.className = "sq-coord file";
+              fl.textContent = FILES[f];
+              btn.appendChild(fl);
+            }
+
+            if (piece) {
+              const glyph = document.createElement("span");
+              glyph.className = "piece-glyph " + (piece[0] === "w" ? "is-white" : "is-black");
+              glyph.textContent = PIECE_GLYPHS[piece];
+              btn.appendChild(glyph);
+
+              const val = PIECE_VALS[piece[1]];
+              if (state.aids.values && val > 0) {
+                const badge = document.createElement("span");
+                badge.className = "piece-value-badge";
+                badge.textContent = String(val);
+                btn.appendChild(badge);
+              }
+            }
+
+            btn.addEventListener("click", () => handleSquareClick(sq));
+            board.appendChild(btn);
+          }
+        }
+
+        if (state.aids.arrows && state.arrows.length > 0) {
+          const svgNS = "http://www.w3.org/2000/svg";
+          const svg = document.createElementNS(svgNS, "svg");
+          svg.setAttribute("viewBox", "0 0 100 100");
+          svg.setAttribute("class", "board-arrows-svg");
+          svg.setAttribute("aria-hidden", "true");
+          const defs = document.createElementNS(svgNS, "defs");
+          ["#22c55e", "#f59e0b", "#ef4444"].forEach((col, i) => {
+            const marker = document.createElementNS(svgNS, "marker");
+            marker.setAttribute("id", "ah-" + i);
+            marker.setAttribute("markerWidth", "4");
+            marker.setAttribute("markerHeight", "4");
+            marker.setAttribute("refX", "2.6");
+            marker.setAttribute("refY", "2");
+            marker.setAttribute("orient", "auto");
+            const poly = document.createElementNS(svgNS, "polygon");
+            poly.setAttribute("points", "0 0, 4 2, 0 4");
+            poly.setAttribute("fill", col);
+            marker.appendChild(poly);
+            defs.appendChild(marker);
+          });
+          svg.appendChild(defs);
+
+          state.arrows.forEach((a) => {
+            const p1 = sqToXY(a.from), p2 = sqToXY(a.to);
+            const idx = a.color === "#22c55e" ? 0 : a.color === "#f59e0b" ? 1 : 2;
+            const line = document.createElementNS(svgNS, "line");
+            line.setAttribute("x1", p1.x); line.setAttribute("y1", p1.y);
+            line.setAttribute("x2", p2.x); line.setAttribute("y2", p2.y);
+            line.setAttribute("stroke", a.color);
+            line.setAttribute("stroke-width", "2.4");
+            line.setAttribute("stroke-opacity", "0.88");
+            line.setAttribute("stroke-linecap", "round");
+            line.setAttribute("marker-end", `url(#ah-${idx})`);
+            svg.appendChild(line);
+          });
+          board.appendChild(svg);
+        }
+        computeMaterial();
+      }
+
+      function handleSquareClick(sq) {
+        const sc = SCENARIOS[state.scenarioId];
+        const piece = state.pieces[sq];
+
+        // Inspect Attacker vs Defender if clicking any annotated square
+        if (state.aids.ad && sc.adMap && sc.adMap[sq]) {
+          const pill = $("ad-pill");
+          pill.textContent = state.lang === "uk" ? sc.adMap[sq].labelUk : sc.adMap[sq].labelEn;
+          pill.classList.add("is-visible");
+        }
+
+        if (state.selectedSq) {
+          const legal = sc.moves[state.selectedSq] || [];
+          if (legal.includes(sq)) {
+            executeMove(state.selectedSq, sq);
+            return;
+          }
+        }
+
+        if (piece && piece[0] === "w") {
+          state.selectedSq = state.selectedSq === sq ? null : sq;
+          renderBoard();
+        } else {
+          state.selectedSq = null;
+          renderBoard();
+        }
+      }
+
+      function executeMove(from, to) {
+        const sc = SCENARIOS[state.scenarioId];
+        state.prevPieces = { ...state.pieces };
+        const captured = state.pieces[to];
+        state.pieces[to] = state.pieces[from];
+        delete state.pieces[from];
+        state.selectedSq = null;
+
+        const key = `${from}-${to}`;
+        if (sc.blunderTargets && sc.blunderTargets[key]) {
+          playTone("blunder");
+          const b = sc.blunderTargets[key];
+          state.arrows = [{ from: b.dangerFrom, to: b.to, color: "#ef4444" }];
+          state.feed.push({
+            id: Date.now(),
+            kind: "blunder",
+            text: {
+              academy: {
+                en: `Hold on! On ${to}, my piece from ${b.dangerFrom} captures yours for free! Want to tap Rewind?`,
+                uk: `Стоп! На ${to} моя фігура з ${b.dangerFrom} забере твою безкоштовно! Натисни «Назад»!`
+              },
+              hustler: {
+                en: `Whoa, walking right into ${b.dangerFrom}→${to}? I'll take free points all day — unless you want a takeback!`,
+                uk: `Оце подарунок на ${to}! Я забираю з ${b.dangerFrom}, якщо не скасуєш хід!`
+              }
+            },
+            simpler: {
+              en: `Tap Rewind below to undo ${from}→${to}.`,
+              uk: `Натисни «Назад», щоб скасувати хід на ${to}.`
+            },
+            showSimpler: false,
+            reaction: null
+          });
+        } else if (sc.bestMove && sc.bestMove.from === from && sc.bestMove.to === to) {
+          playTone("win");
+          state.hanging = [];
+          state.arrows = [{ from, to, color: "#22c55e" }];
+          state.feed.push({
+            id: Date.now(),
+            kind: "brilliant",
+            text: {
+              academy: {
+                en: `Brilliant! ${from}→${to} nails the lesson goal cleanly. Great piece-value awareness!`,
+                uk: `Чудово! Хід ${from}→${to} ідеально виконує завдання. Так тримати!`
+              },
+              hustler: {
+                en: `Clean strike on ${to}! Now you're seeing the board like a real street player.`,
+                uk: `Чіткий удар на ${to}! Оце вже справжня вулична гра.`
+              }
+            },
+            simpler: { en: "Goal solved! Try another etude or tap Finish.", uk: "Завдання виконано! Обери наступний етюд." },
+            showSimpler: false,
+            reaction: null
+          });
+          showToast(state.lang === "uk" ? "Етюд пройдено! 🎉" : "Etude solved! 🎉");
+        } else {
+          playTone(captured ? "capture" : "move");
+          state.arrows = [{ from, to, color: "#f59e0b" }];
+          state.feed.push({
+            id: Date.now(),
+            kind: "plan",
+            text: {
+              academy: {
+                en: `Solid move to ${to}! Safe squares keep your material intact. Now watch my next plan.`,
+                uk: `Надійний хід на ${to}! Безпечні поля зберігають твої очки.`
+              },
+              hustler: {
+                en: `Not bad on ${to}, keeping it tight. Let's see if you spot the bigger prize next.`,
+                uk: `Непогано на ${to}. Подивимось, чи знайдеш більший приз далі.`
+              }
+            },
+            simpler: { en: "Safe move — no material lost.", uk: "Безпечний хід — без втрат." },
+            showSimpler: false,
+            reaction: null
+          });
+        }
+        renderAll();
+      }
+
+      function renderFeed() {
+        const feedEl = $("coach-feed");
+        feedEl.innerHTML = "";
+        const sc = SCENARIOS[state.scenarioId];
+        $("objective-text").textContent = sc.objective[state.lang];
+
+        state.feed.forEach((item) => {
+          const card = document.createElement("article");
+          card.className = "coach-msg kind-" + item.kind;
+          const pName = state.persona === "academy" ? I18N[state.lang].academyName : I18N[state.lang].hustlerName;
+          const msgText = item.text[state.persona][state.lang];
+
+          const meta = document.createElement("div");
+          meta.className = "coach-msg__meta";
+          meta.innerHTML = `<span>${state.persona === "academy" ? "🎓" : "🕶️"} ${pName}</span><span>Lv${state.level} · ${state.lang.toUpperCase()}</span>`;
+          card.appendChild(meta);
+
+          const body = document.createElement("div");
+          body.textContent = msgText;
+          card.appendChild(body);
+
+          if (item.showSimpler && item.simpler) {
+            const simp = document.createElement("div");
+            simp.className = "coach-msg__simpler";
+            simp.textContent = "🐢 " + item.simpler[state.lang];
+            card.appendChild(simp);
+          }
+
+          const bar = document.createElement("div");
+          bar.className = "reaction-bar";
+          [
+            { key: "helpful", label: "👍 Helpful" },
+            { key: "simpler", label: "🐢 Simpler" },
+            { key: "arrows", label: "🎯 Arrows" },
+            { key: "confusing", label: "🤔 Confusing" }
+          ].forEach((r) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "react-chip";
+            b.textContent = r.label;
+            b.setAttribute("aria-pressed", String(item.reaction === r.key));
+            b.addEventListener("click", () => {
+              item.reaction = r.key;
+              if (r.key === "simpler") item.showSimpler = true;
+              if (r.key === "arrows") { state.aids.arrows = true; syncAidToggles(); renderBoard(); }
+              state.feedbackLog.unshift({
+                user: "you@gmail.com",
+                scenario: state.scenarioId,
+                reaction: r.key,
+                pulse: "live",
+                note: msgText.slice(0, 56) + "…",
+                time: "just now"
+              });
+              renderAdmin();
+              renderFeed();
+              showToast(`Logged "${r.key}" feedback`);
+            });
+            bar.appendChild(b);
+          });
+          card.appendChild(bar);
+          feedEl.appendChild(card);
+        });
+        feedEl.scrollTop = feedEl.scrollHeight;
+      }
+
+      function renderI18n() {
+        const t = I18N[state.lang];
+        $("guard-title").textContent = t.guardTitle;
+        $("guard-desc").textContent = t.guardDesc;
+        $("signin-heading").textContent = t.signinHeading;
+        $("signin-sub").textContent = t.signinSub;
+        $("google-signin-label").textContent = t.googleLabel;
+        $("aids-title").textContent = t.aidsTitle;
+        $("sc-title").textContent = t.scTitle;
+        $("pulse-title").textContent = t.pulseTitle;
+        $("pulse-sub").textContent = t.pulseSub;
+        $("lang-btn").textContent = state.lang.toUpperCase();
+        $("coach-avatar").textContent = state.persona === "academy" ? "🎓" : "🕶️";
+        $("coach-name").textContent = state.persona === "academy" ? t.academyName : t.hustlerName;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const k = el.getAttribute("data-i18n");
+          if (t[k]) el.textContent = t[k];
+        });
+      }
+
+      function renderScorecard() {
+        const dims = [
+          { name: "Material Discipline (Accountant)", score: 84 },
+          { name: "Tactical Vision (Sniper)", score: 72 },
+          { name: "Calculation Depth (Strategist)", score: 61 },
+          { name: "King Safety & Defense (Bodyguard)", score: 78 },
+          { name: "Tempo & Initiative (Aggressor)", score: 68 }
+        ];
+        $("sc-bars").innerHTML = dims.map((d) => `
+          <div class="dim-row">
+            <div class="dim-head"><span>${d.name}</span><span>${d.score}/100</span></div>
+            <div class="dim-track"><div class="dim-fill" style="width:${d.score}%;"></div></div>
+          </div>
+        `).join("");
+      }
+
+      function renderAdmin() {
+        $("kpi-games").textContent = String(state.feedbackLog.length);
+        const helpful = state.feedbackLog.filter((x) => x.reaction === "helpful").length;
+        const confused = state.feedbackLog.filter((x) => x.reaction === "confusing").length;
+        const right = state.feedbackLog.filter((x) => x.pulse === "just_right").length;
+        $("kpi-helpful").textContent = Math.round((helpful / Math.max(1, state.feedbackLog.length)) * 100) + "%";
+        $("kpi-confused").textContent = String(confused);
+        $("kpi-right").textContent = String(right);
+
+        $("feedback-list").innerHTML = state.feedbackLog.map((item) => `
+          <div class="feedback-item">
+            <div>
+              <strong>${item.user}</strong> · <span style="color:#38bdf8">${item.scenario}</span>
+              <div style="color:#94a3b8;margin-top:2px;">${item.note}</div>
+            </div>
+            <div style="text-align:right;white-space:nowrap;">
+              <span class="chip-btn">${item.reaction || item.pulse}</span>
+              <div style="font-size:10px;color:#94a3b8;margin-top:2px;">${item.time}</div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function syncAidToggles() {
+        document.querySelectorAll(".toggle-row").forEach((row) => {
+          const aid = row.dataset.aid;
+          const on = Boolean(state.aids[aid]);
+          row.setAttribute("aria-pressed", String(on));
+          row.querySelector(".toggle-pill").textContent = on ? "ON" : "OFF";
+        });
+      }
+
+      function renderAll() {
+        renderI18n();
+        renderBoard();
+        renderFeed();
+        renderScorecard();
+        renderAdmin();
+        syncAidToggles();
+      }
+
+      function switchScreen(scrId) {
+        document.querySelectorAll(".screen").forEach((s) => s.classList.remove("is-active"));
+        $(scrId).classList.add("is-active");
+        document.querySelectorAll(".scr-btn").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.scr === scrId));
+        });
+      }
+
+      function setViewport(vp) {
+        const frame = $("device-frame");
+        const stage = $("proto-stage");
+        const guard = $("portrait-guard");
+        frame.dataset.viewport = vp;
+        document.querySelectorAll(".vp-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vp === vp)));
+        if (vp === "full") {
+          frame.classList.add("mode-full");
+          stage.classList.add("is-full");
+          frame.style.width = "100%";
+          frame.style.height = "100%";
+          guard.classList.toggle("is-visible", window.innerHeight > window.innerWidth && window.innerWidth <= 900);
+        } else {
+          frame.classList.remove("mode-full");
+          stage.classList.remove("is-full");
+          const [w, h] = vp.split("x").map(Number);
+          frame.style.width = w + "px";
+          frame.style.height = h + "px";
+          guard.classList.toggle("is-visible", h > w && w <= 900);
+        }
+      }
+
+      // Event Bindings
+      $("harness-toggle").addEventListener("click", () => {
+        const h = $("proto-harness");
+        const collapsed = h.classList.toggle("is-collapsed");
+        $("harness-toggle").setAttribute("aria-expanded", String(!collapsed));
+        $("harness-toggle").textContent = collapsed ? "Show Bar" : "Hide Bar";
+      });
+
+      document.querySelectorAll(".vp-btn").forEach((b) => b.addEventListener("click", () => setViewport(b.dataset.vp)));
+      document.querySelectorAll(".scr-btn").forEach((b) => b.addEventListener("click", () => switchScreen(b.dataset.scr)));
+
+      $("google-signin-btn").addEventListener("click", () => {
+        playTone("win");
+        showToast("Signed in via Google (POC Tester)");
+        switchScreen("play-arena");
+      });
+
+      $("scenario-select").addEventListener("change", (e) => loadScenario(e.target.value));
+      $("reset-scenario-btn").addEventListener("click", () => loadScenario(state.scenarioId));
+
+      $("persona-btn").addEventListener("click", () => {
+        state.persona = state.persona === "academy" ? "hustler" : "academy";
+        $("persona-btn").setAttribute("aria-pressed", String(state.persona === "hustler"));
+        renderAll();
+      });
+
+      document.querySelectorAll(".lang-toggle-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.lang = state.lang === "en" ? "uk" : "en";
+          renderAll();
+        });
+      });
+
+      $("level-btn").addEventListener("click", () => {
+        state.level = (state.level % 3) + 1;
+        $("level-btn").textContent = "Lv" + state.level;
+        showToast(`Beginner AI Calibrator set to Lv${state.level}`);
+      });
+
+      $("btn-hint").addEventListener("click", () => {
+        const sc = SCENARIOS[state.scenarioId];
+        state.aids.arrows = true;
+        state.arrows = [{ from: sc.bestMove.from, to: sc.bestMove.to, color: "#22c55e" }];
+        syncAidToggles();
+        renderBoard();
+        showToast(`Hint arrow: ${sc.bestMove.from} → ${sc.bestMove.to}`);
+      });
+
+      $("btn-why").addEventListener("click", () => {
+        state.feed.push({
+          id: Date.now(),
+          kind: "plan",
+          text: {
+            academy: {
+              en: "I'm looking at piece safety first: undefended pieces and back-rank squares decide beginner games fast!",
+              uk: "Я насамперед перевіряю безпеку фігур: незахищені фігури й 8-ма лінія вирішують партію!"
+            },
+            hustler: {
+              en: "Always check what isn't guarded before jumping in. Free material wins the street!",
+              uk: "Завжди дивись, що лежить без захисту. Зайва фігура виграє партію!"
+            }
+          },
+          simpler: { en: "Check glowing red halos first.", uk: "Спершу глянь на червоні кільця." },
+          showSimpler: false,
+          reaction: null
+        });
+        renderFeed();
+      });
+
+      $("btn-rewind").addEventListener("click", () => {
+        if (state.prevPieces) {
+          state.pieces = { ...state.prevPieces };
+          state.prevPieces = null;
+          state.arrows = [...SCENARIOS[state.scenarioId].arrows];
+          playTone("move");
+          renderAll();
+          showToast("Move rewound");
+        } else {
+          showToast("Nothing to rewind yet — try moving first");
+        }
+      });
+
+      $("btn-finish").addEventListener("click", () => switchScreen("scorecard-view"));
+      $("play-again-btn").addEventListener("click", () => switchScreen("play-arena"));
+      $("admin-back-btn").addEventListener("click", () => switchScreen("play-arena"));
+
+      // Visual Aids Popover + Click-Outside & Escape Dismissal (RULE-OVERLAY-DISMISS)
+      const popover = $("visual-aids-popover");
+      const aidsBtn = $("visual-aids-btn");
+      function closePopover() {
+        popover.classList.remove("is-open");
+        aidsBtn.setAttribute("aria-expanded", "false");
+      }
+      aidsBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = popover.classList.toggle("is-open");
+        aidsBtn.setAttribute("aria-expanded", String(open));
+      });
+      $("close-aids-btn").addEventListener("click", closePopover);
+      document.addEventListener("mousedown", (e) => {
+        if (popover.classList.contains("is-open") && !popover.contains(e.target) && !aidsBtn.contains(e.target)) {
+          closePopover();
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && popover.classList.contains("is-open")) closePopover();
+      });
+
+      document.querySelectorAll(".toggle-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          const aid = row.dataset.aid;
+          state.aids[aid] = !state.aids[aid];
+          if (!state.aids.ad) $("ad-pill").classList.remove("is-visible");
+          syncAidToggles();
+          renderBoard();
+        });
+      });
+
+      // Pulse Submission
+      document.querySelectorAll(".pulse-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.pulseChoice = b.dataset.pulse;
+          document.querySelectorAll(".pulse-btn").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        });
+      });
+
+      $("submit-pulse-btn").addEventListener("click", () => {
+        const note = $("pulse-note").value.trim() || "(no text note)";
+        state.feedbackLog.unshift({
+          user: "you@gmail.com",
+          scenario: state.scenarioId,
+          reaction: null,
+          pulse: state.pulseChoice,
+          note,
+          time: "just now"
+        });
+        $("pulse-note").value = "";
+        renderAdmin();
+        showToast("Pulse saved! Opening Admin Feedback log");
+        switchScreen("admin-feedback");
+      });
+
+      window.addEventListener("resize", () => {
+        if ($("device-frame").dataset.viewport === "full") setViewport("full");
+      });
+
+      loadScenario("sparring");
+    })();
+  </script>
+</body>
+</html>
