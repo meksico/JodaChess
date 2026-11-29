@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.1
+**Version:** 0.1.2
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -133,6 +133,7 @@
 | --- | --- | --- | --- |
 | `0.1.0` | 2026-11-29 | Eugene + Antigravity | Initial approved POC baseline from `/grill-me` + clickable landscape UI/UX prototype requirements (`docs/prototype/index.html`). |
 | `0.1.1` | 2026-11-29 | Eugene + Antigravity | Audit refinement: added `REQ-VIS-006`, `REQ-COACH-006`, `REQ-UX-007`, `REQ-FDBK-001` (`Harder` chip + FEN), Section 2.9 exact calibrator/5D formulas, and Appendix A canonical chess-legal etude FENs. |
+| `0.1.2` | 2026-11-29 | Eugene + Antigravity | Story `#6`: Scaffolded typed FastAPI hexagonal backend (`backend/src/jodachess/`), `AuthPort`/`StoragePort`/`CoachPort`, offline local adapters (`DevAuthAdapter`, `InMemoryStorageAdapter`, `DeterministicCoachAdapter`), `/api/health` runtime & dependency diagnostics, and `scripts/quality_check.py`. |
 
 ---
 

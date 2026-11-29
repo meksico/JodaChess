@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.1`)
+# Architecture — JodaChess (`v0.1.2`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -90,7 +90,7 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 - `pulses/{pulseId}`: `uid`, `gameId`, `rating` (`too_easy|just_right|brain_fried`), `note`, `createdAt`
 
 ### FastAPI Endpoints & Payload Contracts
-- `GET /api/health` → `{ "status": "ok", "version": "0.1.1", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev", "storage": "memory", "coach": "deterministic" }, "workspace": "..." }`
+- `GET /api/health` → `{ "status": "ok", "version": "0.1.2", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev", "storage": "memory", "coach": "deterministic" }, "dependencies": { "fastapi": { "available": true, "version": "..." } }, "workspace": "...", "timestamp": "..." }`
 - `GET /api/me` → `{ "uid": "...", "email": "...", "displayName": "...", "isAdmin": false, "preferredLang": "en", "preferredPersona": "academy" }`
 - `POST /api/coach/comment`
   - Request: `{ "fen": "...", "moveSan": "Nf3xe5", "actor": "player|ai", "trigger": "ai_move|blunder|missed|brilliant|hint|why|simpler", "persona": "academy|hustler", "lang": "en|uk", "level": 1, "tacticalFacts": { "materialBalance": -1, "cpDelta": -320, "hangingSquares": ["e5"], "attackerDefender": { "square": "e5", "attackers": 1, "defenders": 1 }, "bestMove": "f3g5", "arrows": [{"from": "c6", "to": "e5", "color": "red"}] } }`

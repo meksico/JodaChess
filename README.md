@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.1.1` (POC Baseline + Clickable Landscape UX Prototype)  
+> **Version:** `0.1.2` (Hexagonal FastAPI Backend + Clickable Landscape UX Prototype)  
 > **Target Audience:** Absolute beginners learning piece values, safe captures, and core tactics.  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 
@@ -24,6 +24,20 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory docs/prototype
 ```
 
 Use the top prototype bar to switch simulated devices (`568×320` iPhone SE Landscape, `844×390` iPhone 14 Landscape, `390×844` Portrait Guard, `1180×700` Desktop) and test all 4 screens (Sign-In, Play Arena, 5D Scorecard & Pulse, Admin Feedback).
+
+---
+
+## Backend Quickstart (Local Offline Mode)
+
+```bash
+/opt/homebrew/bin/python3.14 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python scripts/quality_check.py
+.venv/bin/pytest -v
+.venv/bin/python -m jodachess --version
+.venv/bin/python -m jodachess
+# Inspect diagnostics at http://127.0.0.1:8000/api/health
+```
 
 ---
 

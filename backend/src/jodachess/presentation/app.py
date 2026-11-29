@@ -1,0 +1,343 @@
+"""FastAPI application factory, exception handlers, and HTTP routes."""
+
+from __future__ import annotations
+
+import logging
+import traceback
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Header, Query, Request, status
+from fastapi.responses import FileResponse, JSONResponse, Response
+
+from jodachess.config import Settings
+from jodachess.diagnostics import (
+    build_health_response,
+    configure_logging,
+    utc_now_iso,
+)
+from jodachess.domain.exceptions import (
+    AdapterConfigurationError,
+    AuthError,
+    ForbiddenError,
+    NotFoundError,
+)
+from jodachess.domain.models import (
+    APP_VERSION,
+    AdminFeedbackFilter,
+    AdminFeedbackResponse,
+    CoachCommentRequest,
+    CoachCommentResponse,
+    ErrorResponse,
+    FeedbackPulseRequest,
+    FeedbackPulseResponse,
+    FeedbackReactionRequest,
+    FeedbackReactionResponse,
+    GameCreateRequest,
+    GameCreateResponse,
+    GameRecord,
+    HealthResponse,
+    UserProfile,
+)
+from jodachess.presentation.dependencies import AppContainer, build_container
+
+
+def _extract_bearer(authorization: str | None) -> str | None:
+    """Extract bearer token string from Authorization header when present."""
+    if authorization is None:
+        return None
+    stripped = authorization.strip()
+    if not stripped:
+        return None
+    scheme, _, token = stripped.partition(" ")
+    if scheme.lower() == "bearer" and token.strip():
+        return token.strip()
+    return stripped
+
+
+def _error_json_response(
+    status_code: int,
+    error_name: str,
+    detail: str,
+    tb: str | None = None,
+) -> JSONResponse:
+    """Build a standardized ErrorResponse JSON payload."""
+    payload = ErrorResponse(
+        error=error_name,
+        detail=detail,
+        timestamp=utc_now_iso(),
+        traceback=tb,
+    )
+    return JSONResponse(
+        status_code=status_code,
+        content=payload.model_dump(by_alias=True),
+    )
+
+
+def _get_container(request: Request) -> AppContainer:
+    """Retrieve the AppContainer stored on FastAPI application state."""
+    container: AppContainer = request.app.state.container
+    return container
+
+
+def _get_current_user(
+    container: Annotated[AppContainer, Depends(_get_container)],
+    authorization: Annotated[str | None, Header()] = None,
+    x_dev_email: Annotated[str | None, Header()] = None,
+) -> UserProfile:
+    """Authenticate the caller via AuthPort and upsert their profile."""
+    token = _extract_bearer(authorization)
+    profile = container.auth.verify_token(token=token, dev_email=x_dev_email)
+    return container.storage.upsert_user(profile)
+
+
+def _register_exception_handlers(
+    app: FastAPI,
+    settings: Settings,
+    logger: logging.Logger,
+) -> None:
+    """Register domain and unhandled traceback exception handlers."""
+
+    @app.exception_handler(AuthError)
+    async def handle_auth_error(
+        request: Request,
+        exc: AuthError,
+    ) -> JSONResponse:
+        logger.warning("Auth error on %s: %s", request.url.path, exc)
+        return _error_json_response(
+            status.HTTP_401_UNAUTHORIZED,
+            "AuthError",
+            str(exc),
+        )
+
+    @app.exception_handler(ForbiddenError)
+    async def handle_forbidden_error(
+        request: Request,
+        exc: ForbiddenError,
+    ) -> JSONResponse:
+        logger.warning("Forbidden on %s: %s", request.url.path, exc)
+        return _error_json_response(
+            status.HTTP_403_FORBIDDEN,
+            "ForbiddenError",
+            str(exc),
+        )
+
+    @app.exception_handler(NotFoundError)
+    async def handle_not_found_error(
+        request: Request,
+        exc: NotFoundError,
+    ) -> JSONResponse:
+        logger.info("Not found on %s: %s", request.url.path, exc)
+        return _error_json_response(
+            status.HTTP_404_NOT_FOUND,
+            "NotFoundError",
+            str(exc),
+        )
+
+    @app.exception_handler(AdapterConfigurationError)
+    async def handle_adapter_error(
+        request: Request,
+        exc: AdapterConfigurationError,
+    ) -> JSONResponse:
+        logger.error("Adapter configuration error on %s: %s", request.url.path, exc)
+        return _error_json_response(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "AdapterConfigurationError",
+            str(exc),
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(
+        request: Request,
+        exc: Exception,
+    ) -> JSONResponse:
+        tb_text = traceback.format_exc()
+        logger.error(
+            "Unhandled exception on %s:\n%s",
+            request.url.path,
+            tb_text,
+        )
+        exposed_tb = None if settings.app_env == "production" else tb_text
+        return _error_json_response(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            type(exc).__name__,
+            str(exc) or "Internal server error",
+            tb=exposed_tb,
+        )
+
+
+def _register_api_routes(app: FastAPI) -> None:
+    """Register versioned REST API endpoints under /api/*."""
+
+    @app.get(
+        "/api/health",
+        response_model=HealthResponse,
+        response_model_by_alias=True,
+        tags=["diagnostics"],
+    )
+    def get_health(
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> HealthResponse:
+        """Expose runtime environment, adapters, and dependency diagnostics."""
+        return build_health_response(container.settings)
+
+    @app.get(
+        "/api/me",
+        response_model=UserProfile,
+        response_model_by_alias=True,
+        tags=["auth"],
+    )
+    def get_me(
+        user: Annotated[UserProfile, Depends(_get_current_user)],
+    ) -> UserProfile:
+        """Return the authenticated player's profile and preferences."""
+        return user
+
+    @app.post(
+        "/api/coach/comment",
+        response_model=CoachCommentResponse,
+        response_model_by_alias=True,
+        tags=["coach"],
+    )
+    def post_coach_comment(
+        payload: CoachCommentRequest,
+        _: Annotated[UserProfile, Depends(_get_current_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> CoachCommentResponse:
+        """Generate grounded AI Coach commentary from tactical facts."""
+        return container.coach.generate_commentary(payload)
+
+    @app.post(
+        "/api/games",
+        response_model=GameCreateResponse,
+        response_model_by_alias=True,
+        status_code=status.HTTP_201_CREATED,
+        tags=["games"],
+    )
+    def post_game(
+        payload: GameCreateRequest,
+        user: Annotated[UserProfile, Depends(_get_current_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> GameCreateResponse:
+        """Persist a completed game and its 5D scorecard."""
+        record = container.storage.save_game(user.uid, payload)
+        return GameCreateResponse(game_id=record.game_id, saved_at=record.saved_at)
+
+    @app.get(
+        "/api/games/{game_id}",
+        response_model=GameRecord,
+        response_model_by_alias=True,
+        tags=["games"],
+    )
+    def get_game(
+        game_id: str,
+        _: Annotated[UserProfile, Depends(_get_current_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> GameRecord:
+        """Retrieve a saved game record for deep-linked scorecard views."""
+        record = container.storage.get_game(game_id)
+        if record is None:
+            raise NotFoundError(f"Game '{game_id}' was not found.")
+        return record
+
+    @app.post(
+        "/api/feedback/reaction",
+        response_model=FeedbackReactionResponse,
+        response_model_by_alias=True,
+        status_code=status.HTTP_201_CREATED,
+        tags=["feedback"],
+    )
+    def post_feedback_reaction(
+        payload: FeedbackReactionRequest,
+        user: Annotated[UserProfile, Depends(_get_current_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> FeedbackReactionResponse:
+        """Record an in-move coach reaction chip tap with FEN context."""
+        event = container.storage.log_feedback_event(user.uid, payload)
+        return FeedbackReactionResponse(event_id=event.event_id)
+
+    @app.post(
+        "/api/feedback/pulse",
+        response_model=FeedbackPulseResponse,
+        response_model_by_alias=True,
+        status_code=status.HTTP_201_CREATED,
+        tags=["feedback"],
+    )
+    def post_feedback_pulse(
+        payload: FeedbackPulseRequest,
+        user: Annotated[UserProfile, Depends(_get_current_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> FeedbackPulseResponse:
+        """Record a post-game 5-second difficulty pulse."""
+        pulse = container.storage.log_pulse(user.uid, payload)
+        return FeedbackPulseResponse(pulse_id=pulse.pulse_id)
+
+    @app.get(
+        "/api/admin/feedback",
+        response_model=AdminFeedbackResponse,
+        response_model_by_alias=True,
+        tags=["admin"],
+    )
+    def get_admin_feedback(
+        user: Annotated[UserProfile, Depends(_get_current_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+        filter_mode: Annotated[
+            AdminFeedbackFilter,
+            Query(alias="filter"),
+        ] = "all",
+    ) -> AdminFeedbackResponse:
+        """Return aggregated feedback KPIs and filtered events for admins."""
+        if not user.is_admin:
+            raise ForbiddenError("Admin privileges required to inspect feedback.")
+        return container.storage.list_admin_feedback(filter_mode=filter_mode)
+
+
+def _register_spa_fallback(app: FastAPI, static_dir: Path | None) -> None:
+    """Serve built SPA static assets and non-API route fallback to index.html."""
+    if static_dir is None:
+        return
+    resolved_root = static_dir.resolve()
+    index_file = resolved_root / "index.html"
+    if not index_file.is_file():
+        return
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str) -> Response:
+        """Serve matching static asset or fall back to SPA index.html."""
+        if full_path == "api" or full_path.startswith("api/"):
+            return _error_json_response(
+                status.HTTP_404_NOT_FOUND,
+                "NotFoundError",
+                f"API route '/{full_path}' not found.",
+            )
+        candidate = (resolved_root / full_path).resolve()
+        if full_path and candidate.is_relative_to(resolved_root) and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(index_file)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    resolved_settings = settings if settings is not None else Settings.from_env()
+    logger = configure_logging()
+    container = build_container(resolved_settings)
+
+    app = FastAPI(
+        title="JodaChess API",
+        version=APP_VERSION,
+        description="Neuro-Symbolic Open-Mind AI Chess Coach backend",
+    )
+    app.state.container = container
+
+    _register_exception_handlers(app, resolved_settings, logger)
+    _register_api_routes(app)
+    _register_spa_fallback(app, resolved_settings.static_dir)
+
+    logger.info(
+        "Initialized JodaChess v%s (auth=%s, storage=%s, coach=%s)",
+        APP_VERSION,
+        resolved_settings.auth_provider,
+        resolved_settings.storage_provider,
+        resolved_settings.coach_provider,
+    )
+    return app

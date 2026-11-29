@@ -1,0 +1,266 @@
+"""Domain schemas and canonical contracts for JodaChess."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from jodachess import __version__
+
+APP_VERSION: str = __version__
+
+LangCode = Literal["en", "uk"]
+PersonaType = Literal["academy", "hustler"]
+GameMode = Literal["sparring", "etude"]
+CoachActor = Literal["player", "ai"]
+CoachTrigger = Literal[
+    "ai_move",
+    "blunder",
+    "missed",
+    "brilliant",
+    "hint",
+    "why",
+    "simpler",
+]
+CoachMode = Literal["gemini", "fallback"]
+ArrowColor = Literal["green", "amber", "red", "blue"]
+FeedbackReaction = Literal[
+    "helpful",
+    "simpler",
+    "arrows",
+    "harder",
+    "confusing",
+]
+PulseRating = Literal["too_easy", "just_right", "brain_fried"]
+AdminFeedbackFilter = Literal["all", "confusing", "pulse"]
+
+
+class _CamelModel(BaseModel):
+    """Base Pydantic model supporting Python snake_case and JSON camelCase."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class DependencyStatus(_CamelModel):
+    """Installed package availability and resolved version."""
+
+    available: bool
+    version: str | None = None
+
+
+class AdapterSelection(_CamelModel):
+    """Active hexagonal adapter names configured for runtime."""
+
+    auth: str
+    storage: str
+    coach: str
+
+
+class HealthResponse(_CamelModel):
+    """Diagnostic health check payload for screenshot-grade troubleshooting."""
+
+    status: Literal["ok"] = "ok"
+    version: str
+    python_executable: str = Field(alias="pythonExecutable")
+    python_version: str = Field(alias="pythonVersion")
+    platform: str
+    adapters: AdapterSelection
+    dependencies: dict[str, DependencyStatus]
+    workspace: str
+    timestamp: str
+
+
+class ErrorResponse(_CamelModel):
+    """Structured error payload with optional full traceback in non-prod."""
+
+    error: str
+    detail: str
+    timestamp: str
+    traceback: str | None = None
+
+
+class UserProfile(_CamelModel):
+    """Authenticated user profile and coach preferences."""
+
+    uid: str
+    email: str
+    display_name: str = Field(alias="displayName")
+    is_admin: bool = Field(alias="isAdmin")
+    preferred_lang: LangCode = Field(default="en", alias="preferredLang")
+    preferred_persona: PersonaType = Field(default="academy", alias="preferredPersona")
+
+
+class ArrowHint(_CamelModel):
+    """Directional SVG board arrow coordinate pair."""
+
+    from_square: str = Field(alias="from")
+    to_square: str = Field(alias="to")
+    color: ArrowColor = "green"
+
+
+class AttackerDefenderInfo(_CamelModel):
+    """Square attacker vs. defender tally."""
+
+    square: str
+    attackers: int = Field(ge=0)
+    defenders: int = Field(ge=0)
+
+
+class TacticalFacts(_CamelModel):
+    """Deterministic engine facts passed from browser chess.js/stockfish."""
+
+    material_balance: int = Field(default=0, alias="materialBalance")
+    cp_delta: int = Field(default=0, alias="cpDelta")
+    hanging_squares: list[str] = Field(default_factory=list, alias="hangingSquares")
+    attacker_defender: AttackerDefenderInfo | None = Field(
+        default=None,
+        alias="attackerDefender",
+    )
+    best_move: str | None = Field(default=None, alias="bestMove")
+    arrows: list[ArrowHint] = Field(default_factory=list)
+
+
+class CoachCommentRequest(_CamelModel):
+    """Grounded coach narration request payload."""
+
+    fen: str
+    move_san: str = Field(alias="moveSan")
+    actor: CoachActor
+    trigger: CoachTrigger
+    persona: PersonaType = "academy"
+    lang: LangCode = "en"
+    level: int = Field(default=1, ge=1, le=3)
+    tactical_facts: TacticalFacts = Field(
+        default_factory=TacticalFacts,
+        alias="tacticalFacts",
+    )
+
+
+class CoachCommentResponse(_CamelModel):
+    """Grounded coach narration response payload."""
+
+    text: str
+    simpler_text: str = Field(alias="simplerText")
+    mode: CoachMode
+    arrows: list[ArrowHint]
+    latency_ms: int = Field(ge=0, alias="latencyMs")
+
+
+class Scores5D(_CamelModel):
+    """Deterministic 5-dimensional post-game skill scores (0-100)."""
+
+    material: int = Field(ge=0, le=100)
+    tactics: int = Field(ge=0, le=100)
+    calculation: int = Field(ge=0, le=100)
+    king_safety: int = Field(ge=0, le=100, alias="kingSafety")
+    tempo: int = Field(ge=0, le=100)
+
+
+class GameCreateRequest(_CamelModel):
+    """Completed game submission payload."""
+
+    mode: GameMode
+    etude_id: str | None = Field(default=None, alias="etudeId")
+    level: int = Field(default=1, ge=1, le=3)
+    pgn: str
+    scores_5d: Scores5D = Field(alias="scores5d")
+    highlight_move: str = Field(default="", alias="highlightMove")
+    turning_point: str = Field(default="", alias="turningPoint")
+
+
+class GameRecord(_CamelModel):
+    """Persisted game record."""
+
+    game_id: str = Field(alias="gameId")
+    uid: str
+    mode: GameMode
+    etude_id: str | None = Field(default=None, alias="etudeId")
+    level: int = Field(default=1, ge=1, le=3)
+    pgn: str
+    scores_5d: Scores5D = Field(alias="scores5d")
+    highlight_move: str = Field(default="", alias="highlightMove")
+    turning_point: str = Field(default="", alias="turningPoint")
+    saved_at: str = Field(alias="savedAt")
+
+
+class GameCreateResponse(_CamelModel):
+    """Response returned after persisting a completed game."""
+
+    game_id: str = Field(alias="gameId")
+    saved_at: str = Field(alias="savedAt")
+
+
+class FeedbackReactionRequest(_CamelModel):
+    """In-move micro-feedback reaction payload."""
+
+    game_id: str = Field(alias="gameId")
+    fen: str
+    move_san: str = Field(alias="moveSan")
+    persona: PersonaType
+    lang: LangCode
+    coach_text: str = Field(alias="coachText")
+    reaction: FeedbackReaction
+
+
+class FeedbackEvent(_CamelModel):
+    """Stored micro-feedback reaction record."""
+
+    event_id: str = Field(alias="eventId")
+    uid: str
+    game_id: str = Field(alias="gameId")
+    fen: str
+    move_san: str = Field(alias="moveSan")
+    persona: PersonaType
+    lang: LangCode
+    coach_text: str = Field(alias="coachText")
+    reaction: FeedbackReaction
+    created_at: str = Field(alias="createdAt")
+
+
+class FeedbackReactionResponse(_CamelModel):
+    """Response returned after logging a reaction."""
+
+    event_id: str = Field(alias="eventId")
+
+
+class FeedbackPulseRequest(_CamelModel):
+    """5-second post-game difficulty pulse submission."""
+
+    game_id: str = Field(alias="gameId")
+    rating: PulseRating
+    note: str = ""
+
+
+class PulseRecord(_CamelModel):
+    """Stored post-game pulse record."""
+
+    pulse_id: str = Field(alias="pulseId")
+    uid: str
+    game_id: str = Field(alias="gameId")
+    rating: PulseRating
+    note: str
+    created_at: str = Field(alias="createdAt")
+
+
+class FeedbackPulseResponse(_CamelModel):
+    """Response returned after logging a post-game pulse."""
+
+    pulse_id: str = Field(alias="pulseId")
+
+
+class AdminFeedbackKpis(_CamelModel):
+    """Aggregated feedback metrics for the admin review dashboard."""
+
+    total_events: int = Field(ge=0, alias="totalEvents")
+    helpful_rate: float = Field(ge=0.0, le=1.0, alias="helpfulRate")
+    just_right_count: int = Field(ge=0, alias="justRightCount")
+    confusing_count: int = Field(ge=0, alias="confusingCount")
+
+
+class AdminFeedbackResponse(_CamelModel):
+    """Filtered admin feedback payload with KPIs, events, and pulses."""
+
+    kpis: AdminFeedbackKpis
+    events: list[FeedbackEvent]
+    pulses: list[PulseRecord]

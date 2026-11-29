@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-11-29
+
+### Added
+- Scaffolded hexagonal FastAPI backend under `backend/src/jodachess/` (`domain/`, `ports/`, `adapters/`, `presentation/`) with `pyproject.toml` and CLI `python -m jodachess` (`#6`).
+- Implemented `AuthPort`, `StoragePort`, and `CoachPort` alongside offline local adapters (`DevAuthAdapter`, `InMemoryStorageAdapter`, `DeterministicCoachAdapter`) supporting EN/UK bilingual parity and `academy`/`hustler` personas (`#6`).
+- Added `/api/health` runtime & dependency diagnostics, structured timestamped logging, full traceback capture on unhandled errors, and REST endpoints (`/api/me`, `/api/coach/comment`, `/api/games`, `/api/feedback/reaction`, `/api/feedback/pulse`, `/api/admin/feedback`) (`#6`).
+- Added `scripts/quality_check.py` static gate (AST, PEP-8 `<= 100`, 100% type annotations, hexagonal boundary enforcement, SemVer parity, secret scan) and `backend/tests/` suite (`#6`).
+
 ## [0.1.1] - 2026-11-29
 
 ### Fixed & Added

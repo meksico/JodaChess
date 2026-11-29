@@ -1,0 +1,218 @@
+"""Automated static quality gate for JodaChess Python sources (RULE-QA)."""
+
+from __future__ import annotations
+
+import ast
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+MAX_LINE_LENGTH: int = 100
+FORBIDDEN_CORE_MODULES: tuple[str, ...] = (
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "jodachess.adapters",
+    "jodachess.presentation",
+)
+SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "Private key block",
+        re.compile(r"-----BEGIN " + r"(?:[A-Z ]+)?PRIVATE KEY-----"),
+    ),
+    (
+        "Google API key",
+        re.compile(r"AIza" + r"[0-9A-Za-z_-]{35}"),
+    ),
+)
+
+
+def _iter_python_files(root: Path) -> list[Path]:
+    """Collect all Python files under backend/src, backend/tests, and scripts."""
+    targets = [
+        root / "backend" / "src",
+        root / "backend" / "tests",
+        root / "scripts",
+    ]
+    files: list[Path] = []
+    for folder in targets:
+        if folder.is_dir():
+            files.extend(sorted(folder.rglob("*.py")))
+    return files
+
+
+def _check_line_lengths(path: Path, lines: list[str], root: Path) -> list[str]:
+    """Ensure every line stays within PEP-8 <= 100 characters."""
+    rel = path.relative_to(root)
+    errors: list[str] = []
+    for idx, line in enumerate(lines, start=1):
+        if len(line) > MAX_LINE_LENGTH:
+            errors.append(
+                f"{rel}:{idx}: line length {len(line)} exceeds {MAX_LINE_LENGTH}"
+            )
+    return errors
+
+
+def _check_annotations(path: Path, tree: ast.AST, root: Path) -> list[str]:
+    """Verify 100% parameter and return type annotations on all functions."""
+    rel = path.relative_to(root)
+    errors: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if node.returns is None:
+            errors.append(f"{rel}:{node.lineno}: '{node.name}' missing return type")
+        all_args = list(node.args.posonlyargs) + list(node.args.args) + list(
+            node.args.kwonlyargs
+        )
+        for arg in all_args:
+            if arg.arg in {"self", "cls"}:
+                continue
+            if arg.annotation is None:
+                errors.append(
+                    f"{rel}:{node.lineno}: '{node.name}' arg '{arg.arg}' missing type"
+                )
+        if node.args.vararg is not None and node.args.vararg.annotation is None:
+            errors.append(
+                f"{rel}:{node.lineno}: '{node.name}' *{node.args.vararg.arg} missing type"
+            )
+        if node.args.kwarg is not None and node.args.kwarg.annotation is None:
+            errors.append(
+                f"{rel}:{node.lineno}: '{node.name}' **{node.args.kwarg.arg} missing type"
+            )
+    return errors
+
+
+def _is_forbidden_import(module_name: str) -> bool:
+    """Return True when module_name violates domain/ports hexagonal boundaries."""
+    return any(
+        module_name == forbidden or module_name.startswith(f"{forbidden}.")
+        for forbidden in FORBIDDEN_CORE_MODULES
+    )
+
+
+def _check_hexagonal_boundaries(
+    path: Path,
+    tree: ast.AST,
+    root: Path,
+) -> list[str]:
+    """Ensure domain/ and ports/ never import framework or outer layer modules."""
+    rel = path.relative_to(root)
+    rel_posix = rel.as_posix()
+    is_core = (
+        "/domain/" in f"/{rel_posix}" or "/ports/" in f"/{rel_posix}"
+    )
+    if not is_core:
+        return []
+
+    errors: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _is_forbidden_import(alias.name):
+                    errors.append(
+                        f"{rel}:{node.lineno}: forbidden core import '{alias.name}'"
+                    )
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            if _is_forbidden_import(node.module):
+                errors.append(
+                    f"{rel}:{node.lineno}: forbidden core import '{node.module}'"
+                )
+    return errors
+
+
+def _check_secrets(path: Path, content: str, root: Path) -> list[str]:
+    """Scan file content for accidentally committed keys or secrets."""
+    rel = path.relative_to(root)
+    errors: list[str] = []
+    for label, pattern in SECRET_PATTERNS:
+        if pattern.search(content):
+            errors.append(f"{rel}: detected potential {label}")
+    return errors
+
+
+def _check_semver_parity(root: Path) -> list[str]:
+    """Verify SemVer single source of truth across pyproject, init, SRS, and .env.example."""
+    errors: list[str] = []
+    pyproject_path = root / "pyproject.toml"
+    init_path = root / "backend" / "src" / "jodachess" / "__init__.py"
+    srs_path = root / "SRS.md"
+    env_example_path = root / ".env.example"
+
+    pyproject_data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    pyproject_ver = str(pyproject_data["project"]["version"]).strip()
+
+    init_text = init_path.read_text(encoding="utf-8")
+    init_match = re.search(r'__version__\s*:\s*str\s*=\s*"([^"]+)"', init_text)
+    if init_match is None:
+        return ["backend/src/jodachess/__init__.py: missing __version__ literal"]
+    init_ver = init_match.group(1).strip()
+
+    srs_text = srs_path.read_text(encoding="utf-8")
+    srs_match = re.search(r"\*\*Version:\*\*\s*([0-9]+\.[0-9]+\.[0-9]+)", srs_text)
+    if srs_match is None:
+        return ["SRS.md: missing **Version:** header"]
+    srs_ver = srs_match.group(1).strip()
+
+    env_text = env_example_path.read_text(encoding="utf-8")
+    env_match = re.search(r"^APP_VERSION=([0-9]+\.[0-9]+\.[0-9]+)$", env_text, re.M)
+    if env_match is None:
+        return [".env.example: missing APP_VERSION=<semver>"]
+    env_ver = env_match.group(1).strip()
+
+    versions = {
+        "pyproject.toml": pyproject_ver,
+        "__init__.py": init_ver,
+        "SRS.md": srs_ver,
+        ".env.example": env_ver,
+    }
+    if len(set(versions.values())) != 1:
+        errors.append(f"SemVer mismatch detected: {versions}")
+    return errors
+
+
+def run_quality_checks(root: Path) -> list[str]:
+    """Execute all static quality gates and return a list of violations."""
+    errors: list[str] = []
+    py_files = _iter_python_files(root)
+    if not py_files:
+        return ["No Python files found to inspect."]
+
+    for py_file in py_files:
+        content = py_file.read_text(encoding="utf-8")
+        lines = content.splitlines()
+        errors.extend(_check_line_lengths(py_file, lines, root))
+        errors.extend(_check_secrets(py_file, content, root))
+        try:
+            tree = ast.parse(content, filename=str(py_file))
+        except SyntaxError as exc:
+            rel = py_file.relative_to(root)
+            errors.append(f"{rel}:{exc.lineno}: syntax error: {exc.msg}")
+            continue
+        errors.extend(_check_annotations(py_file, tree, root))
+        errors.extend(_check_hexagonal_boundaries(py_file, tree, root))
+
+    errors.extend(_check_semver_parity(root))
+    return errors
+
+
+def main() -> int:
+    """CLI entrypoint for scripts/quality_check.py."""
+    repo_root = Path(__file__).resolve().parent.parent
+    py_files = _iter_python_files(repo_root)
+    violations = run_quality_checks(repo_root)
+    if violations:
+        print(f"QUALITY GATE FAILED ({len(violations)} issue(s)):")
+        for item in violations:
+            print(f"  - {item}")
+        return 1
+    print(
+        f"QUALITY GATE PASSED: {len(py_files)} Python files checked "
+        "(AST, PEP-8 <=100, 100% types, hexagonal bounds, SemVer, secrets)."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
