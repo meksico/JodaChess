@@ -1,0 +1,38 @@
+# JodaChess — The Open-Mind AI Chess Coach
+
+> **Version:** `0.1.0` (POC Baseline + Clickable Landscape UX Prototype)  
+> **Target Audience:** Absolute beginners learning piece values, safe captures, and core tactics.  
+> **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
+
+## Overview
+
+Most chess apps pair beginners against silent engines or static puzzles without explaining *why*. **JodaChess** turns every move into a plain-language micro-lesson:
+- **Open-Mind Inner Monologue:** Grounded in client-side `chess.js` + `stockfish.wasm` tactical math, narrated by **Gemini Flash** in **English (`EN`)** or **Ukrainian (`UK`)** across two switchable personas (**Patient Academy Coach** & **Witty Park Hustler**).
+- **Full Beginner Visual Assist Pack:** Piece point badges (`1/3/3/5/9`), live Material Balance bar, hanging-piece danger halos, SVG tactical arrows, and tap-to-inspect Attacker vs. Defender math.
+- **Mobile Landscape-Only Arena:** Side-by-side split screen (Board left, Coach's Corner right) with a friendly portrait rotate-device guard.
+- **5 Curated Academy Etudes + Street Sparring:** *Free Lunch*, *Count Before You Bite*, *Save Your Queen*, *Back-Rank Rescue*, and *Your First Fork*, plus full sparring with Socratic Blunder Alerts, 5D Skill Scorecard, and embedded user feedback capture.
+
+---
+
+## Quickstart — Preview the Clickable UI/UX Prototype
+
+Zero dependencies required. Open [`docs/prototype/index.html`](docs/prototype/index.html) directly in any browser or serve locally on `127.0.0.1`:
+
+```bash
+python3 -m http.server 4173 --bind 127.0.0.1 --directory docs/prototype
+# Open http://127.0.0.1:4173/index.html
+```
+
+Use the top prototype bar to switch simulated devices (`568×320` iPhone SE Landscape, `844×390` iPhone 14 Landscape, `390×844` Portrait Guard, `1180×700` Desktop) and test all 4 screens (Sign-In, Play Arena, 5D Scorecard & Pulse, Admin Feedback).
+
+---
+
+## Repository Documentation
+
+- **GitHub Repository:** [`meksico/JodaChess`](https://github.com/meksico/JodaChess) *(Private)*
+- **GitHub Project (v2):** [JodaChess v0.1 POC](https://github.com/users/meksico/projects/7)
+- [`SRS.md`](SRS.md) — Software Requirements Specification (`v0.1.0`, `REQ-*` IDs & Traceability)
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Neuro-Symbolic flow, Hexagonal ports/adapters, `568×320` pixel budget & GCP Free-Tier topology
+- [`WBS.md`](WBS.md) — Live Work Breakdown Structure, Story Points, Token Telemetry & Executive Summary Card
+- [`CHANGELOG.md`](CHANGELOG.md) — Semantic version release history
+- [`docs/prototype/index.html`](docs/prototype/index.html) — Clickable interactive mobile-landscape UI/UX prototype

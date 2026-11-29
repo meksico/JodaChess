@@ -1,0 +1,110 @@
+# Software Requirements Specification (SRS) — JodaChess
+
+**Version:** 0.1.0
+**Status:** Approved POC Baseline
+**Target Release:** v0.1.0 (POC)
+**Repository:** `meksico/JodaChess`
+
+---
+
+## 1. Product Vision & Scope
+
+**JodaChess ("The Open-Mind Coach")** turns AI chess sparring into a transparent, conversational micro-lesson designed for **absolute beginners** learning piece values, safe captures, and core tactical patterns. Instead of playing against a silent engine, players see the AI's plain-language inner monologue, receive gentle Socratic alerts on blunders, inspect visual board math (`P=1, N=3, B=3, R=5, Q=9`, hanging pieces, attacker vs. defender counts), and practice in a mobile landscape-only arena optimized for fast user feedback on Google Cloud's Always-Free tier.
+
+### 1.1 v0.1.0 POC In-Scope
+- **Mode B — Street Sparring:** Full chess game from standard setup against a calibrated beginner engine (`Lv1`, `Lv2`, `Lv3`) with live Open-Mind commentary and blunder takeback (`Rewind`).
+- **Mode A — Curated Academy Taste-Test:** 5 progressive 2-minute beginner micro-etudes:
+  1. *Free Lunch* (spot & capture an undefended piece)
+  2. *Count Before You Bite* (attackers vs. defenders math; avoid traps)
+  3. *Save Your Queen* (danger halo & rescuing high-value pieces)
+  4. *Back-Rank Rescue* (spotting/delivering back-rank mate threats)
+  5. *Your First Fork* (Knight fork hitting King + Rook)
+- **Full Beginner Assist Pack (ON by default, 1-tap toggleable):** Piece point badges, Material Balance bar, hanging-piece danger halos, SVG tactical arrows, and tap-to-inspect Attacker vs. Defender pill.
+- **Open-Mind AI Coach:** Neuro-Symbolic architecture (client-side `chess.js` + `stockfish.wasm` tactical truth + Gemini Flash narrator via FastAPI proxy) with `EN` / `UK` toggle, 2 personas (*Patient Academy Coach* default + *Witty Park Hustler*), selective triggers, and deterministic fallback.
+- **Post-Game 5D Skill Scorecard:** Deterministic 0–100 scoring across 5 dimensions + Best Move + Biggest Turning Point.
+- **Feedback Loop & Admin Dashboard:** Per-comment quick taps (`Helpful`, `Simpler`, `Show arrows`, `Confusing`) logged with FEN, 5-second Post-Game Pulse, and Admin Feedback Review view (`ADMIN_EMAILS`).
+- **Google Infrastructure ($0 Free Tier):** Single Cloud Run monolith (FastAPI + React PWA) + Firebase Auth (Google Sign-In upfront) + Cloud Firestore Native Mode (`europe-west1`).
+- **Clickable UI/UX Prototype:** Self-contained interactive prototype (`docs/prototype/index.html`) validating mobile-landscape pixel budgets (`568×320`..`1280×800`) and UX flows before production scaffolding.
+
+### 1.2 Deferred to v0.2+
+- Full 5-tier auto-generated adaptive curriculum & Mistake Replay Deck
+- Interactive multi-move "What If?" sandbox branch explorer
+- Blitz/rapid chess clocks and thematic bot progression ladder
+
+---
+
+## 2. Functional & Non-Functional Requirements
+
+### 2.1 Core Gameplay & Engine (`REQ-CORE-*`)
+- **`REQ-CORE-001` (Client-Side Chess Rules & Engine):** All legal move validation, FEN/PGN state, and Stockfish evaluation MUST execute in the browser via `chess.js` and `stockfish.wasm` inside a dedicated Web Worker ($0 server CPU).
+- **`REQ-CORE-002` (3-Level Beginner Move Calibrator):** Stockfish MultiPV evaluation MUST drive 3 selectable beginner difficulty levels (`Lv1`, `Lv2`, `Lv3`) that avoid crushing beginners immediately and occasionally permit teachable amateur errors at `Lv1`.
+- **`REQ-CORE-003` (Street Sparring Loop):** Players MUST be able to start and play a complete game from the standard starting position against the calibrated AI.
+- **`REQ-CORE-004` (Socratic Blunder Alert & Rewind):** When a player's move drops material or misses a mate beyond the blunder threshold (`Δcp`), the UI MUST trigger a gentle Blunder Alert with tactical arrow(s) and a one-tap `Rewind` action restoring the pre-blunder position.
+- **`REQ-CORE-005` (Structured Tactical Facts Extractor):** Every move evaluation MUST compute deterministic tactical facts (`materialBalance`, `hangingSquares`, `attackerDefenderMap`, `capturedValue`, `bestMove`, `cpDelta`, `motif`, `arrows`) passed to the AI Coach.
+
+### 2.2 Curated Academy Etudes (`REQ-ACAD-*`)
+- **`REQ-ACAD-001` (5 Starter Etudes):** The application MUST provide 5 curated interactive scenarios (*Free Lunch*, *Count Before You Bite*, *Save Your Queen*, *Back-Rank Rescue*, *Your First Fork*) with clear beginner objectives.
+- **`REQ-ACAD-002` (Guided Verification & Hints):** Each etude MUST validate the player's move against the pedagogical goal, celebrate tactical success, explain why traps fail, and offer a `Hint` button drawing visual arrows.
+- **`REQ-ACAD-003` (Completion & Retry):** Players MUST be able to retry any etude or advance sequentially through the 5-etude pack.
+
+### 2.3 Beginner Visual Aids (`REQ-VIS-*`)
+- **`REQ-VIS-001` (Piece Point Values & Material Bar):** Pieces MUST display optional point badges (`P=1, N=3, B=3, R=5, Q=9`) and a live top-bar Material Balance indicator (`You +N` / `Even` / `Coach +N`).
+- **`REQ-VIS-002` (Hanging-Piece Danger Halos):** Undefended attacked pieces (both player and opponent) MUST be highlighted with a high-contrast danger halo when enabled.
+- **`REQ-VIS-003` (Coach SVG Tactical Arrows):** An SVG overlay aligned to board coordinates MUST render directional arrows color-coded for safe captures/best moves, AI plans, and blunder threats.
+- **`REQ-VIS-004` (Attacker vs. Defender Inspection Pill):** Tapping a contested or threatened square MUST display the exact attacker count vs. defender count and net trade outcome.
+- **`REQ-VIS-005` (1-Tap Assist Pack Toggles):** All beginner visual aids MUST default to ON and be individually toggleable from a single Visual Aids popover that dismisses on click-outside and `Escape`.
+
+### 2.4 Open-Mind AI Coach (`REQ-COACH-*`)
+- **`REQ-COACH-001` (Grounded Neuro-Symbolic Narration):** Natural-language commentary MUST be generated by Gemini Flash via FastAPI `/api/coach/comment` strictly grounded in the engine's tactical facts — zero hallucinated squares or illegal moves.
+- **`REQ-COACH-002` (Selective Triggers for Token Efficiency):** The coach MUST speak on every AI move, and on player moves ONLY for blunders, missed high-value captures, strong tactical moves, or explicit user requests (`Hint`, `Why?`, `Simpler`).
+- **`REQ-COACH-003` (Bilingual Parity — `EN` / `UK`):** Switching between English (`EN`) and Ukrainian (`UK`) MUST render both UI chrome and AI Coach commentary strictly in the selected language with zero unsolicited translation.
+- **`REQ-COACH-004` (Switchable Personas):** Users MUST be able to switch live between *Patient Academy Coach* (default) and *Witty Park Hustler* personas.
+- **`REQ-COACH-005` (Deterministic Offline Fallback):** If Gemini API is disabled, offline, or rate-limited, the backend MUST return grounded template commentary seamlessly without UI errors or stalls.
+
+### 2.5 Post-Game 5D Skill Scoring (`REQ-SCORE-*`)
+- **`REQ-SCORE-001` (Deterministic 5D Scorecard):** Upon finishing a game, the client MUST compute 0–100 scores across *Material Discipline*, *Tactical Vision*, *Calculation Depth*, *King Safety & Defense*, and *Tempo & Initiative* from Stockfish/game telemetry.
+- **`REQ-SCORE-002` (Highlight Reel):** The post-game view MUST surface 1 *Best Move* and 1 *Biggest Turning Point* from the match.
+- **`REQ-SCORE-003` (Profile Persistence):** Completed game summaries and 5D scores MUST persist to the player's profile via the storage port.
+
+### 2.6 Feedback Loop & Admin Dashboard (`REQ-FDBK-*`)
+- **`REQ-FDBK-001` (In-Move Micro-Feedback):** Every coach comment card MUST include one-tap reaction chips (`Helpful`, `Simpler`, `Show arrows`, `Confusing`) logged with the board FEN, move, persona, and language.
+- **`REQ-FDBK-002` (5-Second Post-Game Pulse):** The post-game screen MUST present a 3-choice pulse (*Too easy* / *Just right* / *Brain fried*) plus optional 1-line note saved to storage.
+- **`REQ-FDBK-003` (Admin Feedback Dashboard):** Users whose email matches `ADMIN_EMAILS` MUST be able to view aggregated pulse distributions, reaction counts, and per-move feedback transcripts.
+
+### 2.7 UX, Accessibility, Routing & Prototype (`REQ-UX-*`)
+- **`REQ-UX-001` (Mobile Landscape-Only + Desktop Split):** Mobile viewports (`<= 900px`) MUST enforce landscape orientation with a full-screen portrait rotate-device guard overlay and PWA `orientation: "landscape"`; Desktop/Tablet uses the same side-by-side split (Board left, Coach right) fitting `568×320` without horizontal or vertical page scrollbars.
+- **`REQ-UX-002` (Semantic HTML & WAI-ARIA):** Interactive controls MUST use `<button>`, `<input>`, `<dialog>` / `role="dialog"`, accessible `aria-label`s, `aria-pressed`/`aria-expanded`, and `role="status"` toast notifications (`RULE-A11Y`, `RULE-TOAST`), passing `eslint-plugin-jsx-a11y` strict mode.
+- **`REQ-UX-003` (BEM Anchor Registry & Deep-Link Routes):** Structural landmark IDs MUST be centralized in `src/shared/anchors.ts` (BEM format) and URL paths/query params in `src/shared/routes.ts` supporting cold-load and browser history (`RULE-BEM-ID`, `RULE-ROUTING`).
+- **`REQ-UX-004` (Overlay Dismissal):** All popovers/modals MUST close on click-outside and `Escape` (`RULE-OVERLAY-DISMISS`).
+- **`REQ-UX-005` (Tactile Web Audio):** Move, capture, blunder alert, and etude-solved events MUST play crisp synthesized Web Audio feedback (muteable).
+- **`REQ-UX-006` (Clickable UI/UX Prototype):** A standalone interactive HTML/CSS/JS prototype (`docs/prototype/index.html`) MUST validate the mobile-landscape viewport constraints (`568×320`, `844×390`, `390×844` portrait guard, `1180×700` desktop) and core user flows prior to production scaffolding.
+
+### 2.8 Architecture, Infrastructure & Quality (`REQ-ARCH-*`, `REQ-INFRA-*`, `REQ-QA-*`, `REQ-DIAG-*`)
+- **`REQ-ARCH-001` (Hexagonal Clean Architecture):** Backend and frontend MUST separate Domain, Ports, Adapters, and Presentation layers (`RULE-SRS`).
+- **`REQ-ARCH-002` (Offline Local Adapters):** `AUTH_PROVIDER=dev`, `STORAGE_PROVIDER=memory`, and `COACH_PROVIDER=deterministic` MUST enable 100% offline local runs on `127.0.0.1` and deterministic Playwright E2E tests.
+- **`REQ-INFRA-001` (Single Cloud Run Monolith):** Production MUST package FastAPI + built React PWA into one container deployed to Cloud Run (`europe-west1`, Tier-1 Always-Free, scale-to-zero).
+- **`REQ-INFRA-002` (Upfront Google Sign-In & Firestore):** Production MUST authenticate users via Firebase Auth (Google Sign-In) and persist user profiles, games, pulses, and feedback events in Cloud Firestore Native Mode.
+- **`REQ-INFRA-003` (Secret Hygiene & Loopback Default):** Zero committed secrets (`RULE-SEC`); local server binds `127.0.0.1` by default (`0.0.0.0` only inside container runtime).
+- **`REQ-QA-001` (Backend & Frontend Static Gates):** 100% Python type annotations, PEP-8 `<= 100` chars, zero `eslint-plugin-jsx-a11y` errors, and 100% passing unit tests before every commit.
+- **`REQ-QA-002` (Multi-Viewport Playwright Audit):** Automated Playwright E2E MUST verify `scrollWidth <= clientWidth` and zero out-of-bounds visible elements across portrait guard (`320×568`, `375×667`, `390×844`) and landscape/desktop (`568×320`, `667×375`, `844×390`, `1024×768`, `1280×800`).
+- **`REQ-DIAG-001` (Diagnostic Observability):** `/api/health` and server logs MUST expose Python executable/version, OS platform, active adapters, dependency status, workspace path, structured timestamped logs, and full tracebacks on failures (`RULE-DIAG`).
+
+---
+
+## 3. Requirements-to-WBS Traceability Matrix
+
+| Requirement Group | Epic / Feature / Story IDs | Verification Method |
+| --- | --- | --- |
+| `REQ-UX-006`, Governance Baseline | `#1` / `#2` / `#3`, `#4` | Prototype `node --check`, HTML A11y check, doc audit |
+| `REQ-ARCH-*`, `REQ-DIAG-001`, `REQ-UX-001..004` | `#1` / `#5` / `#6`, `#7` | `pytest`, `quality_check.py`, `eslint-plugin-jsx-a11y`, Playwright layout audit |
+| `REQ-CORE-*`, `REQ-ACAD-*`, `REQ-VIS-*`, `REQ-UX-005` | `#8` / `#9`, `#12` / `#10`, `#11`, `#13`, `#14` | Vitest engine/calibrator tests + 5-viewport Playwright E2E |
+| `REQ-COACH-*`, `REQ-SCORE-*`, `REQ-FDBK-*` | `#15` / `#16`, `#19` / `#17`, `#18`, `#20`, `#21` | Pytest coach/feedback/auth tests + Playwright E2E |
+| `REQ-INFRA-*`, `REQ-QA-*` | `#22` / `#23` / `#24`, `#25` | Docker build + Cloud Run `europe-west1` smoke + E2E |
+
+---
+
+## 4. Revision History
+
+| Version | Date | Author | Summary |
+| --- | --- | --- | --- |
+| `0.1.0` | 2026-11-29 | Eugene + Antigravity | Initial approved POC baseline from `/grill-me` + clickable landscape UI/UX prototype requirements (`docs/prototype/index.html`). |
