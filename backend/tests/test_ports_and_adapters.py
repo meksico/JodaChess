@@ -7,6 +7,7 @@ import pytest
 from jodachess.adapters import (
     DeterministicCoachAdapter,
     DevAuthAdapter,
+    GeminiFlashCoachAdapter,
     InMemoryStorageAdapter,
 )
 from jodachess.config import Settings
@@ -189,11 +190,16 @@ def test_deterministic_coach_adapter_supports_bilingual_personas_and_facts() -> 
             assert "Undefended" not in uk_res.text
 
 
-def test_build_container_rejects_unimplemented_cloud_providers() -> None:
-    """Requesting unimplemented cloud adapters raises AdapterConfigurationError."""
+def test_build_container_wires_gemini_and_rejects_unimplemented_providers() -> None:
+    """Gemini coach adapter builds cleanly; unimplemented/unknown providers raise error."""
+    gemini_container = build_container(
+        Settings(coach_provider="gemini", gemini_api_key="test-key")
+    )
+    assert isinstance(gemini_container.coach, GeminiFlashCoachAdapter)
+
     with pytest.raises(AdapterConfigurationError):
         build_container(Settings(auth_provider="firebase"))
     with pytest.raises(AdapterConfigurationError):
         build_container(Settings(storage_provider="firestore"))
     with pytest.raises(AdapterConfigurationError):
-        build_container(Settings(coach_provider="gemini"))
+        build_container(Settings(coach_provider="unknown"))

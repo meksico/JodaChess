@@ -45,6 +45,16 @@ def _parse_port(raw: str, default: int) -> int:
     return port
 
 
+def _parse_positive_float(raw: str, default: float, var_name: str) -> float:
+    """Parse a positive float setting with validation."""
+    if not raw.strip():
+        return default
+    value = float(raw.strip())
+    if value <= 0.0:
+        raise ValueError(f"{var_name} must be > 0, got {value}")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     """Immutable application settings resolved from environment and .env."""
@@ -58,6 +68,8 @@ class Settings:
     coach_provider: str = "deterministic"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout_seconds: float = 8.0
+    gemini_api_base_url: str = "https://generativelanguage.googleapis.com"
     google_cloud_project: str = ""
     google_cloud_region: str = "europe-west1"
     firebase_project_id: str = ""
@@ -98,6 +110,18 @@ class Settings:
             gemini_api_key=merged.get("GEMINI_API_KEY", "").strip(),
             gemini_model=merged.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
             or "gemini-2.5-flash",
+            gemini_timeout_seconds=_parse_positive_float(
+                merged.get("GEMINI_TIMEOUT_SECONDS", "8.0"),
+                8.0,
+                "GEMINI_TIMEOUT_SECONDS",
+            ),
+            gemini_api_base_url=(
+                merged.get(
+                    "GEMINI_API_BASE_URL",
+                    "https://generativelanguage.googleapis.com",
+                ).strip()
+                or "https://generativelanguage.googleapis.com"
+            ),
             google_cloud_project=merged.get("GOOGLE_CLOUD_PROJECT", "").strip(),
             google_cloud_region=(
                 merged.get("GOOGLE_CLOUD_REGION", "europe-west1").strip() or "europe-west1"

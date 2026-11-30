@@ -22,8 +22,9 @@ CoachTrigger = Literal[
     "hint",
     "why",
     "simpler",
+    "routine",
 ]
-CoachMode = Literal["gemini", "fallback"]
+CoachMode = Literal["gemini", "fallback", "skipped"]
 ArrowColor = Literal["green", "amber", "red", "blue"]
 FeedbackReaction = Literal[
     "helpful",
@@ -119,6 +120,13 @@ class TacticalFacts(_CamelModel):
     )
     best_move: str | None = Field(default=None, alias="bestMove")
     arrows: list[ArrowHint] = Field(default_factory=list)
+    motif: str | None = None
+    captured_value: int = Field(default=0, ge=0, alias="capturedValue")
+    best_move_san: str | None = Field(default=None, alias="bestMoveSan")
+    best_move_cp_gap: int = Field(default=0, ge=0, alias="bestMoveCpGap")
+    allows_mate_in_1: bool = Field(default=False, alias="allowsMateIn1")
+    fork_targets: list[str] = Field(default_factory=list, alias="forkTargets")
+    hanging_piece_max_value: int = Field(default=0, ge=0, alias="hangingPieceMaxValue")
 
 
 class CoachCommentRequest(_CamelModel):
@@ -145,6 +153,9 @@ class CoachCommentResponse(_CamelModel):
     mode: CoachMode
     arrows: list[ArrowHint]
     latency_ms: int = Field(ge=0, alias="latencyMs")
+    triggered: bool = True
+    skip_reason: str | None = Field(default=None, alias="skipReason")
+    fallback_reason: str | None = Field(default=None, alias="fallbackReason")
 
 
 class Scores5D(_CamelModel):

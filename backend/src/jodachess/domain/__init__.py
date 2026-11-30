@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+from jodachess.domain.coach_policy import (
+    TriggerDecision,
+    build_coach_prompts,
+    build_skipped_response,
+    collect_allowed_squares,
+    evaluate_coach_trigger,
+    validate_grounded_output,
+)
 from jodachess.domain.exceptions import (
     AdapterConfigurationError,
     AuthError,
@@ -83,5 +91,11 @@ __all__ = [
     "PulseRecord",
     "Scores5D",
     "TacticalFacts",
+    "TriggerDecision",
     "UserProfile",
+    "build_coach_prompts",
+    "build_skipped_response",
+    "collect_allowed_squares",
+    "evaluate_coach_trigger",
+    "validate_grounded_output",
 ]

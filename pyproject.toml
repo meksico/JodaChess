@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jodachess"
-version = "0.1.7"
+version = "0.1.8"
 description = "JodaChess — The Open-Mind AI Chess Coach backend"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,12 +12,12 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",
     "pydantic>=2.9.0",
+    "httpx>=0.27.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
-    "httpx>=0.27.0",
 ]
 
 [project.scripts]

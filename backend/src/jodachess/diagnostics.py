@@ -21,6 +21,7 @@ DEFAULT_PROBED_PACKAGES: tuple[str, ...] = (
     "fastapi",
     "pydantic",
     "uvicorn",
+    "httpx",
     "google-genai",
     "firebase-admin",
 )

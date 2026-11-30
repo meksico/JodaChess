@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.7
+**Version:** 0.1.8
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -139,6 +139,7 @@
 | `0.1.5` | 2026-11-29 | Eugene + Antigravity | Story `#11`: Implemented 3-level beginner move calibrator (`Lv1`–`Lv3` weighted MultiPV sampling + `Lv1` self-mate-in-1 filter) and Socratic blunder takeback (`frontend/src/domain/calibrator.ts`, `frontend/src/state/gameStore.ts`), live Street Sparring loop, 1-tap `Rewind` + `Keep Move` alert card (`#coach-corner__blunder-alert`), EN/UK copy, and Vitest + Playwright E2E coverage. |
 | `0.1.6` | 2026-11-29 | Eugene + Antigravity | Story `#13`: Built modular Landscape Board UI (`ChessBoard.tsx`, `BoardArrowsOverlay.tsx`, `ArenaHudBar.tsx`, `boardGeometry.ts`) with piece value badges (`1/3/3/5/9`), pulsing danger halos for both player and opponent hanging pieces, multi-color SVG tactical & inspection arrows (`#play-arena__arrows`), scenario-relative captured pieces strip (`#play-arena__captured-strip`), trade-outcome A/D inspection pill with 1-tap & `Escape` dismissal, and Vitest + 5-viewport Playwright E2E audit. |
 | `0.1.7` | 2026-11-29 | Eugene + Antigravity | Story `#14`: Implemented 5 Curated Academy Taste-Test Etudes (`frontend/src/domain/etudes.ts`), Web Audio synthesizer (`frontend/src/audio/soundFx.ts`), interactive etude move evaluation & trap/solve feedback cards (`#coach-corner__etude-bar`, `#coach-corner__etude-result`), `0/5`..`5/5` progression with `Retry Etude` / `Next Etude →` / `Rewind`, EN/UK persona copy, Visual Aids mute toggle wiring, and Vitest + Playwright E2E verification. |
+| `0.1.8` | 2026-11-29 | Eugene + Antigravity | Story `#17`: Implemented neuro-symbolic coach policy (`backend/src/jodachess/domain/coach_policy.py`), grounded Gemini Flash proxy (`backend/src/jodachess/adapters/gemini_coach.py` via `x-goog-api-key`), selective trigger gating (`routine` player move skipping vs. blunder/missed/brilliant/explicit triggers), strict square-grounding & EN/UK parity validation, resilient fallback (`missing_api_key`, `rate_limited`, `timeout`, `upstream_error`, `invalid_response`, `grounding_violation`, `language_mismatch`), DI wiring (`COACH_PROVIDER=gemini`), and pytest suite (`test_coach_proxy.py`). |
 
 ---
 

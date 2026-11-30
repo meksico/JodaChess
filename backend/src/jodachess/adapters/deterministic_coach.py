@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import time
 
+from jodachess.domain.coach_policy import (
+    build_skipped_response,
+    evaluate_coach_trigger,
+)
 from jodachess.domain.models import (
     CoachCommentRequest,
     CoachCommentResponse,
@@ -35,11 +39,19 @@ def _format_facts_summary(facts: TacticalFacts, lang: LangCode) -> str:
                 f"On {ad.square}: {ad.attackers} attacker(s) vs {ad.defenders} defender(s)."
             )
 
-    if facts.best_move:
+    if facts.fork_targets:
+        targets = ", ".join(facts.fork_targets)
         if lang == "uk":
-            parts.append(f"Найсильніший хід: {facts.best_move}.")
+            parts.append(f"Подвійний удар на: {targets}.")
         else:
-            parts.append(f"Strongest candidate: {facts.best_move}.")
+            parts.append(f"Double attack targets: {targets}.")
+
+    candidate = facts.best_move_san or facts.best_move
+    if candidate:
+        if lang == "uk":
+            parts.append(f"Найсильніший хід: {candidate}.")
+        else:
+            parts.append(f"Strongest candidate: {candidate}.")
 
     return " ".join(parts)
 
@@ -166,14 +178,25 @@ _TEMPLATES_UK: dict[tuple[PersonaType, CoachTrigger], tuple[str, str]] = {
 class DeterministicCoachAdapter:
     """Offline CoachPort generating grounded bilingual commentary without network calls."""
 
-    def generate_commentary(
+    def generate_fallback(
         self,
         request: CoachCommentRequest,
+        fallback_reason: str = "provider_deterministic",
+        effective_trigger: CoachTrigger | None = None,
+        started_ns: int | None = None,
     ) -> CoachCommentResponse:
-        """Build grounded coaching commentary strictly from request tactical facts."""
-        started_ns = time.perf_counter_ns()
+        """Build grounded template commentary with an explicit fallback reason."""
+        start_time = time.perf_counter_ns() if started_ns is None else started_ns
+        resolved_trigger = (
+            effective_trigger
+            if effective_trigger is not None
+            else evaluate_coach_trigger(request).effective_trigger
+        )
+        template_trigger: CoachTrigger = (
+            "why" if resolved_trigger == "routine" else resolved_trigger
+        )
         templates = _TEMPLATES_UK if request.lang == "uk" else _TEMPLATES_EN
-        lead_tpl, simple_tpl = templates[(request.persona, request.trigger)]
+        lead_tpl, simple_tpl = templates[(request.persona, template_trigger)]
 
         lead_text = lead_tpl.format(
             move=request.move_san,
@@ -186,14 +209,35 @@ class DeterministicCoachAdapter:
 
         facts_suffix = _format_facts_summary(request.tactical_facts, request.lang)
         full_text = f"{lead_text} {facts_suffix}".strip() if facts_suffix else lead_text
-        if request.trigger == "simpler":
+        if template_trigger == "simpler":
             full_text = simpler_text
 
-        elapsed_ms = max(0, int((time.perf_counter_ns() - started_ns) // 1_000_000))
+        elapsed_ms = max(0, int((time.perf_counter_ns() - start_time) // 1_000_000))
         return CoachCommentResponse(
             text=full_text,
             simpler_text=simpler_text,
             mode="fallback",
             arrows=list(request.tactical_facts.arrows),
             latency_ms=elapsed_ms,
+            triggered=True,
+            skip_reason=None,
+            fallback_reason=fallback_reason,
+        )
+
+    def generate_commentary(
+        self,
+        request: CoachCommentRequest,
+    ) -> CoachCommentResponse:
+        """Apply selective triggers and build grounded offline coaching commentary."""
+        started_ns = time.perf_counter_ns()
+        decision = evaluate_coach_trigger(request)
+        if not decision.should_speak:
+            elapsed_ms = max(0, int((time.perf_counter_ns() - started_ns) // 1_000_000))
+            return build_skipped_response(decision, elapsed_ms)
+
+        return self.generate_fallback(
+            request,
+            fallback_reason="provider_deterministic",
+            effective_trigger=decision.effective_trigger,
+            started_ns=started_ns,
         )

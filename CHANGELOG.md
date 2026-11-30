@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.8] - 2026-11-29
+
+### Added
+- Implemented neuro-symbolic coach trigger, square-grounding, and bilingual parity policy (`backend/src/jodachess/domain/coach_policy.py`) supporting selective `routine` move skipping, threshold promotion (`blunder`, `missed`, `brilliant`), and hallucination/language-mismatch guards (`#17`).
+- Built `GeminiFlashCoachAdapter` and `HttpxGeminiTransport` (`backend/src/jodachess/adapters/gemini_coach.py`) calling Gemini Flash structured JSON generation via `x-goog-api-key` header with automatic deterministic fallback on missing keys, HTTP 429 rate limits, timeouts, upstream errors, invalid JSON, ungrounded squares, or EN/UK language drift (`#17`).
+- Extended `CoachCommentResponse` and `TacticalFacts` (`backend/src/jodachess/domain/models.py`), upgraded `DeterministicCoachAdapter` (`generate_fallback` + selective skip), wired `COACH_PROVIDER=gemini` in `dependencies.py` and `Settings` (`GEMINI_TIMEOUT_SECONDS`, `GEMINI_API_BASE_URL`), promoted `httpx` to core dependencies in `pyproject.toml`, and added `httpx` probe to `/api/health` (`#17`).
+- Added comprehensive pytest coverage in `backend/tests/test_coach_proxy.py` plus updates to `test_ports_and_adapters.py`, `test_health_and_diagnostics.py`, and `test_cli_and_config.py` (`#17`).
+
 ## [0.1.7] - 2026-11-29
 
 ### Added

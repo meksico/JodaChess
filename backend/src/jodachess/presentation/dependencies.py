@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from jodachess.adapters import (
     DeterministicCoachAdapter,
     DevAuthAdapter,
+    GeminiFlashCoachAdapter,
     InMemoryStorageAdapter,
 )
 from jodachess.config import Settings
@@ -58,9 +59,12 @@ def _build_coach_adapter(settings: Settings) -> CoachPort:
     if settings.coach_provider == "deterministic":
         return DeterministicCoachAdapter()
     if settings.coach_provider == "gemini":
-        raise AdapterConfigurationError(
-            "COACH_PROVIDER='gemini' is scheduled for Story #17; "
-            "use 'deterministic' offline."
+        return GeminiFlashCoachAdapter(
+            api_key=settings.gemini_api_key,
+            model=settings.gemini_model,
+            timeout_seconds=settings.gemini_timeout_seconds,
+            base_url=settings.gemini_api_base_url,
+            fallback=DeterministicCoachAdapter(),
         )
     raise AdapterConfigurationError(
         f"Unsupported COACH_PROVIDER '{settings.coach_provider}'."
