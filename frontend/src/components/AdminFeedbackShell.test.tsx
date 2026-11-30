@@ -1,0 +1,283 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HttpApiAdapter } from '../adapters/httpApiAdapter';
+import { AdminForbiddenError, type ApiPort } from '../ports/apiPort';
+import { COPY } from '../shared/i18n';
+import type { AdminFilter } from '../shared/routes';
+import type { AdminFeedbackData, Lang } from '../shared/types';
+import { AdminFeedbackShell } from './AdminFeedbackShell';
+
+const SAMPLE_DATA: AdminFeedbackData = {
+  kpis: {
+    totalEvents: 4,
+    helpfulRate: 0.5,
+    justRightCount: 1,
+    confusingCount: 1,
+    totalGames: 2,
+  },
+  reactionCounts: {
+    helpful: 1,
+    simpler: 0,
+    arrows: 0,
+    harder: 0,
+    confusing: 1,
+  },
+  pulseDistribution: {
+    tooEasy: 0,
+    justRight: 1,
+    brainFried: 1,
+  },
+  events: [
+    {
+      eventId: 'evt-1',
+      kind: 'reaction',
+      gameId: 'game-etude-1',
+      userEmail: 'alex@jodachess.local',
+      moveSan: 'Nxe5',
+      fen: '6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1',
+      label: 'Helpful',
+      reaction: 'helpful',
+      note: 'Free 5-point Rook on e5!',
+      lang: 'en',
+      persona: 'academy',
+      createdAt: '2026-11-30T18:10:00Z',
+    },
+    {
+      eventId: 'evt-2',
+      kind: 'reaction',
+      gameId: 'game-sparring-1',
+      userEmail: 'marta@jodachess.local',
+      moveSan: 'Qd2xd5',
+      fen: '6k1/5ppp/2p1p3/3r4/6b1/4N3/3Q1PPP/6K1 w - - 0 1',
+      label: 'Confusing',
+      reaction: 'confusing',
+      note: 'Незрозуміло, чому d5 захищено.',
+      lang: 'uk',
+      persona: 'hustler',
+      createdAt: '2026-11-30T18:12:00Z',
+    },
+    {
+      eventId: 'pls-1',
+      kind: 'pulse',
+      gameId: 'game-sparring-1',
+      userEmail: 'marta@jodachess.local',
+      moveSan: 'Game End',
+      fen: '—',
+      label: 'Just right',
+      pulseRating: 'just_right',
+      note: 'Loved the danger halos!',
+      lang: 'en',
+      persona: 'academy',
+      createdAt: '2026-11-30T18:15:00Z',
+    },
+  ],
+  games: [
+    {
+      gameId: 'game-sparring-1',
+      uid: 'u-marta',
+      userEmail: 'marta@jodachess.local',
+      mode: 'sparring',
+      etudeId: null,
+      level: 2,
+      pgn: '1. e4 e5 2. Nf3 Nc6',
+      scores5d: { material: 82, tactics: 76, calculation: 68, kingSafety: 84, tempo: 70 },
+      highlightMove: '2. Nf3',
+      turningPoint: '2... Nc6',
+      savedAt: '2026-11-30T18:14:00Z',
+      reactionCount: 1,
+      confusingCount: 1,
+      pulseRating: 'just_right',
+      pulseNote: 'Loved the danger halos!',
+    },
+    {
+      gameId: 'game-etude-1',
+      uid: 'u-alex',
+      userEmail: 'alex@jodachess.local',
+      mode: 'etude',
+      etudeId: 'etude-1',
+      level: 1,
+      pgn: '1. Nxe5',
+      scores5d: { material: 100, tactics: 100, calculation: 75, kingSafety: 80, tempo: 80 },
+      highlightMove: '1. Nxe5',
+      turningPoint: '1. Nxe5',
+      savedAt: '2026-11-30T18:11:00Z',
+      reactionCount: 1,
+      confusingCount: 0,
+      pulseRating: 'brain_fried',
+      pulseNote: 'Fast warmup',
+    },
+  ],
+};
+
+function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
+  return {
+    getMe: vi.fn(async () => ({
+      uid: 'admin-1',
+      email: 'admin@jodachess.local',
+      displayName: 'Admin',
+      isAdmin: true,
+    })),
+    saveGame: vi.fn(async () => ({ gameId: 'g1', savedAt: '2026-11-30T18:00:00Z' })),
+    getGame: vi.fn(async () => null),
+    getAdminFeedback: vi.fn(async (filter: AdminFilter) => {
+      if (filter === 'confusing') {
+        return {
+          ...SAMPLE_DATA,
+          events: SAMPLE_DATA.events.filter((e) => e.reaction === 'confusing'),
+        };
+      }
+      if (filter === 'pulse') {
+        return {
+          ...SAMPLE_DATA,
+          events: SAMPLE_DATA.events.filter((e) => e.kind === 'pulse'),
+        };
+      }
+      return SAMPLE_DATA;
+    }),
+    requestCoachComment: vi.fn(async () => ({
+      text: 'ok',
+      simplerText: 'ok',
+      mode: 'fallback' as const,
+      arrows: [],
+      latencyMs: 1,
+      triggered: true,
+    })),
+    submitFeedbackReaction: vi.fn(async () => ({ eventId: 'evt-x' })),
+    submitFeedbackPulse: vi.fn(async () => ({ pulseId: 'pls-x' })),
+    ...overrides,
+  };
+}
+
+describe('AdminFeedbackShell', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders KPIs, pulse distribution, reaction breakdown, feedback items, and game transcripts', async () => {
+    const api = createMockApi();
+    const onOpenScorecard = vi.fn();
+    const onChangeFilter = vi.fn();
+
+    render(
+      <AdminFeedbackShell
+        t={COPY.en}
+        lang="en"
+        filter="all"
+        api={api}
+        onChangeFilter={onChangeFilter}
+        onToggleLang={vi.fn()}
+        onBackToBoard={vi.fn()}
+        onOpenScorecard={onOpenScorecard}
+        onNotify={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('kpi-total-events')).toHaveTextContent('4');
+    });
+
+    expect(screen.getByTestId('kpi-helpful-rate')).toHaveTextContent('50%');
+    expect(screen.getByTestId('kpi-just-right')).toHaveTextContent('1');
+    expect(screen.getByTestId('kpi-confusing-count')).toHaveTextContent('1');
+
+    expect(screen.getByTestId('admin-pulse-distribution')).toHaveTextContent('Just right');
+    expect(screen.getByTestId('admin-pulse-distribution')).toHaveTextContent('1 (50%)');
+    expect(screen.getByTestId('admin-reaction-breakdown')).toHaveTextContent('Helpful');
+    expect(screen.getByTestId('admin-reaction-breakdown')).toHaveTextContent('Confusing');
+
+    expect(screen.getAllByTestId('admin-feedback-item')).toHaveLength(3);
+    expect(screen.getByTestId('admin-pgn-move-list')).toHaveTextContent('1. e4 e5');
+    expect(screen.getByTestId('admin-pgn-move-list')).toHaveTextContent('2. Nf3 Nc6');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Confusing' }));
+    expect(onChangeFilter).toHaveBeenCalledWith('confusing');
+
+    // Filter events down to selected game transcript (game-sparring-1 has 2 events)
+    await user.click(screen.getByRole('button', { name: /filter events/i }));
+    expect(screen.getAllByTestId('admin-feedback-item')).toHaveLength(2);
+
+    // Clear game filter -> back to all 3 events
+    await user.click(screen.getByRole('button', { name: /✕ clear/i }));
+    expect(screen.getAllByTestId('admin-feedback-item')).toHaveLength(3);
+
+    // Select second game transcript via game pill and open its 5D scorecard
+    await user.click(screen.getByRole('button', { name: /Etude 1: Free Lunch/i }));
+    expect(screen.getByTestId('admin-pgn-move-list')).toHaveTextContent('1. Nxe5');
+    await user.click(screen.getByRole('button', { name: /5d scorecard/i }));
+    expect(onOpenScorecard).toHaveBeenCalledWith('game-etude-1');
+  });
+
+  it('renders localized Ukrainian chrome and badges when lang is uk', async () => {
+    const api = createMockApi();
+    const lang: Lang = 'uk';
+
+    render(
+      <AdminFeedbackShell
+        t={COPY[lang]}
+        lang={lang}
+        filter="all"
+        api={api}
+        onChangeFilter={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToBoard={vi.fn()}
+        onOpenScorecard={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/розподіл 5-секундного пульсу/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/статистика реакцій/i)).toBeInTheDocument();
+    expect(screen.getByText(/транскрипти партій/i)).toBeInTheDocument();
+  });
+
+  it('renders 403 Forbidden guard without leaking demo data when AdminForbiddenError is thrown', async () => {
+    const api = createMockApi({
+      getAdminFeedback: vi.fn(async () => {
+        throw new AdminForbiddenError();
+      }),
+    });
+    const onBackToBoard = vi.fn();
+
+    render(
+      <AdminFeedbackShell
+        t={COPY.en}
+        lang="en"
+        filter="all"
+        api={api}
+        onChangeFilter={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToBoard={onBackToBoard}
+        onOpenScorecard={vi.fn()}
+      />,
+    );
+
+    const alert = await screen.findByTestId('admin-forbidden-alert');
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert).toHaveTextContent(/admin access required \(403\)/i);
+    expect(screen.queryByTestId('admin-feedback-item')).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole('button', { name: /back to board/i })[1]);
+    expect(onBackToBoard).toHaveBeenCalledTimes(1);
+  });
+
+  it('HttpApiAdapter.getAdminFeedback throws AdminForbiddenError on HTTP 403', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ error: 'ForbiddenError' }), { status: 403 }));
+    const adapter = new HttpApiAdapter('nonadmin@jodachess.local');
+
+    await expect(adapter.getAdminFeedback('all')).rejects.toBeInstanceOf(AdminForbiddenError);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/admin/feedback?filter=all',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer dev:nonadmin@jodachess.local',
+        }),
+      }),
+    );
+  });
+});

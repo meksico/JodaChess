@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { defaultApiAdapter } from './adapters/httpApiAdapter';
 import { AdminFeedbackShell } from './components/AdminFeedbackShell';
 import { PlayArenaShell } from './components/PlayArenaShell';
@@ -50,6 +50,23 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
   const isPortraitBlocked = useLandscapeGuard();
   const { toast, showToast, dismissToast } = useToast();
   const t = COPY[lang];
+
+  useEffect(() => {
+    let active = true;
+    void api
+      .getMe()
+      .then((loadedUser) => {
+        if (active) {
+          setUser(loadedUser);
+        }
+      })
+      .catch(() => {
+        // Keep local fallback session when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [api]);
 
   const handleEtudeSolved = useCallback((id: EtudeId) => {
     setSolvedEtudes((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -171,10 +188,14 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
       ) : (
         <AdminFeedbackShell
           t={t}
+          lang={lang}
           filter={route.filter}
           api={api}
           onChangeFilter={(nextFilter) => navigate({ name: 'admin', filter: nextFilter })}
+          onToggleLang={handleToggleLang}
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
+          onOpenScorecard={(gameId) => navigate({ name: 'scorecard', gameId })}
+          onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />
       )}
       <ToastBanner toast={toast} t={t} onDismiss={dismissToast} />

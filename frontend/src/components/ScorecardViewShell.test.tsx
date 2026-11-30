@@ -72,8 +72,11 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
     }),
     getGame: vi.fn(async (gameId: string) => savedGames.get(gameId) ?? null),
     getAdminFeedback: vi.fn(async () => ({
-      kpis: { totalEvents: 0, helpfulRate: 0, justRightCount: 0, confusingCount: 0 },
+      kpis: { totalEvents: 0, helpfulRate: 0, justRightCount: 0, confusingCount: 0, totalGames: 0 },
+      reactionCounts: { helpful: 0, simpler: 0, arrows: 0, harder: 0, confusing: 0 },
+      pulseDistribution: { tooEasy: 0, justRight: 0, brainFried: 0 },
       events: [],
+      games: [],
     })),
     requestCoachComment: vi.fn(async () => ({
       text: 'Coach note.',

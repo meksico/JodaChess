@@ -30,7 +30,9 @@ export const ANCHORS = {
   scorecardViewPulseNote: 'scorecard-view__pulse-note',
   adminFeedback: 'admin-feedback',
   adminFeedbackKpis: 'admin-feedback__kpis',
+  adminFeedbackDistributions: 'admin-feedback__distributions',
   adminFeedbackList: 'admin-feedback__list',
+  adminFeedbackTranscript: 'admin-feedback__transcript',
   toastBanner: 'toast-banner',
 } as const;
 

@@ -139,6 +139,34 @@ export interface CopyDictionary {
   };
   adminAria: string;
   adminTitle: string;
+  adminLoading: string;
+  adminRefreshBtn: string;
+  adminRefreshAria: string;
+  adminForbiddenTitle: string;
+  adminForbiddenDesc: string;
+  adminLoadError: string;
+  adminRetryBtn: string;
+  adminDistributionsAria: string;
+  adminPulseDistTitle: string;
+  adminReactionBreakdownTitle: string;
+  adminTranscriptAria: string;
+  adminTranscriptTitle: string;
+  adminSavedGamesCount: (count: number) => string;
+  adminNoEvents: string;
+  adminNoGames: string;
+  adminNoPgnMoves: string;
+  adminFilterByGameBtn: string;
+  adminClearGameFilterBtn: string;
+  adminFilteringGameLabel: (gameId: string) => string;
+  adminInspectGameBtn: string;
+  adminOpenScorecardBtn: string;
+  adminCopyFenBtn: string;
+  adminCopyPgnBtn: string;
+  adminPgnMovesTitle: string;
+  adminPulseSummaryTitle: string;
+  adminGameEndLabel: string;
+  adminReactionCountBadge: (count: number) => string;
+  adminConfusingCountBadge: (count: number) => string;
   fltAll: string;
   fltConfusing: string;
   fltPulses: string;
@@ -147,6 +175,7 @@ export interface CopyDictionary {
   kpiHelpful: string;
   kpiRight: string;
   kpiConfused: string;
+  kpiGames: string;
   dismissNotification: string;
   etudeSolvedTitle: string;
   etudeTrapTitle: string;
@@ -188,6 +217,10 @@ export interface CopyDictionary {
     etudeTrap: (moveSan: string) => string;
     etudeTryAgain: (moveSan: string) => string;
     etudeReset: string;
+    copiedFen: string;
+    copiedPgn: string;
+    copyFailed: string;
+    adminRefreshed: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -382,6 +415,35 @@ export const COPY: Record<Lang, CopyDictionary> = {
     },
     adminAria: 'Admin Feedback Dashboard',
     adminTitle: 'Tester Feedback & Transcript Review',
+    adminLoading: 'Loading tester feedback & transcripts…',
+    adminRefreshBtn: 'Refresh',
+    adminRefreshAria: 'Refresh admin feedback',
+    adminForbiddenTitle: 'Admin Access Required (403)',
+    adminForbiddenDesc:
+      'Your account is not listed in ADMIN_EMAILS. Sign in with an authorized reviewer email to inspect tester feedback and transcripts.',
+    adminLoadError: 'Could not load admin feedback from the server.',
+    adminRetryBtn: 'Retry',
+    adminDistributionsAria: 'Pulse Distribution & Reaction Breakdown',
+    adminPulseDistTitle: '5s Pulse Distribution',
+    adminReactionBreakdownTitle: 'Reaction Chip Breakdown',
+    adminTranscriptAria: 'Game Transcript Review',
+    adminTranscriptTitle: 'Game Transcripts',
+    adminSavedGamesCount: (count) => `${count} saved`,
+    adminNoEvents: 'No feedback events match this filter yet.',
+    adminNoGames: 'No completed games have been saved yet.',
+    adminNoPgnMoves: 'No PGN movetext recorded for this session.',
+    adminFilterByGameBtn: 'Filter Events',
+    adminClearGameFilterBtn: 'Clear',
+    adminFilteringGameLabel: (gameId) => `Game: ${gameId}`,
+    adminInspectGameBtn: 'Transcript',
+    adminOpenScorecardBtn: '5D Scorecard →',
+    adminCopyFenBtn: 'Copy FEN',
+    adminCopyPgnBtn: 'Copy PGN',
+    adminPgnMovesTitle: 'PGN Move Transcript',
+    adminPulseSummaryTitle: 'Session Pulse',
+    adminGameEndLabel: 'Game End',
+    adminReactionCountBadge: (count) => `${count} react`,
+    adminConfusingCountBadge: (count) => `${count} conf`,
     fltAll: 'All',
     fltConfusing: 'Confusing',
     fltPulses: 'Pulses',
@@ -390,6 +452,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
     kpiHelpful: 'Helpful Rate',
     kpiRight: 'Just Right Pulses',
     kpiConfused: 'Confusing Flags',
+    kpiGames: 'Saved Games',
     dismissNotification: 'Dismiss notification',
     etudeSolvedTitle: 'Etude Solved!',
     etudeTrapTitle: 'Trap Alert!',
@@ -559,6 +622,10 @@ export const COPY: Record<Lang, CopyDictionary> = {
       etudeTrap: (moveSan) => `Trap alert on ${moveSan} — tap Retry Etude to try again.`,
       etudeTryAgain: (moveSan) => `${moveSan} is safe, but try finding the main tactic!`,
       etudeReset: 'Etude reset to starting position.',
+      copiedFen: 'FEN copied to clipboard.',
+      copiedPgn: 'PGN transcript copied to clipboard.',
+      copyFailed: 'Clipboard unavailable in this browser context.',
+      adminRefreshed: 'Admin feedback refreshed.',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -755,6 +822,35 @@ export const COPY: Record<Lang, CopyDictionary> = {
     },
     adminAria: 'Панель відгуків адміністратора',
     adminTitle: 'Відгуки тестерів та аналіз коментарів',
+    adminLoading: 'Завантаження відгуків і транскриптів…',
+    adminRefreshBtn: 'Оновити',
+    adminRefreshAria: 'Оновити панель відгуків',
+    adminForbiddenTitle: 'Потрібен доступ адміністратора (403)',
+    adminForbiddenDesc:
+      'Ваш обліковий запис не входить до списку ADMIN_EMAILS. Увійдіть із дозволеною поштою рев’юера для перегляду відгуків і транскриптів.',
+    adminLoadError: 'Не вдалося завантажити відгуки із сервера.',
+    adminRetryBtn: 'Повторити',
+    adminDistributionsAria: 'Розподіл пульсу та реакцій',
+    adminPulseDistTitle: 'Розподіл 5-секундного пульсу',
+    adminReactionBreakdownTitle: 'Статистика реакцій',
+    adminTranscriptAria: 'Перегляд транскриптів партій',
+    adminTranscriptTitle: 'Транскрипти партій',
+    adminSavedGamesCount: (count) => `Збережено: ${count}`,
+    adminNoEvents: 'За цим фільтром ще немає подій відгуку.',
+    adminNoGames: 'Ще не збережено жодної завершеної партії.',
+    adminNoPgnMoves: 'Для цієї сесії не зафіксовано PGN-ходів.',
+    adminFilterByGameBtn: 'Фільтр подій',
+    adminClearGameFilterBtn: 'Скинути',
+    adminFilteringGameLabel: (gameId) => `Партія: ${gameId}`,
+    adminInspectGameBtn: 'Транскрипт',
+    adminOpenScorecardBtn: '5D-картка →',
+    adminCopyFenBtn: 'Копіювати FEN',
+    adminCopyPgnBtn: 'Копіювати PGN',
+    adminPgnMovesTitle: 'Запис ходів PGN',
+    adminPulseSummaryTitle: 'Пульс сесії',
+    adminGameEndLabel: 'Кінець партії',
+    adminReactionCountBadge: (count) => `${count} реакц.`,
+    adminConfusingCountBadge: (count) => `${count} незр.`,
     fltAll: 'Усі',
     fltConfusing: 'Незрозумілі',
     fltPulses: 'Пульси',
@@ -763,6 +859,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
     kpiHelpful: 'Частка корисних',
     kpiRight: 'Пульсів «Саме те»',
     kpiConfused: 'Прапорців «Незрозуміло»',
+    kpiGames: 'Збережені партії',
     dismissNotification: 'Закрити сповіщення',
     etudeSolvedTitle: 'Етюд виконано!',
     etudeTrapTitle: 'Обережно: пастка!',
@@ -932,6 +1029,10 @@ export const COPY: Record<Lang, CopyDictionary> = {
       etudeTrap: (moveSan) => `Пастка на ході ${moveSan} — натисніть «Повторити».`,
       etudeTryAgain: (moveSan) => `Хід ${moveSan} безпечний, але знайдіть головну тактику!`,
       etudeReset: 'Етюд скинуто до початкової позиції.',
+      copiedFen: 'FEN скопійовано у буфер обміну.',
+      copiedPgn: 'PGN-транскрипт скопійовано у буфер обміну.',
+      copyFailed: 'Буфер обміну недоступний у цьому браузері.',
+      adminRefreshed: 'Панель відгуків оновлено.',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.11] - 2026-11-30
+
+### Added
+- Extended backend `GET /api/admin/feedback` contracts (`backend/src/jodachess/domain/models.py`, `adapters/memory_storage.py`) with full `reactionCounts` across all 5 chips, `pulseDistribution` (`tooEasy`/`justRight`/`brainFried`), `userEmail` attribution on events/pulses, `kpis.totalGames`, and enriched `games` PGN/5D transcript summaries (`#21`).
+- Added pure frontend admin analytics helpers (`frontend/src/domain/adminAnalytics.ts`) for PGN move-pair parsing, reaction & pulse percentage breakdowns, per-game feedback filtering, and UTC timestamp formatting (`#21`).
+- Upgraded `AdminFeedbackShell.tsx` (`#admin-feedback__kpis`, `#admin-feedback__distributions`, `#admin-feedback__list`, `#admin-feedback__transcript`) with KPI cards, 5s Pulse Distribution & Reaction Breakdown bars, filterable per-move feedback transcripts (`All`, `Confusing`, `Pulses` + per-game filter), PGN Game Transcript Review with `Copy FEN`/`Copy PGN` and `5D Scorecard →` deep-linking, full `EN`/`UK` bilingual parity, and an accessible `403 Forbidden` access guard (`AdminForbiddenError`) (`#21`).
+- Synchronized initial user profile on mount in `App.tsx`, added pytest coverage (`test_api_endpoints.py`, `test_ports_and_adapters.py`), Vitest suites (`adminAnalytics.test.ts`, `AdminFeedbackShell.test.tsx`), and 5-viewport Playwright E2E tests (`admin-feedback-dashboard.spec.ts`) (`#21`).
+
 ## [0.1.10] - 2026-11-30
 
 ### Added

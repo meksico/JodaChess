@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.10
+**Version:** 0.1.11
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -142,6 +142,7 @@
 | `0.1.8` | 2026-11-29 | Eugene + Antigravity | Story `#17`: Implemented neuro-symbolic coach policy (`backend/src/jodachess/domain/coach_policy.py`), grounded Gemini Flash proxy (`backend/src/jodachess/adapters/gemini_coach.py` via `x-goog-api-key`), selective trigger gating (`routine` player move skipping vs. blunder/missed/brilliant/explicit triggers), strict square-grounding & EN/UK parity validation, resilient fallback (`missing_api_key`, `rate_limited`, `timeout`, `upstream_error`, `invalid_response`, `grounding_violation`, `language_mismatch`), DI wiring (`COACH_PROVIDER=gemini`), and pytest suite (`test_coach_proxy.py`). |
 | `0.1.9` | 2026-11-30 | Eugene + Antigravity | Story `#18`: Built modular `CoachCorner.tsx` UI with live `EN`/`UK` and `Academy`/`Hustler` switching + re-narration, `Live`/`Debrief` coaching mode toggle (`REQ-COACH-006`), grounded `/api/coach/comment` wiring for AI moves, selective player triggers (`missed`, `brilliant`), blunder alerts, `Hint` and `Why?`, plus 5 micro-feedback reaction chips (`Helpful`, `Simpler`, `Show arrows`, `Harder`, `Confusing`) persisted via `/api/feedback/reaction` (`REQ-FDBK-001`) with `role="status"` toasts, Vitest suite (`CoachCorner.test.tsx`), and full-stack Playwright E2E (`coach-corner.spec.ts`). |
 | `0.1.10` | 2026-11-30 | Eugene + Antigravity | Story `#20`: Implemented deterministic Post-Game 5D Skill Scorecard extractor (`frontend/src/domain/scorecard5d.ts`) implementing SRS Section 2.9 formulas (`REQ-SCORE-001`), Best Move & Biggest Turning Point highlight reel (`REQ-SCORE-002`), SVG 5-axis radar (`RadarChart5D.tsx`), Debrief Coach Recap, live `POST /api/games` + `GET /api/games` + `latestScores5d` profile persistence (`REQ-SCORE-003`), live `POST /api/feedback/pulse` 5-second difficulty pulse (`REQ-FDBK-002`), Vitest suites (`scorecard5d.test.ts`, `ScorecardViewShell.test.tsx`), and 5-viewport Playwright E2E (`scorecard-pulse.spec.ts`). |
+| `0.1.11` | 2026-11-30 | Eugene + Antigravity | Story `#21`: Built Admin Feedback & Game Transcript Review Dashboard (`REQ-FDBK-003`) extending `GET /api/admin/feedback` with full `reactionCounts`, `pulseDistribution`, `userEmail` attribution, and `games` PGN/5D transcripts (`backend/src/jodachess/domain/models.py`, `adapters/memory_storage.py`), adding pure analytics helpers (`frontend/src/domain/adminAnalytics.ts`), upgrading `AdminFeedbackShell.tsx` with KPI cards, Pulse Distribution & Reaction Breakdown bars, filterable feedback feed (`All`/`Confusing`/`Pulses` + per-game filter), PGN Game Transcript Review panel with `Copy FEN`/`Copy PGN` and `5D Scorecard →` deep-linking, bilingual `EN`/`UK` parity, strict `403 Forbidden` access guard (`AdminForbiddenError`), pytest, Vitest (`adminAnalytics.test.ts`, `AdminFeedbackShell.test.tsx`), and 5-viewport Playwright E2E (`admin-feedback-dashboard.spec.ts`). |
 
 ---
 

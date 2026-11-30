@@ -10,12 +10,15 @@ from jodachess.domain.models import (
     AdminFeedbackFilter,
     AdminFeedbackKpis,
     AdminFeedbackResponse,
+    AdminGameTranscript,
     FeedbackEvent,
     FeedbackPulseRequest,
     FeedbackReactionRequest,
     GameCreateRequest,
     GameRecord,
+    PulseDistribution,
     PulseRecord,
+    ReactionCounts,
     UserProfile,
 )
 
@@ -94,33 +97,37 @@ class InMemoryStorageAdapter:
         request: FeedbackReactionRequest,
     ) -> FeedbackEvent:
         """Store an in-move coach feedback reaction event."""
-        event = FeedbackEvent(
-            event_id=f"evt-{uuid.uuid4().hex[:12]}",
-            uid=uid,
-            game_id=request.game_id,
-            fen=request.fen,
-            move_san=request.move_san,
-            persona=request.persona,
-            lang=request.lang,
-            coach_text=request.coach_text,
-            reaction=request.reaction,
-            created_at=utc_now_iso(),
-        )
         with self._lock:
+            user_profile = self._users.get(uid)
+            event = FeedbackEvent(
+                event_id=f"evt-{uuid.uuid4().hex[:12]}",
+                uid=uid,
+                user_email=user_profile.email if user_profile is not None else None,
+                game_id=request.game_id,
+                fen=request.fen,
+                move_san=request.move_san,
+                persona=request.persona,
+                lang=request.lang,
+                coach_text=request.coach_text,
+                reaction=request.reaction,
+                created_at=utc_now_iso(),
+            )
             self._events.append(event)
         return event
 
     def log_pulse(self, uid: str, request: FeedbackPulseRequest) -> PulseRecord:
         """Store a post-game 5-second pulse rating."""
-        pulse = PulseRecord(
-            pulse_id=f"pls-{uuid.uuid4().hex[:12]}",
-            uid=uid,
-            game_id=request.game_id,
-            rating=request.rating,
-            note=request.note.strip(),
-            created_at=utc_now_iso(),
-        )
         with self._lock:
+            user_profile = self._users.get(uid)
+            pulse = PulseRecord(
+                pulse_id=f"pls-{uuid.uuid4().hex[:12]}",
+                uid=uid,
+                user_email=user_profile.email if user_profile is not None else None,
+                game_id=request.game_id,
+                rating=request.rating,
+                note=request.note.strip(),
+                created_at=utc_now_iso(),
+            )
             self._pulses.append(pulse)
         return pulse
 
@@ -128,38 +135,112 @@ class InMemoryStorageAdapter:
         self,
         filter_mode: AdminFeedbackFilter = "all",
     ) -> AdminFeedbackResponse:
-        """Aggregate feedback KPIs and filter events/pulses for admin review."""
+        """Aggregate feedback KPIs, distributions, transcripts, and filtered events."""
         with self._lock:
+            users_snapshot = dict(self._users)
+            all_games = [self._games[gid] for gid in reversed(self._game_order)]
             all_events = list(reversed(self._events))
             all_pulses = list(reversed(self._pulses))
 
-        total_reactions = len(all_events)
-        helpful_count = sum(1 for evt in all_events if evt.reaction == "helpful")
-        confusing_count = sum(1 for evt in all_events if evt.reaction == "confusing")
-        just_right_count = sum(1 for pls in all_pulses if pls.rating == "just_right")
-        helpful_rate = (
-            round(helpful_count / total_reactions, 4) if total_reactions > 0 else 0.0
+        enriched_events: list[FeedbackEvent] = []
+        for evt in all_events:
+            if evt.user_email is None and evt.uid in users_snapshot:
+                enriched_events.append(
+                    evt.model_copy(update={"user_email": users_snapshot[evt.uid].email})
+                )
+            else:
+                enriched_events.append(evt)
+
+        enriched_pulses: list[PulseRecord] = []
+        for pls in all_pulses:
+            if pls.user_email is None and pls.uid in users_snapshot:
+                enriched_pulses.append(
+                    pls.model_copy(update={"user_email": users_snapshot[pls.uid].email})
+                )
+            else:
+                enriched_pulses.append(pls)
+
+        reaction_counts = ReactionCounts(
+            helpful=sum(1 for evt in enriched_events if evt.reaction == "helpful"),
+            simpler=sum(1 for evt in enriched_events if evt.reaction == "simpler"),
+            arrows=sum(1 for evt in enriched_events if evt.reaction == "arrows"),
+            harder=sum(1 for evt in enriched_events if evt.reaction == "harder"),
+            confusing=sum(1 for evt in enriched_events if evt.reaction == "confusing"),
+        )
+        pulse_distribution = PulseDistribution(
+            too_easy=sum(1 for pls in enriched_pulses if pls.rating == "too_easy"),
+            just_right=sum(1 for pls in enriched_pulses if pls.rating == "just_right"),
+            brain_fried=sum(1 for pls in enriched_pulses if pls.rating == "brain_fried"),
         )
 
+        total_reactions = len(enriched_events)
+        helpful_rate = (
+            round(reaction_counts.helpful / total_reactions, 4)
+            if total_reactions > 0
+            else 0.0
+        )
+
+        events_by_game: dict[str, list[FeedbackEvent]] = {}
+        for evt in enriched_events:
+            events_by_game.setdefault(evt.game_id, []).append(evt)
+
+        latest_pulse_by_game: dict[str, PulseRecord] = {}
+        for pls in enriched_pulses:
+            if pls.game_id not in latest_pulse_by_game:
+                latest_pulse_by_game[pls.game_id] = pls
+
+        game_transcripts: list[AdminGameTranscript] = []
+        for game in all_games:
+            game_events = events_by_game.get(game.game_id, [])
+            game_pulse = latest_pulse_by_game.get(game.game_id)
+            user_profile = users_snapshot.get(game.uid)
+            game_transcripts.append(
+                AdminGameTranscript(
+                    game_id=game.game_id,
+                    uid=game.uid,
+                    user_email=user_profile.email if user_profile is not None else None,
+                    mode=game.mode,
+                    etude_id=game.etude_id,
+                    level=game.level,
+                    pgn=game.pgn,
+                    scores_5d=game.scores_5d,
+                    highlight_move=game.highlight_move,
+                    turning_point=game.turning_point,
+                    saved_at=game.saved_at,
+                    reaction_count=len(game_events),
+                    confusing_count=sum(
+                        1 for evt in game_events if evt.reaction == "confusing"
+                    ),
+                    pulse_rating=game_pulse.rating if game_pulse is not None else None,
+                    pulse_note=game_pulse.note if game_pulse is not None else "",
+                )
+            )
+
         kpis = AdminFeedbackKpis(
-            total_events=total_reactions + len(all_pulses),
+            total_events=total_reactions + len(enriched_pulses),
             helpful_rate=helpful_rate,
-            just_right_count=just_right_count,
-            confusing_count=confusing_count,
+            just_right_count=pulse_distribution.just_right,
+            confusing_count=reaction_counts.confusing,
+            total_games=len(game_transcripts),
         )
 
         if filter_mode == "confusing":
-            filtered_events = [evt for evt in all_events if evt.reaction == "confusing"]
+            filtered_events = [
+                evt for evt in enriched_events if evt.reaction == "confusing"
+            ]
             filtered_pulses: list[PulseRecord] = []
         elif filter_mode == "pulse":
             filtered_events = []
-            filtered_pulses = all_pulses
+            filtered_pulses = enriched_pulses
         else:
-            filtered_events = all_events
-            filtered_pulses = all_pulses
+            filtered_events = enriched_events
+            filtered_pulses = enriched_pulses
 
         return AdminFeedbackResponse(
             kpis=kpis,
+            reaction_counts=reaction_counts,
+            pulse_distribution=pulse_distribution,
             events=filtered_events,
             pulses=filtered_pulses,
+            games=game_transcripts,
         )

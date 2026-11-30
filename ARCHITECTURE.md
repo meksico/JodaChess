@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.10`)
+# Architecture — JodaChess (`v0.1.11`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -104,7 +104,7 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 - `GET /api/games/{gameId}` → Response: `GameRecord` (`404` when missing)
 - `POST /api/feedback/reaction` → Request: `{ "gameId": "...", "fen": "...", "moveSan": "...", "persona": "academy|hustler", "lang": "en|uk", "coachText": "...", "reaction": "helpful|simpler|arrows|harder|confusing" }` → Response: `{ "eventId": "..." }`
 - `POST /api/feedback/pulse` → Request: `{ "gameId": "...", "rating": "too_easy|just_right|brain_fried", "note": "..." }` → Response: `{ "pulseId": "..." }`
-- `GET /api/admin/feedback` *(403 unless email in `ADMIN_EMAILS`)* → `{ "kpis": { "totalEvents": 12, "helpfulRate": 0.82, "justRightCount": 7, "confusingCount": 1 }, "events": [...] }`
+- `GET /api/admin/feedback` *(403 unless email in `ADMIN_EMAILS`)* → `{ "kpis": { "totalEvents": 12, "helpfulRate": 0.82, "justRightCount": 7, "confusingCount": 1, "totalGames": 4 }, "reactionCounts": { "helpful": 5, "simpler": 1, "arrows": 1, "harder": 0, "confusing": 1 }, "pulseDistribution": { "tooEasy": 1, "justRight": 7, "brainFried": 2 }, "events": [...], "pulses": [...], "games": [{ "gameId": "...", "userEmail": "...", "mode": "sparring", "level": 1, "pgn": "1. e4 e5 ...", "scores5d": {...}, "highlightMove": "...", "turningPoint": "...", "reactionCount": 2, "confusingCount": 1, "pulseRating": "just_right", "pulseNote": "..." }] }`
 
 ---
 
@@ -117,7 +117,7 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 - `visual-aids-popover`, `account-menu-popover`
 - `coach-corner`, `coach-corner__header`, `coach-corner__etude-bar`, `coach-corner__feed`, `coach-corner__etude-result`, `coach-corner__blunder-alert`, `coach-corner__footer`
 - `scorecard-view`, `scorecard-view__radar`, `scorecard-view__pulse`
-- `admin-feedback`, `admin-feedback__kpis`, `admin-feedback__list`
+- `admin-feedback`, `admin-feedback__kpis`, `admin-feedback__distributions`, `admin-feedback__list`, `admin-feedback__transcript`
 - `toast-banner`
 
 ### Canonical Route Map (`RULE-ROUTING`)

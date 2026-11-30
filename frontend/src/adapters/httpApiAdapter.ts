@@ -1,7 +1,8 @@
-import type { ApiPort } from '../ports/apiPort';
+import { AdminForbiddenError, type ApiPort } from '../ports/apiPort';
 import type { AdminFilter } from '../shared/routes';
 import type {
   AdminFeedbackData,
+  AdminGameTranscript,
   CoachCommentRequest,
   CoachCommentResponse,
   FeedbackEventItem,
@@ -15,6 +16,9 @@ import type {
   GameSummary,
   Lang,
   Persona,
+  PulseDistribution,
+  PulseRating,
+  ReactionCounts,
   UserSession,
 } from '../shared/types';
 
@@ -38,53 +42,95 @@ const DEMO_FEEDBACK_EVENTS: AdminFeedbackData['events'] = [
   {
     eventId: 'evt-1',
     kind: 'reaction',
+    gameId: 'demo-game',
+    userEmail: 'tester@jodachess.local',
     moveSan: 'Nc4xe5',
     fen: '6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1',
     label: 'Helpful',
+    reaction: 'helpful',
+    note: 'Free 5-point Rook on e5 — clean capture!',
     lang: 'en',
     persona: 'academy',
   },
   {
     eventId: 'evt-2',
     kind: 'reaction',
+    gameId: 'demo-game',
+    userEmail: 'tester@jodachess.local',
     moveSan: 'Qd2xd5',
     fen: '6k1/5ppp/2p1p3/3r4/6b1/4N3/3Q1PPP/6K1 w - - 0 1',
     label: 'Confusing',
+    reaction: 'confusing',
+    note: 'Хотілося чіткішу стрілку на захист c6/e6.',
     lang: 'uk',
     persona: 'hustler',
   },
   {
     eventId: 'evt-3',
     kind: 'pulse',
+    gameId: 'demo-game',
+    userEmail: 'tester@jodachess.local',
     moveSan: 'Game End',
-    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    fen: '—',
     label: 'Just right',
+    pulseRating: 'just_right',
     note: 'Danger halos helped me avoid losing my rook.',
     lang: 'en',
     persona: 'academy',
   },
 ];
 
+const DEMO_ADMIN_GAMES: AdminGameTranscript[] = [
+  {
+    gameId: 'demo-game',
+    uid: 'dev-local-player',
+    userEmail: 'tester@jodachess.local',
+    mode: 'sparring',
+    etudeId: null,
+    level: 1,
+    pgn: '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6',
+    scores5d: DEMO_GAME.scores5d,
+    highlightMove: DEMO_GAME.highlightMove,
+    turningPoint: DEMO_GAME.turningPoint,
+    savedAt: '2026-11-30T12:00:00Z',
+    reactionCount: 2,
+    confusingCount: 1,
+    pulseRating: 'just_right',
+    pulseNote: 'Danger halos helped me avoid losing my rook.',
+  },
+];
+
 interface BackendFeedbackEventDto {
   eventId: string;
+  uid?: string;
+  userEmail?: string | null;
+  gameId?: string;
   fen: string;
   moveSan: string;
   persona: Persona;
   lang: Lang;
   coachText?: string;
   reaction: FeedbackReaction;
+  createdAt?: string;
 }
 
 interface BackendPulseRecordDto {
   pulseId: string;
-  rating: 'too_easy' | 'just_right' | 'brain_fried';
+  uid?: string;
+  userEmail?: string | null;
+  gameId?: string;
+  rating: PulseRating;
   note: string;
+  createdAt?: string;
 }
 
 interface BackendAdminFeedbackDto {
   kpis: AdminFeedbackData['kpis'];
+  reactionCounts?: ReactionCounts;
+  pulseDistribution?: PulseDistribution;
   events: BackendFeedbackEventDto[];
   pulses?: BackendPulseRecordDto[];
+  games?: AdminGameTranscript[];
 }
 
 const REACTION_LABEL_MAP: Record<FeedbackReaction, string> = {
@@ -311,44 +357,89 @@ export class HttpApiAdapter implements ApiPort {
   }
 
   async getAdminFeedback(filter: AdminFilter): Promise<AdminFeedbackData> {
+    let response: Response;
     try {
-      const response = await fetch(`/api/admin/feedback?filter=${encodeURIComponent(filter)}`, {
+      response = await fetch(`/api/admin/feedback?filter=${encodeURIComponent(filter)}`, {
         headers: this.buildHeaders(),
       });
-      if (response.ok) {
-        const raw = (await response.json()) as BackendAdminFeedbackDto;
-        const mappedEvents: FeedbackEventItem[] = (raw.events ?? []).map((evt) => ({
-          eventId: evt.eventId,
-          kind: 'reaction',
-          moveSan: evt.moveSan,
-          fen: evt.fen,
-          label: REACTION_LABEL_MAP[evt.reaction] ?? evt.reaction,
-          note: evt.coachText,
-          lang: evt.lang,
-          persona: evt.persona,
-        }));
-        const mappedPulses: FeedbackEventItem[] = (raw.pulses ?? []).map((pulse) => ({
-          eventId: pulse.pulseId,
-          kind: 'pulse',
-          moveSan: 'Game End',
-          fen: '—',
-          label: PULSE_LABEL_MAP[pulse.rating] ?? pulse.rating,
-          note: pulse.note || undefined,
-          lang: 'en',
-          persona: 'academy',
-        }));
-        return {
-          kpis: raw.kpis,
-          events: filter === 'pulse' ? mappedPulses : [...mappedEvents, ...mappedPulses],
-        };
-      }
     } catch {
-      // Offline preview fallback below
+      // Offline static preview fallback (network unreachable only)
+      return this.buildDemoAdminFeedback(filter);
     }
 
+    if (response.status === 403) {
+      throw new AdminForbiddenError();
+    }
+    if (!response.ok) {
+      throw new Error(`Admin feedback request failed (${response.status})`);
+    }
+
+    const raw = (await response.json()) as BackendAdminFeedbackDto;
+    const mappedEvents: FeedbackEventItem[] = (raw.events ?? []).map((evt) => ({
+      eventId: evt.eventId,
+      kind: 'reaction',
+      gameId: evt.gameId,
+      userEmail: evt.userEmail,
+      moveSan: evt.moveSan,
+      fen: evt.fen,
+      label: REACTION_LABEL_MAP[evt.reaction] ?? evt.reaction,
+      reaction: evt.reaction,
+      note: evt.coachText,
+      lang: evt.lang,
+      persona: evt.persona,
+      createdAt: evt.createdAt,
+    }));
+    const mappedPulses: FeedbackEventItem[] = (raw.pulses ?? []).map((pulse) => ({
+      eventId: pulse.pulseId,
+      kind: 'pulse',
+      gameId: pulse.gameId,
+      userEmail: pulse.userEmail,
+      moveSan: 'Game End',
+      fen: '—',
+      label: PULSE_LABEL_MAP[pulse.rating] ?? pulse.rating,
+      pulseRating: pulse.rating,
+      note: pulse.note || undefined,
+      lang: 'en',
+      persona: 'academy',
+      createdAt: pulse.createdAt,
+    }));
+
+    const combinedEvents =
+      filter === 'pulse'
+        ? mappedPulses
+        : [...mappedEvents, ...mappedPulses].sort((a, b) =>
+            (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+          );
+
+    const reactionCounts: ReactionCounts = raw.reactionCounts ?? {
+      helpful: 0,
+      simpler: 0,
+      arrows: 0,
+      harder: 0,
+      confusing: raw.kpis.confusingCount ?? 0,
+    };
+    const pulseDistribution: PulseDistribution = raw.pulseDistribution ?? {
+      tooEasy: 0,
+      justRight: raw.kpis.justRightCount ?? 0,
+      brainFried: 0,
+    };
+
+    return {
+      kpis: {
+        ...raw.kpis,
+        totalGames: raw.kpis.totalGames ?? (raw.games?.length ?? 0),
+      },
+      reactionCounts,
+      pulseDistribution,
+      events: combinedEvents,
+      games: raw.games ?? [],
+    };
+  }
+
+  private buildDemoAdminFeedback(filter: AdminFilter): AdminFeedbackData {
     const filteredEvents = DEMO_FEEDBACK_EVENTS.filter((item) => {
       if (filter === 'confusing') {
-        return item.label === 'Confusing';
+        return item.reaction === 'confusing' || item.label === 'Confusing';
       }
       if (filter === 'pulse') {
         return item.kind === 'pulse';
@@ -359,11 +450,25 @@ export class HttpApiAdapter implements ApiPort {
     return {
       kpis: {
         totalEvents: DEMO_FEEDBACK_EVENTS.length,
-        helpfulRate: 0.67,
+        helpfulRate: 0.5,
         justRightCount: 1,
         confusingCount: 1,
+        totalGames: DEMO_ADMIN_GAMES.length,
+      },
+      reactionCounts: {
+        helpful: 1,
+        simpler: 0,
+        arrows: 0,
+        harder: 0,
+        confusing: 1,
+      },
+      pulseDistribution: {
+        tooEasy: 0,
+        justRight: 1,
+        brainFried: 0,
       },
       events: filteredEvents,
+      games: DEMO_ADMIN_GAMES,
     };
   }
 

@@ -136,17 +136,39 @@ def test_in_memory_storage_adapter_persists_games_and_feedback() -> None:
     assert all_data.kpis.helpful_rate == 0.5
     assert all_data.kpis.just_right_count == 1
     assert all_data.kpis.confusing_count == 1
+    assert all_data.kpis.total_games == 1
+    assert all_data.reaction_counts.helpful == 1
+    assert all_data.reaction_counts.confusing == 1
+    assert all_data.reaction_counts.simpler == 0
+    assert all_data.reaction_counts.arrows == 0
+    assert all_data.reaction_counts.harder == 0
+    assert all_data.pulse_distribution.too_easy == 0
+    assert all_data.pulse_distribution.just_right == 1
+    assert all_data.pulse_distribution.brain_fried == 0
     assert len(all_data.events) == 2
+    assert all_data.events[0].user_email == "tester@jodachess.local"
     assert len(all_data.pulses) == 1
+    assert all_data.pulses[0].user_email == "tester@jodachess.local"
+    assert len(all_data.games) == 1
+    transcript = all_data.games[0]
+    assert transcript.game_id == game.game_id
+    assert transcript.user_email == "tester@jodachess.local"
+    assert transcript.pgn == "1. e4 e5 2. Nf3 Nc6"
+    assert transcript.reaction_count == 2
+    assert transcript.confusing_count == 1
+    assert transcript.pulse_rating == "just_right"
+    assert transcript.pulse_note == "Clear arrows!"
 
     confusing_only = storage.list_admin_feedback("confusing")
     assert len(confusing_only.events) == 1
     assert confusing_only.events[0].reaction == "confusing"
     assert confusing_only.pulses == []
+    assert len(confusing_only.games) == 1
 
     pulses_only = storage.list_admin_feedback("pulse")
     assert pulses_only.events == []
     assert len(pulses_only.pulses) == 1
+    assert len(pulses_only.games) == 1
 
 
 def test_deterministic_coach_adapter_supports_bilingual_personas_and_facts() -> None:

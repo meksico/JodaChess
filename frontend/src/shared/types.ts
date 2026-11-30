@@ -157,15 +157,52 @@ export interface GameSummary {
   savedAt?: string;
 }
 
+export interface ReactionCounts {
+  helpful: number;
+  simpler: number;
+  arrows: number;
+  harder: number;
+  confusing: number;
+}
+
+export interface PulseDistribution {
+  tooEasy: number;
+  justRight: number;
+  brainFried: number;
+}
+
+export interface AdminGameTranscript {
+  gameId: string;
+  uid: string;
+  userEmail?: string | null;
+  mode: 'sparring' | 'etude';
+  etudeId: EtudeId | null;
+  level: 1 | 2 | 3;
+  pgn: string;
+  scores5d: Scores5D;
+  highlightMove: string;
+  turningPoint: string;
+  savedAt: string;
+  reactionCount: number;
+  confusingCount: number;
+  pulseRating: PulseRating | null;
+  pulseNote: string;
+}
+
 export interface FeedbackEventItem {
   eventId: string;
   kind: 'reaction' | 'pulse';
+  gameId?: string;
+  userEmail?: string | null;
   moveSan: string;
   fen: string;
   label: string;
+  reaction?: FeedbackReaction;
+  pulseRating?: PulseRating;
   note?: string;
   lang: Lang;
   persona: Persona;
+  createdAt?: string;
 }
 
 export interface AdminFeedbackData {
@@ -174,8 +211,12 @@ export interface AdminFeedbackData {
     helpfulRate: number;
     justRightCount: number;
     confusingCount: number;
+    totalGames?: number;
   };
+  reactionCounts: ReactionCounts;
+  pulseDistribution: PulseDistribution;
   events: FeedbackEventItem[];
+  games: AdminGameTranscript[];
 }
 
 export interface UserSession {

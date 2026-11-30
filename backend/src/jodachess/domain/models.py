@@ -220,6 +220,7 @@ class FeedbackEvent(_CamelModel):
 
     event_id: str = Field(alias="eventId")
     uid: str
+    user_email: str | None = Field(default=None, alias="userEmail")
     game_id: str = Field(alias="gameId")
     fen: str
     move_san: str = Field(alias="moveSan")
@@ -249,6 +250,7 @@ class PulseRecord(_CamelModel):
 
     pulse_id: str = Field(alias="pulseId")
     uid: str
+    user_email: str | None = Field(default=None, alias="userEmail")
     game_id: str = Field(alias="gameId")
     rating: PulseRating
     note: str
@@ -261,6 +263,44 @@ class FeedbackPulseResponse(_CamelModel):
     pulse_id: str = Field(alias="pulseId")
 
 
+class ReactionCounts(_CamelModel):
+    """Aggregated micro-feedback counts across all 5 reaction chips."""
+
+    helpful: int = Field(default=0, ge=0)
+    simpler: int = Field(default=0, ge=0)
+    arrows: int = Field(default=0, ge=0)
+    harder: int = Field(default=0, ge=0)
+    confusing: int = Field(default=0, ge=0)
+
+
+class PulseDistribution(_CamelModel):
+    """Aggregated post-game 5-second pulse distribution."""
+
+    too_easy: int = Field(default=0, ge=0, alias="tooEasy")
+    just_right: int = Field(default=0, ge=0, alias="justRight")
+    brain_fried: int = Field(default=0, ge=0, alias="brainFried")
+
+
+class AdminGameTranscript(_CamelModel):
+    """Saved game transcript enriched with player and feedback telemetry."""
+
+    game_id: str = Field(alias="gameId")
+    uid: str
+    user_email: str | None = Field(default=None, alias="userEmail")
+    mode: GameMode
+    etude_id: str | None = Field(default=None, alias="etudeId")
+    level: int = Field(default=1, ge=1, le=3)
+    pgn: str
+    scores_5d: Scores5D = Field(alias="scores5d")
+    highlight_move: str = Field(default="", alias="highlightMove")
+    turning_point: str = Field(default="", alias="turningPoint")
+    saved_at: str = Field(alias="savedAt")
+    reaction_count: int = Field(default=0, ge=0, alias="reactionCount")
+    confusing_count: int = Field(default=0, ge=0, alias="confusingCount")
+    pulse_rating: PulseRating | None = Field(default=None, alias="pulseRating")
+    pulse_note: str = Field(default="", alias="pulseNote")
+
+
 class AdminFeedbackKpis(_CamelModel):
     """Aggregated feedback metrics for the admin review dashboard."""
 
@@ -268,11 +308,21 @@ class AdminFeedbackKpis(_CamelModel):
     helpful_rate: float = Field(ge=0.0, le=1.0, alias="helpfulRate")
     just_right_count: int = Field(ge=0, alias="justRightCount")
     confusing_count: int = Field(ge=0, alias="confusingCount")
+    total_games: int = Field(default=0, ge=0, alias="totalGames")
 
 
 class AdminFeedbackResponse(_CamelModel):
-    """Filtered admin feedback payload with KPIs, events, and pulses."""
+    """Filtered admin feedback payload with KPIs, distributions, events, pulses, and games."""
 
     kpis: AdminFeedbackKpis
+    reaction_counts: ReactionCounts = Field(
+        default_factory=ReactionCounts,
+        alias="reactionCounts",
+    )
+    pulse_distribution: PulseDistribution = Field(
+        default_factory=PulseDistribution,
+        alias="pulseDistribution",
+    )
     events: list[FeedbackEvent]
     pulses: list[PulseRecord]
+    games: list[AdminGameTranscript] = Field(default_factory=list)

@@ -13,6 +13,15 @@ import type {
   UserSession,
 } from '../shared/types';
 
+export class AdminForbiddenError extends Error {
+  readonly status = 403;
+
+  constructor(message = 'Admin privileges required to inspect feedback.') {
+    super(message);
+    this.name = 'AdminForbiddenError';
+  }
+}
+
 export interface ApiPort {
   getMe(): Promise<UserSession>;
   saveGame(payload: GameCreateRequest): Promise<GameCreateResponse>;
