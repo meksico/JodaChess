@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.8`)
+# Architecture — JodaChess (`v0.1.9`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -81,7 +81,7 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 | Zone | Dimensions | Notes |
 | --- | --- | --- |
 | **Left Pane (Board Stage)** | `~292px × 320px` | Compact `34px` top HUD bar (mode dropdown + material bar + `👁` toggle) + `276px × 276px` square chessboard (`34.5px` per square) with `4px` padding = `318px` total height. Zero vertical scroll. |
-| **Right Pane (Coach's Corner)** | `~276px × 320px` | `38px` header (`Academy/Hustler` + `EN/UK` + `Lv1..3`) + scrollable message feed + `42px` pinned action footer (`Hint`, `Why?`, `Rewind`, `Finish`). |
+| **Right Pane (Coach's Corner)** | `~276px × 320px` | `36px` header (`Academy/Hustler` + `EN/UK` + `Lv1..3` + `☰`) + objective/`Live|Debrief` bar + scrollable `CoachCorner.tsx` feed with `POST /api/coach/comment` cards & 5 micro-feedback reaction chips (`POST /api/feedback/reaction`) + pinned action footer (`Hint`, `Why?`, `Rewind`, `Finish`). |
 
 ---
 

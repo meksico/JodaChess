@@ -587,13 +587,21 @@ export function analyzeMoveTacticalFacts(
   );
 
   const bestBeforeUci = beforeLine?.bestMove ?? input.engineBefore?.bestMove ?? null;
+  const bestMoveCpGap =
+    beforeLine !== undefined &&
+    afterMoverCp !== null &&
+    bestBeforeUci !== applied.moveUci
+      ? Math.max(0, beforeLine.scoreCp - afterMoverCp)
+      : 0;
   const isMissedOpportunity =
     cpDelta > -100 &&
-    beforeLine !== undefined &&
     bestBeforeUci !== null &&
-    bestBeforeUci !== applied.moveUci &&
-    afterMoverCp !== null &&
-    beforeLine.scoreCp - afterMoverCp >= 250;
+    bestMoveCpGap >= 250;
+
+  const hangingPieceMaxValue = moverHangingSquares.reduce(
+    (maxVal, sq) => Math.max(maxVal, afterSummary.attackerDefenderMap[sq]?.occupant?.value ?? 0),
+    0,
+  );
 
   const allowsMateIn1 = afterLine?.mateIn === 1 && !afterSummary.isCheckmate;
 
@@ -687,8 +695,11 @@ export function analyzeMoveTacticalFacts(
     attackerDefenderDetail: afterTargetInfo,
     bestMove,
     bestMoveSan,
+    bestMoveCpGap,
+    allowsMateIn1,
     motif,
     forkTargets,
+    hangingPieceMaxValue,
     arrows: dedupeArrows(arrows),
   };
 }
@@ -703,6 +714,53 @@ export function toBackendTacticalFacts(
     attackerDefender: facts.attackerDefender,
     bestMove: facts.bestMove,
     arrows: facts.arrows,
+    motif: facts.motif,
+    capturedValue: facts.capturedValue,
+    bestMoveSan: facts.bestMoveSan,
+    bestMoveCpGap: facts.bestMoveCpGap,
+    allowsMateIn1: facts.allowsMateIn1,
+    forkTargets: facts.forkTargets,
+    hangingPieceMaxValue: facts.hangingPieceMaxValue,
+  };
+}
+
+export function positionSummaryToBackendFacts(
+  summary: PositionTacticalSummary,
+  inspectedSquare?: SquareCoord | null,
+  extraArrows: readonly ArrowHint[] = [],
+): BackendTacticalFactsPayload {
+  const targetSquare =
+    inspectedSquare ?? summary.hangingSquares[0] ?? null;
+  const detail = targetSquare ? summary.attackerDefenderMap[targetSquare] : undefined;
+  const attackerDefender = detail
+    ? {
+        square: detail.square,
+        attackers: detail.attackers,
+        defenders: detail.defenders,
+      }
+    : null;
+  const hangingPieceMaxValue = summary.hangingSquares.reduce((maxVal, sq) => {
+    const info = summary.attackerDefenderMap[sq];
+    if (info?.occupant?.color === summary.turn) {
+      return Math.max(maxVal, info.occupant.value);
+    }
+    return maxVal;
+  }, 0);
+
+  return {
+    materialBalance: summary.materialBalance,
+    cpDelta: 0,
+    hangingSquares: summary.hangingSquares,
+    attackerDefender,
+    bestMove: summary.bestMove,
+    arrows: dedupeArrows([...extraArrows, ...summary.arrows]),
+    motif: null,
+    capturedValue: 0,
+    bestMoveSan: summary.bestMoveSan,
+    bestMoveCpGap: 0,
+    allowsMateIn1: false,
+    forkTargets: [],
+    hangingPieceMaxValue,
   };
 }
 

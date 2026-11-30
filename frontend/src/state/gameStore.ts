@@ -125,13 +125,21 @@ export interface GameState {
 }
 
 export type GameStoreEvent =
-  | { type: 'blunder_detected'; blunder: PendingBlunderState }
+  | {
+      type: 'blunder_detected';
+      blunder: PendingBlunderState;
+      record: MoveHistoryRecord;
+      level: SparringLevel;
+    }
   | { type: 'engine_error'; message: string }
   | {
       type: 'move_played';
       playedBy: 'player' | 'ai';
       captured: boolean;
       isCheckmate: boolean;
+      record: MoveHistoryRecord;
+      level: SparringLevel;
+      feedEntryId?: string;
     }
   | { type: 'etude_solved'; etudeId: EtudeId; moveSan: string }
   | { type: 'etude_trap'; etudeId: EtudeId; moveSan: string }
@@ -608,6 +616,8 @@ export class GameStore {
         playedBy: 'player',
         captured: applied.captured !== null,
         isCheckmate: afterChess.isCheckmate(),
+        record,
+        level: this.state.level,
       });
       return true;
     }
@@ -693,7 +703,12 @@ export class GameStore {
         status: 'blunder_alert',
         blundersDetected: this.state.blundersDetected + 1,
       });
-      this.onEvent?.({ type: 'blunder_detected', blunder: pendingBlunder });
+      this.onEvent?.({
+        type: 'blunder_detected',
+        blunder: pendingBlunder,
+        record,
+        level: this.state.level,
+      });
       return true;
     }
 
@@ -706,6 +721,8 @@ export class GameStore {
       playedBy: 'player',
       captured: applied.captured !== null,
       isCheckmate: false,
+      record,
+      level: this.state.level,
     });
 
     await this.runAiReply(applied.afterFen, generation);
@@ -891,9 +908,10 @@ export class GameStore {
 
       const afterChess = new Chess(applied.afterFen);
       const isGameOver = afterChess.isGameOver();
+      const aiFeedId = this.nextFeedId('ai');
       const nextFeed: GameFeedEntry[] = [
         {
-          id: this.nextFeedId('ai'),
+          id: aiFeedId,
           kind: 'ai_move',
           moveSan: applied.moveSan,
           moveUci: applied.moveUci,
@@ -927,6 +945,9 @@ export class GameStore {
         playedBy: 'ai',
         captured: applied.captured !== null,
         isCheckmate: afterChess.isCheckmate(),
+        record,
+        level: levelUsed,
+        feedEntryId: aiFeedId,
       });
     } catch (err) {
       if (generation !== this.generationId) {

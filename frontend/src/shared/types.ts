@@ -1,8 +1,85 @@
-import type { EtudeId } from './routes';
+import type { ArrowHint, BackendTacticalFactsPayload } from '../domain/chessTypes';
+import type { EtudeId, SparringLevel } from './routes';
 
 export type Lang = 'en' | 'uk';
 export type Persona = 'academy' | 'hustler';
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
+
+export type CoachActor = 'player' | 'ai';
+export type CoachTrigger =
+  | 'ai_move'
+  | 'blunder'
+  | 'missed'
+  | 'brilliant'
+  | 'hint'
+  | 'why'
+  | 'simpler'
+  | 'routine';
+export type CoachMode = 'gemini' | 'fallback' | 'skipped';
+export type CoachDeliveryMode = 'live' | 'debrief';
+export type FeedbackReaction =
+  | 'helpful'
+  | 'simpler'
+  | 'arrows'
+  | 'harder'
+  | 'confusing';
+
+export interface CoachCommentRequest {
+  fen: string;
+  moveSan: string;
+  actor: CoachActor;
+  trigger: CoachTrigger;
+  persona: Persona;
+  lang: Lang;
+  level: SparringLevel;
+  tacticalFacts: BackendTacticalFactsPayload;
+}
+
+export interface CoachCommentResponse {
+  text: string;
+  simplerText: string;
+  mode: CoachMode;
+  arrows: ArrowHint[];
+  latencyMs: number;
+  triggered: boolean;
+  skipReason?: string | null;
+  fallbackReason?: string | null;
+}
+
+export interface FeedbackReactionRequest {
+  gameId: string;
+  fen: string;
+  moveSan: string;
+  persona: Persona;
+  lang: Lang;
+  coachText: string;
+  reaction: FeedbackReaction;
+}
+
+export interface FeedbackReactionResponse {
+  eventId: string;
+}
+
+export interface CoachCommentCard {
+  id: string;
+  kind: 'ai_move' | 'blunder' | 'missed' | 'brilliant' | 'hint' | 'why' | 'welcome' | 'etude';
+  moveSan: string;
+  fen: string;
+  level: SparringLevel;
+  actor: CoachActor;
+  trigger: CoachTrigger;
+  persona: Persona;
+  lang: Lang;
+  mode: CoachMode;
+  text: string;
+  simplerText: string;
+  arrows: ArrowHint[];
+  tacticalFacts?: BackendTacticalFactsPayload;
+  simplerExpanded: boolean;
+  reactions: Partial<Record<FeedbackReaction, boolean>>;
+  headline?: string;
+  fallbackReason?: string | null;
+}
 
 export interface VisualAidsState {
   values: boolean;

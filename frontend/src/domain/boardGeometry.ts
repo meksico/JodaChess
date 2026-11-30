@@ -71,6 +71,7 @@ export interface CapturedPiecesSummary {
 
 export interface ResolveArrowsInput {
   pendingBlunder: PendingBlunderState | null;
+  coachArrows?: readonly ArrowHint[];
   hintArrows: readonly ArrowHint[];
   etudeArrows?: readonly ArrowHint[];
   tacticalSummary: PositionTacticalSummary;
@@ -193,6 +194,7 @@ function dedupeArrowsByPair(arrows: readonly ArrowHint[]): ArrowHint[] {
 export function resolveActiveBoardArrows(params: ResolveArrowsInput): ArrowHint[] {
   const {
     pendingBlunder,
+    coachArrows,
     hintArrows,
     etudeArrows,
     tacticalSummary,
@@ -203,6 +205,10 @@ export function resolveActiveBoardArrows(params: ResolveArrowsInput): ArrowHint[
 
   if (pendingBlunder) {
     return dedupeArrowsByPair(pendingBlunder.arrows);
+  }
+
+  if (coachArrows && coachArrows.length > 0) {
+    return dedupeArrowsByPair([...coachArrows, ...hintArrows]);
   }
 
   if (etudeArrows && etudeArrows.length > 0) {

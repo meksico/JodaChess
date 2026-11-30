@@ -21,8 +21,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173',
-    url: 'http://127.0.0.1:4173',
+    command:
+      'npm run build && AUTH_PROVIDER=dev STORAGE_PROVIDER=memory COACH_PROVIDER=deterministic ADMIN_EMAILS=player@jodachess.local STATIC_DIR=dist ../.venv/bin/python -m jodachess --host 127.0.0.1 --port 4173',
+    url: 'http://127.0.0.1:4173/api/health',
     reuseExistingServer: !isCI,
+    timeout: 60000,
   },
 });

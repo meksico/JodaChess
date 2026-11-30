@@ -1,27 +1,42 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { defaultApiAdapter } from '../adapters/httpApiAdapter';
 import { createWebAudioSoundFx, type SoundFxPort } from '../audio/soundFx';
 import {
   computeCapturedSinceStart,
   resolveActiveBoardArrows,
 } from '../domain/boardGeometry';
-import type { ArrowHint } from '../domain/chessTypes';
+import type { ArrowHint, BackendTacticalFactsPayload } from '../domain/chessTypes';
 import { getEtudeDefinition, getNextEtudeId } from '../domain/etudes';
 import {
   analyzePosition,
+  positionSummaryToBackendFacts,
   STANDARD_START_FEN,
+  toBackendTacticalFacts,
   uciToSan,
 } from '../domain/tacticalFacts';
 import { createStockfishEngine } from '../engine/stockfishWorker';
 import { useDismissibleOverlay } from '../hooks/useDismissibleOverlay';
+import type { ApiPort } from '../ports/apiPort';
 import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
 import { ETUDE_IDS, type AppRoute, type EtudeId, type SparringLevel } from '../shared/routes';
-import type { Lang, Persona, ToastTone, UserSession, VisualAidsState } from '../shared/types';
-import { APP_VERSION } from '../shared/version';
-import { useGameStore, type GameStoreEvent } from '../state/gameStore';
+import type {
+  CoachCommentCard,
+  CoachCommentRequest,
+  CoachDeliveryMode,
+  CoachTrigger,
+  FeedbackReaction,
+  Lang,
+  Persona,
+  ToastTone,
+  UserSession,
+  VisualAidsState,
+} from '../shared/types';
+import { useGameStore, type GameStoreEvent, type MoveHistoryRecord } from '../state/gameStore';
 import { ArenaHudBar } from './ArenaHudBar';
 import { ChessBoard } from './ChessBoard';
+import { CoachCorner, type CoachTimelineEntry } from './CoachCorner';
 
 interface PlayArenaShellProps {
   t: CopyDictionary;
@@ -30,6 +45,7 @@ interface PlayArenaShellProps {
   visualAids: VisualAidsState;
   route: Extract<AppRoute, { name: 'play' }>;
   user: UserSession;
+  api?: ApiPort;
   engine?: ChessEnginePort;
   soundFx?: SoundFxPort;
   solvedEtudes?: readonly EtudeId[];
@@ -42,6 +58,41 @@ interface PlayArenaShellProps {
   onNotify: (message: string, tone?: ToastTone) => void;
 }
 
+interface CardReactionState {
+  simplerExpanded: boolean;
+  simplerTextOverride?: string;
+  reactions: Partial<Record<FeedbackReaction, boolean>>;
+}
+
+interface LastCoachRequestContext {
+  target: 'ai_move' | 'blunder' | 'card';
+  id: string;
+  request: CoachCommentRequest;
+}
+
+function buildGameSessionId(route: Extract<AppRoute, { name: 'play' }>): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return route.mode === 'etude'
+    ? `etude-${route.id}-${Date.now()}-${rand}`
+    : `sparring-${Date.now()}-${rand}`;
+}
+
+function resolvePlayerMoveTrigger(record: MoveHistoryRecord): CoachTrigger | null {
+  const { motif, capturedValue } = record.facts;
+  if (motif === 'missed_opportunity') {
+    return 'missed';
+  }
+  if (
+    motif === 'fork' ||
+    motif === 'checkmate' ||
+    motif === 'back_rank_mate' ||
+    capturedValue >= 3
+  ) {
+    return 'brilliant';
+  }
+  return null;
+}
+
 export function PlayArenaShell({
   t,
   lang,
@@ -49,6 +100,7 @@ export function PlayArenaShell({
   visualAids,
   route,
   user,
+  api = defaultApiAdapter,
   engine,
   soundFx,
   solvedEtudes = [],
@@ -63,14 +115,44 @@ export function PlayArenaShell({
   const [aidsOpen, setAidsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [isAnalyzingHint, setIsAnalyzingHint] = useState(false);
+  const [isAskingWhy, setIsAskingWhy] = useState(false);
   const [hintArrows, setHintArrows] = useState<ArrowHint[]>([]);
+  const [coachArrows, setCoachArrows] = useState<ArrowHint[]>([]);
+  const [deliveryMode, setDeliveryMode] = useState<CoachDeliveryMode>('live');
+  const [deferredDebriefCount, setDeferredDebriefCount] = useState(0);
+  const [coachCards, setCoachCards] = useState<Array<{ seq: number; card: CoachCommentCard }>>([]);
+  const [aiCommentByFeedId, setAiCommentByFeedId] = useState<Record<string, CoachCommentCard>>({});
+  const [blunderCard, setBlunderCard] = useState<CoachCommentCard | null>(null);
+  const [welcomeState, setWelcomeState] = useState<CardReactionState>({
+    simplerExpanded: false,
+    reactions: {},
+  });
+  const [etudeReactionState, setEtudeReactionState] = useState<CardReactionState>({
+    simplerExpanded: false,
+    reactions: {},
+  });
 
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
   const ownedEngineRef = useRef<ChessEnginePort | null>(null);
   const ownedSoundFxRef = useRef<SoundFxPort | null>(null);
   const hintRequestIdRef = useRef(0);
+  const coachRequestCounterRef = useRef(0);
+  const refreshRequestCounterRef = useRef(0);
   const mountedRef = useRef(true);
+  const seqRef = useRef(0);
+  const feedSeqMapRef = useRef<Record<string, number>>({});
+  const gameIdRef = useRef<string>(buildGameSessionId(route));
+  const lastCoachRequestRef = useRef<LastCoachRequestContext | null>(null);
+  const langRef = useRef<Lang>(lang);
+  const personaRef = useRef<Persona>(persona);
+  const deliveryModeRef = useRef<CoachDeliveryMode>(deliveryMode);
+  const prevScenarioKeyRef = useRef<string>(route.mode === 'etude' ? route.id : 'sparring');
+  const prevLangPersonaRef = useRef<{ lang: Lang; persona: Persona }>({ lang, persona });
+
+  langRef.current = lang;
+  personaRef.current = persona;
+  deliveryModeRef.current = deliveryMode;
 
   if (!engine && !ownedEngineRef.current) {
     ownedEngineRef.current = createStockfishEngine();
@@ -99,37 +181,209 @@ export function PlayArenaShell({
     };
   }, []);
 
+  const resetCoachSessionState = useCallback(
+    (nextRoute: Extract<AppRoute, { name: 'play' }>) => {
+      coachRequestCounterRef.current += 1;
+      refreshRequestCounterRef.current += 1;
+      gameIdRef.current = buildGameSessionId(nextRoute);
+      lastCoachRequestRef.current = null;
+      feedSeqMapRef.current = {};
+      setCoachArrows([]);
+      setDeferredDebriefCount(0);
+      setCoachCards([]);
+      setAiCommentByFeedId({});
+      setBlunderCard(null);
+      setWelcomeState({ simplerExpanded: false, reactions: {} });
+      setEtudeReactionState({ simplerExpanded: false, reactions: {} });
+    },
+    [],
+  );
+
+  const scenarioKey = route.mode === 'etude' ? route.id : 'sparring';
+  useEffect(() => {
+    if (prevScenarioKeyRef.current !== scenarioKey) {
+      prevScenarioKeyRef.current = scenarioKey;
+      resetCoachSessionState(route);
+    }
+  }, [resetCoachSessionState, route, scenarioKey]);
+
+  const requestAndAttachCoachCard = useCallback(
+    async (params: {
+      target: 'ai_move' | 'blunder' | 'card';
+      id: string;
+      kind: CoachCommentCard['kind'];
+      request: CoachCommentRequest;
+      headline?: string;
+    }) => {
+      const reqId = coachRequestCounterRef.current + 1;
+      coachRequestCounterRef.current = reqId;
+      lastCoachRequestRef.current = {
+        target: params.target,
+        id: params.id,
+        request: params.request,
+      };
+      try {
+        const res = await api.requestCoachComment(params.request);
+        if (!mountedRef.current) {
+          return;
+        }
+        if (!res.triggered || !res.text) {
+          return;
+        }
+        const builtCard: CoachCommentCard = {
+          id: params.id,
+          kind: params.kind,
+          moveSan: params.request.moveSan,
+          fen: params.request.fen,
+          level: params.request.level,
+          actor: params.request.actor,
+          trigger: params.request.trigger,
+          persona: params.request.persona,
+          lang: params.request.lang,
+          mode: res.mode,
+          text: res.text,
+          simplerText: res.simplerText,
+          arrows: res.arrows,
+          tacticalFacts: params.request.tacticalFacts,
+          simplerExpanded: false,
+          reactions: {},
+          headline: params.headline,
+          fallbackReason: res.fallbackReason ?? null,
+        };
+
+        if (params.target === 'ai_move') {
+          setAiCommentByFeedId((prev) => ({
+            ...prev,
+            [params.id]: builtCard,
+          }));
+        } else if (params.target === 'blunder') {
+          setBlunderCard(builtCard);
+        } else {
+          seqRef.current += 1;
+          const nextSeq = seqRef.current;
+          setCoachCards((prev) => [{ seq: nextSeq, card: builtCard }, ...prev]);
+        }
+      } catch {
+        if (mountedRef.current && coachRequestCounterRef.current === reqId) {
+          onNotify(t.toasts.coachError, 'warning');
+        }
+      }
+    },
+    [api, onNotify, t.toasts.coachError],
+  );
+
   const handleStoreEvent = useCallback(
     (event: GameStoreEvent) => {
+      const currentLang = langRef.current;
+      const currentPersona = personaRef.current;
+      const currentDelivery = deliveryModeRef.current;
+
       switch (event.type) {
-        case 'blunder_detected':
+        case 'blunder_detected': {
           activeSoundFx.play('blunder');
           onNotify(t.toasts.blunderDetected(event.blunder.playedMoveSan), 'warning');
+          if (currentDelivery === 'debrief') {
+            setDeferredDebriefCount((count) => count + 1);
+            break;
+          }
+          const blunderRequest: CoachCommentRequest = {
+            fen: event.blunder.blunderFen,
+            moveSan: event.blunder.playedMoveSan,
+            actor: 'player',
+            trigger: 'blunder',
+            persona: currentPersona,
+            lang: currentLang,
+            level: event.level,
+            tacticalFacts: toBackendTacticalFacts(event.record.facts),
+          };
+          void requestAndAttachCoachCard({
+            target: 'blunder',
+            id: `blunder-${event.record.ply}`,
+            kind: 'blunder',
+            request: blunderRequest,
+          });
           break;
+        }
         case 'engine_error':
           onNotify(t.toasts.aiError, 'error');
           break;
-        case 'move_played':
+        case 'move_played': {
           activeSoundFx.play(
             event.isCheckmate ? 'win' : event.captured ? 'capture' : 'move',
           );
+          if (event.playedBy === 'ai') {
+            if (currentDelivery === 'debrief') {
+              setDeferredDebriefCount((count) => count + 1);
+              break;
+            }
+            if (event.feedEntryId) {
+              const aiRequest: CoachCommentRequest = {
+                fen: event.record.afterFen,
+                moveSan: event.record.moveSan,
+                actor: 'ai',
+                trigger: 'ai_move',
+                persona: currentPersona,
+                lang: currentLang,
+                level: event.level,
+                tacticalFacts: toBackendTacticalFacts(event.record.facts),
+              };
+              void requestAndAttachCoachCard({
+                target: 'ai_move',
+                id: event.feedEntryId,
+                kind: 'ai_move',
+                request: aiRequest,
+              });
+            }
+            break;
+          }
+
+          const selectiveTrigger = resolvePlayerMoveTrigger(event.record);
+          if (selectiveTrigger) {
+            if (currentDelivery === 'debrief') {
+              setDeferredDebriefCount((count) => count + 1);
+              break;
+            }
+            if (selectiveTrigger === 'missed' && event.record.facts.arrows.length > 0) {
+              setCoachArrows(event.record.facts.arrows);
+            }
+            const playerRequest: CoachCommentRequest = {
+              fen: event.record.afterFen,
+              moveSan: event.record.moveSan,
+              actor: 'player',
+              trigger: selectiveTrigger,
+              persona: currentPersona,
+              lang: currentLang,
+              level: event.level,
+              tacticalFacts: toBackendTacticalFacts(event.record.facts),
+            };
+            void requestAndAttachCoachCard({
+              target: 'card',
+              id: `player-${selectiveTrigger}-${event.record.ply}`,
+              kind: selectiveTrigger === 'missed' ? 'missed' : 'brilliant',
+              request: playerRequest,
+            });
+          }
           break;
+        }
         case 'etude_solved':
           activeSoundFx.play('win');
+          setEtudeReactionState({ simplerExpanded: false, reactions: {} });
           onEtudeSolved?.(event.etudeId);
           onNotify(t.toasts.etudeSolved(event.moveSan), 'success');
           break;
         case 'etude_trap':
           activeSoundFx.play('blunder');
+          setEtudeReactionState({ simplerExpanded: false, reactions: {} });
           onNotify(t.toasts.etudeTrap(event.moveSan), 'warning');
           break;
         case 'etude_try_again':
           activeSoundFx.play(event.captured ? 'capture' : 'move');
+          setEtudeReactionState({ simplerExpanded: false, reactions: {} });
           onNotify(t.toasts.etudeTryAgain(event.moveSan), 'info');
           break;
       }
     },
-    [activeSoundFx, onEtudeSolved, onNotify, t],
+    [activeSoundFx, onEtudeSolved, onNotify, requestAndAttachCoachCard, t],
   );
 
   const etudeFen = route.mode === 'etude' ? t.etudes[route.id].fen : undefined;
@@ -153,7 +407,102 @@ export function PlayArenaShell({
   const activeFen = gameState.fen;
   useEffect(() => {
     setHintArrows([]);
+    setCoachArrows([]);
   }, [activeFen]);
+
+  useEffect(() => {
+    const prev = prevLangPersonaRef.current;
+    if (prev.lang === lang && prev.persona === persona) {
+      return;
+    }
+    prevLangPersonaRef.current = { lang, persona };
+
+    const lastCtx = lastCoachRequestRef.current;
+    if (!lastCtx) {
+      return;
+    }
+    const updatedReq: CoachCommentRequest = {
+      ...lastCtx.request,
+      lang,
+      persona,
+    };
+    lastCoachRequestRef.current = {
+      ...lastCtx,
+      request: updatedReq,
+    };
+    const refreshId = refreshRequestCounterRef.current + 1;
+    refreshRequestCounterRef.current = refreshId;
+
+    void api
+      .requestCoachComment(updatedReq)
+      .then((res) => {
+        if (!mountedRef.current || refreshRequestCounterRef.current !== refreshId) {
+          return;
+        }
+        if (!res.triggered || !res.text) {
+          return;
+        }
+        if (lastCtx.target === 'ai_move') {
+          setAiCommentByFeedId((current) => {
+            const existing = current[lastCtx.id];
+            if (!existing) {
+              return current;
+            }
+            return {
+              ...current,
+              [lastCtx.id]: {
+                ...existing,
+                lang,
+                persona,
+                mode: res.mode,
+                text: res.text,
+                simplerText: res.simplerText,
+                arrows: res.arrows,
+                fallbackReason: res.fallbackReason ?? null,
+              },
+            };
+          });
+        } else if (lastCtx.target === 'blunder') {
+          setBlunderCard((current) =>
+            current
+              ? {
+                  ...current,
+                  lang,
+                  persona,
+                  mode: res.mode,
+                  text: res.text,
+                  simplerText: res.simplerText,
+                  arrows: res.arrows,
+                  fallbackReason: res.fallbackReason ?? null,
+                }
+              : current,
+          );
+        } else {
+          setCoachCards((current) =>
+            current.map((item) =>
+              item.card.id === lastCtx.id
+                ? {
+                    ...item,
+                    card: {
+                      ...item.card,
+                      lang,
+                      persona,
+                      mode: res.mode,
+                      text: res.text,
+                      simplerText: res.simplerText,
+                      arrows: res.arrows,
+                      fallbackReason: res.fallbackReason ?? null,
+                    },
+                  }
+                : item,
+            ),
+          );
+        }
+      })
+      .catch(() => {
+        // Keep prior card text if refresh fails
+      });
+  }, [api, lang, persona]);
 
   const tacticalSummary = useMemo(() => analyzePosition(activeFen), [activeFen]);
   const initialScenarioFen =
@@ -180,6 +529,7 @@ export function PlayArenaShell({
     () =>
       resolveActiveBoardArrows({
         pendingBlunder: gameState.pendingBlunder,
+        coachArrows,
         hintArrows,
         etudeArrows: gameState.etudeAttempt?.arrows,
         tacticalSummary,
@@ -190,6 +540,7 @@ export function PlayArenaShell({
     [
       gameState.pendingBlunder,
       gameState.etudeAttempt,
+      coachArrows,
       hintArrows,
       tacticalSummary,
       lastAiMove,
@@ -197,6 +548,8 @@ export function PlayArenaShell({
       visualAids.ad,
     ],
   );
+
+  const displayLevel: SparringLevel = route.mode === 'sparring' ? route.level : 1;
 
   const handleHintClick = async () => {
     if (route.mode === 'etude') {
@@ -207,6 +560,28 @@ export function PlayArenaShell({
       setHintArrows([...etude.hintArrows]);
       const bestSan = uciToSan(etude.fen, etude.hintMoveUci);
       onNotify(t.toasts.engineHint(bestSan, etude.hintMoveUci), 'info');
+      const facts = positionSummaryToBackendFacts(
+        analyzePosition(etude.fen),
+        gameState.selectedSquare,
+        etude.hintArrows,
+      );
+      facts.bestMove = etude.hintMoveUci;
+      facts.bestMoveSan = bestSan;
+      void requestAndAttachCoachCard({
+        target: 'card',
+        id: `hint-etude-${Date.now()}`,
+        kind: 'hint',
+        request: {
+          fen: etude.fen,
+          moveSan: bestSan ?? etude.hintMoveUci,
+          actor: 'player',
+          trigger: 'hint',
+          persona,
+          lang,
+          level: 1,
+          tacticalFacts: facts,
+        },
+      });
       return;
     }
 
@@ -231,17 +606,40 @@ export function PlayArenaShell({
         onNotify(t.toasts.engineNoMoves, 'info');
         return;
       }
-      if (result.bestMove.length >= 4) {
-        setHintArrows([
-          {
-            from: result.bestMove.slice(0, 2),
-            to: result.bestMove.slice(2, 4),
-            color: 'green',
-          },
-        ]);
-      }
+      const nextHintArrows: ArrowHint[] =
+        result.bestMove.length >= 4
+          ? [
+              {
+                from: result.bestMove.slice(0, 2),
+                to: result.bestMove.slice(2, 4),
+                color: 'green',
+              },
+            ]
+          : [];
+      setHintArrows(nextHintArrows);
       const bestSan = uciToSan(activeFen, result.bestMove);
       onNotify(t.toasts.engineHint(bestSan, result.bestMove), 'info');
+      const summary = analyzePosition(activeFen, result);
+      const facts = positionSummaryToBackendFacts(
+        summary,
+        gameState.selectedSquare,
+        nextHintArrows,
+      );
+      void requestAndAttachCoachCard({
+        target: 'card',
+        id: `hint-${Date.now()}`,
+        kind: 'hint',
+        request: {
+          fen: activeFen,
+          moveSan: bestSan ?? result.bestMove,
+          actor: 'player',
+          trigger: 'hint',
+          persona,
+          lang,
+          level: displayLevel,
+          tacticalFacts: facts,
+        },
+      });
     } catch {
       if (mountedRef.current && hintRequestIdRef.current === reqId) {
         onNotify(t.toasts.engineError, 'error');
@@ -253,6 +651,219 @@ export function PlayArenaShell({
     }
   };
 
+  const handleWhyClick = async () => {
+    if (isAskingWhy) {
+      return;
+    }
+    setIsAskingWhy(true);
+    try {
+      const targetFen = latestHistoryEntry ? latestHistoryEntry.afterFen : activeFen;
+      const targetMoveSan = latestHistoryEntry ? latestHistoryEntry.moveSan : 'Start';
+      const targetActor = latestHistoryEntry ? latestHistoryEntry.playedBy : 'player';
+      const targetFacts: BackendTacticalFactsPayload = latestHistoryEntry
+        ? toBackendTacticalFacts(latestHistoryEntry.facts)
+        : positionSummaryToBackendFacts(tacticalSummary, gameState.selectedSquare);
+
+      await requestAndAttachCoachCard({
+        target: 'card',
+        id: `why-${Date.now()}`,
+        kind: 'why',
+        request: {
+          fen: targetFen,
+          moveSan: targetMoveSan,
+          actor: targetActor,
+          trigger: 'why',
+          persona,
+          lang,
+          level: displayLevel,
+          tacticalFacts: targetFacts,
+        },
+      });
+      onNotify(t.toasts.coachExplained, 'info');
+    } finally {
+      if (mountedRef.current) {
+        setIsAskingWhy(false);
+      }
+    }
+  };
+
+  const updateCardById = useCallback(
+    (cardId: string, updater: (prev: CoachCommentCard) => CoachCommentCard) => {
+      if (cardId === 'welcome') {
+        setWelcomeState((prev) => {
+          const base: CoachCommentCard = {
+            id: 'welcome',
+            kind: 'welcome',
+            moveSan: 'Start',
+            fen: activeFen,
+            level: displayLevel,
+            actor: 'ai',
+            trigger: 'why',
+            persona,
+            lang,
+            mode: 'fallback',
+            text:
+              route.mode === 'etude'
+                ? t.etudes[route.id].intro[persona]
+                : t.coachWelcome[persona],
+            simplerText: prev.simplerTextOverride ?? t.coachWelcomeSimpler[persona],
+            arrows: tacticalSummary.arrows,
+            simplerExpanded: prev.simplerExpanded,
+            reactions: prev.reactions,
+          };
+          const updated = updater(base);
+          return {
+            simplerExpanded: updated.simplerExpanded,
+            simplerTextOverride: updated.simplerText,
+            reactions: updated.reactions,
+          };
+        });
+        return;
+      }
+
+      if (cardId === 'etude-result' && gameState.etudeAttempt) {
+        setEtudeReactionState((prev) => {
+          const base: CoachCommentCard = {
+            id: 'etude-result',
+            kind: 'etude',
+            moveSan: gameState.etudeAttempt!.playedMoveSan,
+            fen: activeFen,
+            level: 1,
+            actor: 'player',
+            trigger: 'why',
+            persona,
+            lang,
+            mode: 'fallback',
+            text: t.etudeFeedback[gameState.etudeAttempt!.feedbackKey][persona],
+            simplerText:
+              prev.simplerTextOverride ??
+              (route.mode === 'etude' ? t.etudes[route.id].objective : ''),
+            arrows: gameState.etudeAttempt!.arrows,
+            simplerExpanded: prev.simplerExpanded,
+            reactions: prev.reactions,
+          };
+          const updated = updater(base);
+          return {
+            simplerExpanded: updated.simplerExpanded,
+            simplerTextOverride: updated.simplerText,
+            reactions: updated.reactions,
+          };
+        });
+        return;
+      }
+
+      if (blunderCard && blunderCard.id === cardId) {
+        setBlunderCard((prev) => (prev ? updater(prev) : prev));
+        return;
+      }
+
+      if (aiCommentByFeedId[cardId]) {
+        setAiCommentByFeedId((prev) => {
+          const existing = prev[cardId];
+          if (!existing) {
+            return prev;
+          }
+          return { ...prev, [cardId]: updater(existing) };
+        });
+        return;
+      }
+
+      setCoachCards((prev) =>
+        prev.map((item) =>
+          item.card.id === cardId ? { ...item, card: updater(item.card) } : item,
+        ),
+      );
+    },
+    [
+      activeFen,
+      aiCommentByFeedId,
+      blunderCard,
+      displayLevel,
+      gameState.etudeAttempt,
+      lang,
+      persona,
+      route,
+      t,
+      tacticalSummary.arrows,
+    ],
+  );
+
+  const handleReact = async (card: CoachCommentCard, reaction: FeedbackReaction) => {
+    updateCardById(card.id, (current) => ({
+      ...current,
+      simplerExpanded: reaction === 'simpler' ? true : current.simplerExpanded,
+      reactions: {
+        ...current.reactions,
+        [reaction]: true,
+      },
+    }));
+
+    if (reaction === 'simpler' && !card.simplerText && card.tacticalFacts) {
+      try {
+        const res = await api.requestCoachComment({
+          fen: card.fen,
+          moveSan: card.moveSan,
+          actor: card.actor,
+          trigger: 'simpler',
+          persona,
+          lang,
+          level: card.level,
+          tacticalFacts: card.tacticalFacts,
+        });
+        if (mountedRef.current && res.simplerText) {
+          updateCardById(card.id, (current) => ({
+            ...current,
+            simplerExpanded: true,
+            simplerText: res.simplerText,
+          }));
+        }
+      } catch {
+        // Keep optimistic expansion
+      }
+    }
+
+    if (reaction === 'arrows') {
+      const arrowsToShow = card.arrows.length > 0 ? card.arrows : tacticalSummary.arrows;
+      if (arrowsToShow.length > 0) {
+        setCoachArrows([...arrowsToShow]);
+        if (!visualAids.arrows) {
+          onToggleVisualAid('arrows');
+        }
+        onNotify(t.toasts.coachArrowsShown, 'info');
+      } else {
+        onNotify(t.toasts.coachArrowsNone, 'info');
+      }
+    }
+
+    try {
+      await api.submitFeedbackReaction({
+        gameId: gameIdRef.current,
+        fen: card.fen,
+        moveSan: card.moveSan,
+        persona,
+        lang,
+        coachText: card.text,
+        reaction,
+      });
+      if (mountedRef.current) {
+        onNotify(t.toasts.reactionSaved(t.reactionLabels[reaction]), 'success');
+      }
+    } catch {
+      if (mountedRef.current) {
+        onNotify(t.toasts.reactionError, 'error');
+      }
+    }
+  };
+
+  const handleToggleDeliveryMode = () => {
+    const nextMode: CoachDeliveryMode = deliveryMode === 'live' ? 'debrief' : 'live';
+    setDeliveryMode(nextMode);
+    if (nextMode === 'live') {
+      setDeferredDebriefCount(0);
+    }
+    onNotify(t.toasts.deliveryModeChanged(nextMode), 'info');
+  };
+
   const handleRewind = () => {
     const rewoundSan =
       gameState.pendingBlunder?.playedMoveSan ??
@@ -261,6 +872,8 @@ export function PlayArenaShell({
       null;
     const ok = store.rewind();
     if (ok) {
+      setBlunderCard(null);
+      setCoachArrows([]);
       activeSoundFx.play('move');
       onNotify(t.toasts.rewindSuccess(rewoundSan), 'info');
     } else {
@@ -270,12 +883,15 @@ export function PlayArenaShell({
 
   const handleRetryEtude = () => {
     setHintArrows([]);
+    setCoachArrows([]);
+    setEtudeReactionState({ simplerExpanded: false, reactions: {} });
     store.resetEtude();
     onNotify(t.toasts.etudeReset, 'info');
   };
 
   const handleNewGame = () => {
     setHintArrows([]);
+    resetCoachSessionState(route);
     store.resetGame();
     onNotify(t.toasts.newGameStarted, 'info');
   };
@@ -302,7 +918,6 @@ export function PlayArenaShell({
     onNotify(t.toasts.levelChanged(nextLevel), 'info');
   };
 
-  const displayLevel = route.mode === 'sparring' ? route.level : 1;
   const nextEtudeId = route.mode === 'etude' ? getNextEtudeId(route.id) : null;
   const objectiveText =
     route.mode === 'etude'
@@ -311,6 +926,74 @@ export function PlayArenaShell({
   const isBusy =
     gameState.status === 'evaluating_player' ||
     gameState.status === 'ai_thinking';
+
+  // Ensure every feed entry has a deterministic sequence number for newest-first interleaving
+  const unseenIds: string[] = [];
+  for (const entry of gameState.feed) {
+    if (feedSeqMapRef.current[entry.id] === undefined) {
+      unseenIds.push(entry.id);
+    }
+  }
+  for (let i = unseenIds.length - 1; i >= 0; i -= 1) {
+    seqRef.current += 1;
+    feedSeqMapRef.current[unseenIds[i]] = seqRef.current;
+  }
+
+  const timeline: CoachTimelineEntry[] = [
+    ...gameState.feed.map((entry) => ({
+      seq: feedSeqMapRef.current[entry.id] ?? 0,
+      kind: 'store' as const,
+      storeEntry: entry,
+    })),
+    ...coachCards.map((item) => ({
+      seq: item.seq,
+      kind: 'coach' as const,
+      coachCard: item.card,
+    })),
+  ].sort((a, b) => b.seq - a.seq);
+
+  const welcomeCard: CoachCommentCard = {
+    id: 'welcome',
+    kind: 'welcome',
+    moveSan: 'Start',
+    fen: activeFen,
+    level: displayLevel,
+    actor: 'ai',
+    trigger: 'why',
+    persona,
+    lang,
+    mode: 'fallback',
+    text:
+      route.mode === 'etude'
+        ? t.etudes[route.id].intro[persona]
+        : t.coachWelcome[persona],
+    simplerText: welcomeState.simplerTextOverride ?? t.coachWelcomeSimpler[persona],
+    arrows: tacticalSummary.arrows,
+    simplerExpanded: welcomeState.simplerExpanded,
+    reactions: welcomeState.reactions,
+  };
+
+  const etudeCard: CoachCommentCard | null =
+    route.mode === 'etude' && gameState.etudeAttempt
+      ? {
+          id: 'etude-result',
+          kind: 'etude',
+          moveSan: gameState.etudeAttempt.playedMoveSan,
+          fen: activeFen,
+          level: 1,
+          actor: 'player',
+          trigger: 'why',
+          persona,
+          lang,
+          mode: 'fallback',
+          text: t.etudeFeedback[gameState.etudeAttempt.feedbackKey][persona],
+          simplerText:
+            etudeReactionState.simplerTextOverride ?? t.etudes[route.id].objective,
+          arrows: gameState.etudeAttempt.arrows,
+          simplerExpanded: etudeReactionState.simplerExpanded,
+          reactions: etudeReactionState.reactions,
+        }
+      : null;
 
   return (
     <main
@@ -348,424 +1031,55 @@ export function PlayArenaShell({
         />
       </div>
 
-      <aside
-        id={ANCHORS.coachCorner}
-        aria-label={t.coachCornerAria}
-        className="relative flex h-full min-w-0 flex-1 flex-col bg-slate-900"
-      >
-        <div
-          id={ANCHORS.coachCornerHeader}
-          className="compact-coach-header flex h-[36px] shrink-0 items-center justify-between gap-1 border-b border-slate-700/60 bg-slate-800 px-2"
-        >
-          <div className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-bold text-slate-100">
-            <span aria-hidden="true">{persona === 'academy' ? '🎓' : '🕶️'}</span>
-            <span className="truncate">{t.coachNames[persona]}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={onTogglePersona}
-              aria-pressed={persona === 'hustler'}
-              aria-label={t.switchPersonaAria}
-              className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-1.5 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
-            >
-              🎓/🕶️
-            </button>
-            <button
-              type="button"
-              onClick={onToggleLang}
-              aria-label={t.switchLangAria}
-              className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-1.5 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
-            >
-              {lang.toUpperCase()}
-            </button>
-            <button
-              type="button"
-              onClick={handleCycleLevel}
-              aria-label={t.cycleDifficultyAria}
-              className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-1.5 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
-            >
-              Lv{displayLevel}
-            </button>
-            <button
-              ref={accountTriggerRef}
-              type="button"
-              onClick={() => setAccountOpen((prev) => !prev)}
-              aria-expanded={accountOpen}
-              aria-controls={ANCHORS.accountMenuPopover}
-              aria-label={t.accountMenuAria}
-              className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-2 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
-            >
-              ☰
-            </button>
-          </div>
-        </div>
-
-        {accountOpen && (
-          <div
-            ref={accountPopoverRef}
-            id={ANCHORS.accountMenuPopover}
-            role="dialog"
-            aria-label={t.accountMenuAria}
-            className="absolute top-10 right-2 z-30 flex w-56 max-w-[calc(100%-1rem)] flex-col gap-1.5 rounded-xl border border-sky-400 bg-slate-800 p-2.5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-100">
-              <span className="truncate">{user.email}</span>
-              <button
-                type="button"
-                onClick={closeAccount}
-                aria-label={t.closeAccountMenuAria}
-                className="rounded-md border border-slate-600 bg-slate-700 px-2 py-0.5 text-[10px] font-bold hover:bg-slate-600"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="text-[10px] font-semibold text-slate-400">
-              JodaChess v{APP_VERSION}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                closeAccount();
-                onNavigate({ name: 'scorecard', gameId: 'demo-game' });
-              }}
-              className="rounded-lg bg-slate-700/80 px-2.5 py-1.5 text-left text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
-            >
-              {t.navScorecard}
-            </button>
-            {user.isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  closeAccount();
-                  onNavigate({ name: 'admin', filter: 'all' });
-                }}
-                className="rounded-lg bg-slate-700/80 px-2.5 py-1.5 text-left text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
-              >
-                {t.navAdmin}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                closeAccount();
-                onSignOut();
-              }}
-              className="rounded-lg bg-slate-700/80 px-2.5 py-1.5 text-left text-[11px] font-semibold text-rose-200 hover:bg-slate-700"
-            >
-              {t.navSignout}
-            </button>
-          </div>
-        )}
-
-        <div
-          id={ANCHORS.coachCornerEtudeBar}
-          className="flex shrink-0 items-center justify-between gap-1.5 border-b border-sky-500/25 bg-sky-500/10 px-2 py-1 text-[11px] text-slate-100"
-        >
-          <span className="min-w-0 truncate">{objectiveText}</span>
-          {route.mode === 'etude' ? (
-            <div className="flex shrink-0 items-center gap-1">
-              <span
-                aria-label={t.etudeProgressAria(solvedEtudes.length, 5)}
-                className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300"
-              >
-                {solvedEtudes.length}/5 ✓
-              </span>
-              {gameState.etudeAttempt !== null && (
-                <button
-                  type="button"
-                  onClick={handleRetryEtude}
-                  className="rounded border border-slate-600 bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-100 hover:bg-slate-700"
-                >
-                  {t.retryEtudeBtn}
-                </button>
-              )}
-              {gameState.status === 'etude_solved' && nextEtudeId !== null && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ name: 'play', mode: 'etude', id: nextEtudeId })
-                  }
-                  className="rounded border border-emerald-400 bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950 hover:bg-emerald-400"
-                >
-                  {t.nextEtudeBtn}
-                </button>
-              )}
-            </div>
-          ) : (
-            <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
-              v{APP_VERSION}
-            </span>
-          )}
-        </div>
-
-        <div
-          id={ANCHORS.coachCornerFeed}
-          aria-live="polite"
-          className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2 py-1.5"
-        >
-          {route.mode === 'etude' && gameState.etudeAttempt && (
-            <article
-              id={ANCHORS.coachCornerEtudeResult}
-              role="status"
-              data-outcome={gameState.etudeAttempt.outcome}
-              className={`rounded-xl border border-l-4 px-2.5 py-2 text-xs leading-snug text-slate-100 ${
-                gameState.etudeAttempt.outcome === 'solved'
-                  ? 'border-emerald-400/80 border-l-emerald-500 bg-emerald-950/60'
-                  : gameState.etudeAttempt.outcome === 'trap'
-                    ? 'border-rose-400/80 border-l-rose-500 bg-rose-950/70'
-                    : 'border-amber-400/80 border-l-amber-500 bg-amber-950/55'
-              }`}
-            >
-              <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-bold">
-                <span>
-                  {gameState.etudeAttempt.outcome === 'solved'
-                    ? t.etudeSolvedTitle
-                    : gameState.etudeAttempt.outcome === 'trap'
-                      ? t.etudeTrapTitle
-                      : t.etudeTryAgainTitle}
-                </span>
-                <span>{gameState.etudeAttempt.playedMoveSan}</span>
-              </div>
-              <p className="m-0">
-                {t.etudeFeedback[gameState.etudeAttempt.feedbackKey][persona]}
-              </p>
-              {gameState.etudeAttempt.outcome === 'solved' &&
-                solvedEtudes.length >= 5 && (
-                  <p className="mt-1 mb-0 text-[11px] font-semibold text-emerald-300">
-                    {t.allEtudesCompletedBanner}
-                  </p>
-                )}
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {gameState.etudeAttempt.outcome === 'solved' &&
-                  (nextEtudeId !== null ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onNavigate({
-                          name: 'play',
-                          mode: 'etude',
-                          id: nextEtudeId,
-                        })
-                      }
-                      className="min-h-[28px] rounded-lg border border-emerald-400 bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400"
-                    >
-                      {t.nextEtudeBtn}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onNavigate({
-                          name: 'play',
-                          mode: 'sparring',
-                          level: 1,
-                        })
-                      }
-                      className="min-h-[28px] rounded-lg border border-sky-400 bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-sky-400"
-                    >
-                      {t.startSparringBtn}
-                    </button>
-                  ))}
-                <button
-                  type="button"
-                  onClick={handleRetryEtude}
-                  className="min-h-[28px] rounded-lg border border-slate-500 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
-                >
-                  {t.retryEtudeBtn}
-                </button>
-                {gameState.etudeAttempt.outcome !== 'solved' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleHintClick();
-                    }}
-                    className="min-h-[28px] rounded-lg border border-emerald-400/70 bg-emerald-950/70 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900"
-                  >
-                    {t.hintBtn}
-                  </button>
-                )}
-              </div>
-            </article>
-          )}
-          {gameState.pendingBlunder && (
-            <article
-              id={ANCHORS.coachCornerBlunderAlert}
-              role="alert"
-              className="rounded-xl border border-rose-400/80 border-l-4 border-l-rose-500 bg-rose-950/75 px-2.5 py-2 text-xs leading-snug text-slate-100"
-            >
-              <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-bold text-rose-200">
-                <span>{t.blunderTitle}</span>
-                <span>{gameState.pendingBlunder.playedMoveSan}</span>
-              </div>
-              <p className="m-0">
-                {t.formatBlunderSummary(
-                  gameState.pendingBlunder.playedMoveSan,
-                  gameState.pendingBlunder.cpDelta,
-                  gameState.pendingBlunder.reasons,
-                  gameState.pendingBlunder.hangingSquares,
-                )}
-              </p>
-              {gameState.pendingBlunder.bestMoveUci && (
-                <p className="mt-1 mb-0 text-[11px] font-semibold text-emerald-300">
-                  {t.formatBlunderSuggestion(
-                    gameState.pendingBlunder.bestMoveSan,
-                    gameState.pendingBlunder.bestMoveUci,
-                  )}
-                </p>
-              )}
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleRewind}
-                  className="min-h-[28px] rounded-lg border border-amber-300 bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300"
-                >
-                  {t.rewindMoveBtn}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void store.keepBlunderAndContinue();
-                  }}
-                  className="min-h-[28px] rounded-lg border border-slate-500 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
-                >
-                  {t.keepMoveBtn}
-                </button>
-              </div>
-            </article>
-          )}
-
-          {isBusy && (
-            <div
-              role="status"
-              aria-busy="true"
-              className="rounded-lg border border-sky-500/40 bg-sky-950/60 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200"
-            >
-              {gameState.status === 'evaluating_player'
-                ? t.statusEvaluating
-                : t.statusAiThinking}
-            </div>
-          )}
-
-          {gameState.feed.map((entry) => {
-            if (entry.kind === 'game_over') {
-              return (
-                <article
-                  key={entry.id}
-                  className="rounded-xl border border-emerald-500/60 bg-emerald-950/50 px-2.5 py-2 text-xs leading-snug text-slate-100"
-                >
-                  <p className="m-0 font-semibold">
-                    {t.gameOverOutcomes[entry.outcome]}
-                  </p>
-                  <div className="mt-1.5">
-                    <button
-                      type="button"
-                      onClick={handleNewGame}
-                      className="min-h-[28px] rounded-lg border border-emerald-400 bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400"
-                    >
-                      {t.newGameBtn}
-                    </button>
-                  </div>
-                </article>
-              );
-            }
-
-            if (entry.kind === 'ai_move') {
-              return (
-                <article
-                  key={entry.id}
-                  className="rounded-xl border border-slate-700 border-l-4 border-l-sky-400 bg-slate-800 px-2.5 py-2 text-xs leading-snug text-slate-100"
-                >
-                  <div className="mb-0.5 flex items-center justify-between text-[10px] font-bold text-slate-400">
-                    <span>{t.coachNames[persona]}</span>
-                    <span>Lv{entry.level}</span>
-                  </div>
-                  <p className="m-0">{t.formatAiMoveFeed(entry.moveSan, entry.level)}</p>
-                </article>
-              );
-            }
-
-            if (entry.kind === 'rewind') {
-              return (
-                <article
-                  key={entry.id}
-                  className="rounded-xl border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 text-[11px] leading-snug text-amber-100"
-                >
-                  <p className="m-0">{t.formatRewindFeed(entry.moveSan)}</p>
-                </article>
-              );
-            }
-
-            if (entry.kind === 'etude_feedback') {
-              return null;
-            }
-
-            return (
-              <article
-                key={entry.id}
-                className="rounded-xl border border-rose-500/50 bg-rose-950/40 px-2.5 py-1.5 text-[11px] leading-snug text-rose-100"
-              >
-                <p className="m-0">{entry.message}</p>
-              </article>
-            );
-          })}
-
-          <article className="rounded-xl border border-slate-700 border-l-4 border-l-sky-400 bg-slate-800 px-2.5 py-2 text-xs leading-snug text-slate-100">
-            <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-400">
-              <span>{t.coachNames[persona]}</span>
-              <span>{route.mode === 'etude' ? route.id : `Lv${displayLevel}`}</span>
-            </div>
-            <p className="m-0">
-              {route.mode === 'etude'
-                ? t.etudes[route.id].intro[persona]
-                : t.coachWelcome[persona]}
-            </p>
-          </article>
-        </div>
-
-        <div
-          id={ANCHORS.coachCornerFooter}
-          className="compact-coach-footer grid shrink-0 grid-cols-4 gap-1 border-t border-slate-700/60 bg-slate-800 px-2 py-1.5"
-        >
-          <button
-            type="button"
-            aria-busy={isAnalyzingHint}
-            disabled={isAnalyzingHint || isBusy}
-            onClick={() => {
-              void handleHintClick();
-            }}
-            className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-60"
-          >
-            {t.hintBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNotify(t.toasts.coachScaffoldHint, 'info')}
-            className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
-          >
-            {t.whyBtn}
-          </button>
-          <button
-            type="button"
-            disabled={!gameState.canRewind}
-            onClick={handleRewind}
-            className={`flex min-h-[32px] items-center justify-center rounded-lg border px-1 text-[10px] font-bold disabled:opacity-50 ${
-              gameState.pendingBlunder
-                ? 'border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-300'
-                : 'border-slate-600 bg-slate-700 text-slate-100 hover:bg-slate-600'
-            }`}
-          >
-            {t.rewindBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'scorecard', gameId: 'demo-game' })}
-            className="flex min-h-[32px] items-center justify-center rounded-lg border border-sky-400 bg-sky-600 px-1 text-[10px] font-bold text-white hover:bg-sky-500"
-          >
-            {t.finishBtn}
-          </button>
-        </div>
-      </aside>
+      <CoachCorner
+        t={t}
+        lang={lang}
+        persona={persona}
+        route={route}
+        user={user}
+        gameState={gameState}
+        solvedEtudes={solvedEtudes}
+        displayLevel={displayLevel}
+        nextEtudeId={nextEtudeId}
+        objectiveText={objectiveText}
+        isBusy={isBusy}
+        isAnalyzingHint={isAnalyzingHint}
+        isAskingWhy={isAskingWhy}
+        accountOpen={accountOpen}
+        accountTriggerRef={accountTriggerRef}
+        accountPopoverRef={accountPopoverRef}
+        deliveryMode={deliveryMode}
+        deferredDebriefCount={deferredDebriefCount}
+        timeline={timeline}
+        aiCommentByFeedId={aiCommentByFeedId}
+        blunderCard={blunderCard}
+        etudeCard={etudeCard}
+        welcomeCard={welcomeCard}
+        onToggleAccount={() => setAccountOpen((prev) => !prev)}
+        onCloseAccount={closeAccount}
+        onTogglePersona={onTogglePersona}
+        onToggleLang={onToggleLang}
+        onCycleLevel={handleCycleLevel}
+        onToggleDeliveryMode={handleToggleDeliveryMode}
+        onNavigate={onNavigate}
+        onSignOut={onSignOut}
+        onRetryEtude={handleRetryEtude}
+        onHint={() => {
+          void handleHintClick();
+        }}
+        onWhy={() => {
+          void handleWhyClick();
+        }}
+        onRewind={handleRewind}
+        onKeepBlunder={() => {
+          void store.keepBlunderAndContinue();
+        }}
+        onNewGame={handleNewGame}
+        onFinishGame={() => onNavigate({ name: 'scorecard', gameId: 'demo-game' })}
+        onReact={(card, reaction) => {
+          void handleReact(card, reaction);
+        }}
+      />
     </main>
   );
 }

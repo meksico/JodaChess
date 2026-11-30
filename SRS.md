@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.8
+**Version:** 0.1.9
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -140,6 +140,7 @@
 | `0.1.6` | 2026-11-29 | Eugene + Antigravity | Story `#13`: Built modular Landscape Board UI (`ChessBoard.tsx`, `BoardArrowsOverlay.tsx`, `ArenaHudBar.tsx`, `boardGeometry.ts`) with piece value badges (`1/3/3/5/9`), pulsing danger halos for both player and opponent hanging pieces, multi-color SVG tactical & inspection arrows (`#play-arena__arrows`), scenario-relative captured pieces strip (`#play-arena__captured-strip`), trade-outcome A/D inspection pill with 1-tap & `Escape` dismissal, and Vitest + 5-viewport Playwright E2E audit. |
 | `0.1.7` | 2026-11-29 | Eugene + Antigravity | Story `#14`: Implemented 5 Curated Academy Taste-Test Etudes (`frontend/src/domain/etudes.ts`), Web Audio synthesizer (`frontend/src/audio/soundFx.ts`), interactive etude move evaluation & trap/solve feedback cards (`#coach-corner__etude-bar`, `#coach-corner__etude-result`), `0/5`..`5/5` progression with `Retry Etude` / `Next Etude →` / `Rewind`, EN/UK persona copy, Visual Aids mute toggle wiring, and Vitest + Playwright E2E verification. |
 | `0.1.8` | 2026-11-29 | Eugene + Antigravity | Story `#17`: Implemented neuro-symbolic coach policy (`backend/src/jodachess/domain/coach_policy.py`), grounded Gemini Flash proxy (`backend/src/jodachess/adapters/gemini_coach.py` via `x-goog-api-key`), selective trigger gating (`routine` player move skipping vs. blunder/missed/brilliant/explicit triggers), strict square-grounding & EN/UK parity validation, resilient fallback (`missing_api_key`, `rate_limited`, `timeout`, `upstream_error`, `invalid_response`, `grounding_violation`, `language_mismatch`), DI wiring (`COACH_PROVIDER=gemini`), and pytest suite (`test_coach_proxy.py`). |
+| `0.1.9` | 2026-11-30 | Eugene + Antigravity | Story `#18`: Built modular `CoachCorner.tsx` UI with live `EN`/`UK` and `Academy`/`Hustler` switching + re-narration, `Live`/`Debrief` coaching mode toggle (`REQ-COACH-006`), grounded `/api/coach/comment` wiring for AI moves, selective player triggers (`missed`, `brilliant`), blunder alerts, `Hint` and `Why?`, plus 5 micro-feedback reaction chips (`Helpful`, `Simpler`, `Show arrows`, `Harder`, `Confusing`) persisted via `/api/feedback/reaction` (`REQ-FDBK-001`) with `role="status"` toasts, Vitest suite (`CoachCorner.test.tsx`), and full-stack Playwright E2E (`coach-corner.spec.ts`). |
 
 ---
 

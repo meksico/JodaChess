@@ -34,11 +34,11 @@
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
 1. **Active Target (`READY` — Next Up):**
-   - [`#18`](https://github.com/meksico/JodaChess/issues/18) — **`[STORY]` Build Coach's Corner UI with EN/UK Toggle, 2 Personas & Micro-Feedback Chips** (`5 SP`, `P0`)
-2. **Queued (`BACKLOG`):**
    - [`#20`](https://github.com/meksico/JodaChess/issues/20) — **`[STORY]` Implement Deterministic Post-Game 5D Scorecard, Highlight Move & 5s Feedback Pulse** (`5 SP`, `P1`)
+2. **Queued (`BACKLOG`):**
+   - [`#21`](https://github.com/meksico/JodaChess/issues/21) — **`[STORY]` Build Admin Feedback & Game Transcript Review Dashboard** (`3 SP`, `P1`)
 3. **Last Completed (`DONE`):**
-   - [`#17`](https://github.com/meksico/JodaChess/issues/17) — **`[STORY]` Build Grounded Gemini Flash Coach Proxy, Selective Triggers & Deterministic Fallback** (`5 SP`, `P0`)
+   - [`#18`](https://github.com/meksico/JodaChess/issues/18) — **`[STORY]` Build Coach's Corner UI with EN/UK Toggle, 2 Personas & Micro-Feedback Chips** (`5 SP`, `P0`)
 
 ---
 
@@ -46,7 +46,7 @@
 
 | Milestone | Scope | Target Outcome | Total SP | Completed SP |
 | --- | --- | --- | --- | --- |
-| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 42 |
+| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 47 |
 
 ---
 
@@ -69,11 +69,11 @@
 | [`#13`](https://github.com/meksico/JodaChess/issues/13) | Build Landscape Board UI with Piece Values, Danger Halos, SVG Arrows & A/D Pill *(Parent: #12)* | Story | P0 - Critical | 8 | DONE | — | v0.1.0 |
 | [`#14`](https://github.com/meksico/JodaChess/issues/14) | Implement 5 Curated Academy Taste-Test Etudes & Web Audio Feedback *(Parent: #12)* | Story | P1 - High | 5 | DONE | — | v0.1.0 |
 | [`#15`](https://github.com/meksico/JodaChess/issues/15) | **[EPIC] Open-Mind Gemini Coach, 5D Scorecard & Tester Feedback Loop** | Epic | P0 - Critical | Σ 18 | IN PROGRESS | — | v0.1.0 |
-| [`#16`](https://github.com/meksico/JodaChess/issues/16) | **[FEAT] Grounded Neuro-Symbolic Coach (Gemini Flash + EN/UK + 2 Personas)** *(Parent: #15)* | Feature | P0 - Critical | Σ 10 | IN PROGRESS | — | v0.1.0 |
+| [`#16`](https://github.com/meksico/JodaChess/issues/16) | **[FEAT] Grounded Neuro-Symbolic Coach (Gemini Flash + EN/UK + 2 Personas)** *(Parent: #15)* | Feature | P0 - Critical | Σ 10 | DONE | — | v0.1.0 |
 | [`#17`](https://github.com/meksico/JodaChess/issues/17) | Build Grounded Gemini Flash Coach Proxy, Selective Triggers & Deterministic Fallback *(Parent: #16)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
-| [`#18`](https://github.com/meksico/JodaChess/issues/18) | Build Coach's Corner UI with EN/UK Toggle, 2 Personas & Micro-Feedback Chips *(Parent: #16)* | Story | P0 - Critical | 5 | READY | — | v0.1.0 |
+| [`#18`](https://github.com/meksico/JodaChess/issues/18) | Build Coach's Corner UI with EN/UK Toggle, 2 Personas & Micro-Feedback Chips *(Parent: #16)* | Story | P0 - Critical | 5 | DONE | — | v0.1.0 |
 | [`#19`](https://github.com/meksico/JodaChess/issues/19) | **[FEAT] Deterministic 5D Skill Scorecard & Admin Feedback Dashboard** *(Parent: #15)* | Feature | P1 - High | Σ 8 | BACKLOG | — | v0.1.0 |
-| [`#20`](https://github.com/meksico/JodaChess/issues/20) | Implement Deterministic Post-Game 5D Scorecard, Highlight Move & 5s Feedback Pulse *(Parent: #19)* | Story | P1 - High | 5 | BACKLOG | — | v0.1.0 |
+| [`#20`](https://github.com/meksico/JodaChess/issues/20) | Implement Deterministic Post-Game 5D Scorecard, Highlight Move & 5s Feedback Pulse *(Parent: #19)* | Story | P1 - High | 5 | READY | — | v0.1.0 |
 | [`#21`](https://github.com/meksico/JodaChess/issues/21) | Build Admin Feedback & Game Transcript Review Dashboard *(Parent: #19)* | Story | P1 - High | 3 | BACKLOG | — | v0.1.0 |
 | [`#22`](https://github.com/meksico/JodaChess/issues/22) | **[EPIC] Google Cloud Free-Tier Deployment & E2E Production Readiness** | Epic | P1 - High | Σ 10 | BACKLOG | — | v0.1.0 |
 | [`#23`](https://github.com/meksico/JodaChess/issues/23) | **[FEAT] Firebase Auth, Firestore Persistence & Cloud Run Deployment** *(Parent: #22)* | Feature | P1 - High | Σ 10 | BACKLOG | — | v0.1.0 |

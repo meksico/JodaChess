@@ -121,8 +121,11 @@ export interface MoveTacticalFacts {
   attackerDefenderDetail: SquareControlInfo;
   bestMove: string | null;
   bestMoveSan: string | null;
+  bestMoveCpGap: number;
+  allowsMateIn1: boolean;
   motif: TacticalMotif;
   forkTargets: SquareCoord[];
+  hangingPieceMaxValue: number;
   arrows: ArrowHint[];
 }
 
@@ -133,4 +136,11 @@ export interface BackendTacticalFactsPayload {
   attackerDefender: AttackerDefenderInfo | null;
   bestMove: string | null;
   arrows: ArrowHint[];
+  motif: string | null;
+  capturedValue: number;
+  bestMoveSan: string | null;
+  bestMoveCpGap: number;
+  allowsMateIn1: boolean;
+  forkTargets: string[];
+  hangingPieceMaxValue: number;
 }

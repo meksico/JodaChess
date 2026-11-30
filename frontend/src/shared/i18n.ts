@@ -2,7 +2,13 @@ import type { BlunderReason } from '../domain/calibrator';
 import type { TradeOutcome } from '../domain/chessTypes';
 import { CURATED_ETUDES, type EtudeFeedbackKey } from '../domain/etudes';
 import type { EtudeId, RouteNoticeKey, SparringLevel } from './routes';
-import type { Lang, Persona, VisualAidsState } from './types';
+import type {
+  CoachDeliveryMode,
+  FeedbackReaction,
+  Lang,
+  Persona,
+  VisualAidsState,
+} from './types';
 
 export interface EtudeMeta {
   id: EtudeId;
@@ -56,6 +62,25 @@ export interface CopyDictionary {
   navSignout: string;
   sparringObjective: string;
   coachWelcome: Record<Persona, string>;
+  coachWelcomeSimpler: Record<Persona, string>;
+  reactionBarAria: string;
+  reactionLabels: Record<FeedbackReaction, string>;
+  reactionAriaLabels: Record<FeedbackReaction, string>;
+  deliveryModeLabels: Record<CoachDeliveryMode, string>;
+  toggleDeliveryModeAria: string;
+  formatDebriefBanner: (deferredCount: number) => string;
+  coachModeBadges: {
+    gemini: string;
+    fallback: string;
+  };
+  simplerPrefix: string;
+  coachCardTitles: {
+    hint: string;
+    why: string;
+    missed: string;
+    brilliant: string;
+  };
+  statusAskingCoach: string;
   hintBtn: string;
   whyBtn: string;
   rewindBtn: string;
@@ -125,7 +150,13 @@ export interface CopyDictionary {
     personaSwitched: (name: string) => string;
     levelChanged: (level: number) => string;
     pulseSubmitted: string;
-    coachScaffoldHint: string;
+    reactionSaved: (label: string) => string;
+    reactionError: string;
+    coachExplained: string;
+    coachError: string;
+    coachArrowsShown: string;
+    coachArrowsNone: string;
+    deliveryModeChanged: (mode: CoachDeliveryMode) => string;
     engineHint: (moveSan: string | null, moveUci: string) => string;
     engineNoMoves: string;
     engineError: string;
@@ -222,6 +253,46 @@ export const COPY: Record<Lang, CopyDictionary> = {
       hustler:
         'Alright rookie, eyes on the board. Count your guards before you swing—this park rewards sharp eyes!',
     },
+    coachWelcomeSimpler: {
+      academy: 'Tap any piece to count attackers vs defenders before you move.',
+      hustler: 'Tap a square to check who guards it before swinging!',
+    },
+    reactionBarAria: 'Coach comment feedback',
+    reactionLabels: {
+      helpful: '👍 Helpful',
+      simpler: '✨ Simpler',
+      arrows: '🎯 Show arrows',
+      harder: '🔥 Harder',
+      confusing: '❓ Confusing',
+    },
+    reactionAriaLabels: {
+      helpful: 'Helpful',
+      simpler: 'Simpler',
+      arrows: 'Show arrows',
+      harder: 'Challenge me harder',
+      confusing: 'Confusing',
+    },
+    deliveryModeLabels: {
+      live: 'Live',
+      debrief: 'Debrief',
+    },
+    toggleDeliveryModeAria: 'Toggle Live or Debrief coaching mode',
+    formatDebriefBanner: (deferredCount) =>
+      deferredCount > 0
+        ? `Debrief mode active — ${deferredCount} coaching note(s) saved for post-game review.`
+        : 'Debrief mode active — play quietly and review full coaching notes after the game.',
+    coachModeBadges: {
+      gemini: 'Gemini',
+      fallback: 'Offline',
+    },
+    simplerPrefix: 'Simpler:',
+    coachCardTitles: {
+      hint: 'Coach Hint',
+      why: 'Coach Explains',
+      missed: 'Missed Opportunity',
+      brilliant: 'Great Tactic!',
+    },
+    statusAskingCoach: 'Coach is explaining…',
     hintBtn: 'Hint',
     whyBtn: 'Why?',
     rewindBtn: 'Rewind',
@@ -425,7 +496,16 @@ export const COPY: Record<Lang, CopyDictionary> = {
       personaSwitched: (name) => `Coach persona switched to ${name}.`,
       levelChanged: (level) => `Sparring difficulty set to Lv${level}.`,
       pulseSubmitted: '5-second session pulse saved!',
-      coachScaffoldHint: 'Engine & live move worker will activate in the next milestone (#10).',
+      reactionSaved: (label) => `Feedback saved: ${label}`,
+      reactionError: 'Could not save feedback — check connection and retry.',
+      coachExplained: 'Coach added an explanation to the feed.',
+      coachError: 'Coach explanation unavailable right now.',
+      coachArrowsShown: 'Coach arrows highlighted on the board.',
+      coachArrowsNone: 'No tactical arrows available for this comment.',
+      deliveryModeChanged: (mode) =>
+        mode === 'debrief'
+          ? 'Coach set to Debrief mode (silent until post-game).'
+          : 'Coach set to Live commentary mode.',
       engineHint: (moveSan, moveUci) =>
         moveSan ? `Hint: ${moveSan} (${moveUci})` : `Hint: ${moveUci}`,
       engineNoMoves: 'No legal moves available in this position.',
@@ -527,6 +607,46 @@ export const COPY: Record<Lang, CopyDictionary> = {
       hustler:
         'Ну що, новачку, дивись уважно на дошку. Рахуй захисників перед тим, як бити!',
     },
+    coachWelcomeSimpler: {
+      academy: 'Торкніться будь-якої клітинки, щоб порахувати нападників і захисників.',
+      hustler: 'Натисни на клітинку й перевір захист перед тим, як ходити!',
+    },
+    reactionBarAria: 'Відгук на коментар тренера',
+    reactionLabels: {
+      helpful: '👍 Корисно',
+      simpler: '✨ Простіше',
+      arrows: '🎯 Стрілки',
+      harder: '🔥 Складніше',
+      confusing: '❓ Незрозуміло',
+    },
+    reactionAriaLabels: {
+      helpful: 'Корисно',
+      simpler: 'Простіше',
+      arrows: 'Показати стрілки',
+      harder: 'Зробити складніше',
+      confusing: 'Незрозуміло',
+    },
+    deliveryModeLabels: {
+      live: 'Наживо',
+      debrief: 'Після гри',
+    },
+    toggleDeliveryModeAria: 'Перемкнути живий або післяматчевий режим тренера',
+    formatDebriefBanner: (deferredCount) =>
+      deferredCount > 0
+        ? `Режим післяматчевого розбору — збережено ${deferredCount} нотат(ок) для фінального звіту.`
+        : 'Режим післяматчевого розбору — грайте спокійно, а коментарі зʼявляться після партії.',
+    coachModeBadges: {
+      gemini: 'Gemini',
+      fallback: 'Офлайн',
+    },
+    simplerPrefix: 'Простіше:',
+    coachCardTitles: {
+      hint: 'Підказка тренера',
+      why: 'Пояснення тренера',
+      missed: 'Втрачена можливість',
+      brilliant: 'Чудова тактика!',
+    },
+    statusAskingCoach: 'Тренер пояснює…',
     hintBtn: 'Підказка',
     whyBtn: 'Чому?',
     rewindBtn: 'Назад',
@@ -730,7 +850,16 @@ export const COPY: Record<Lang, CopyDictionary> = {
       personaSwitched: (name) => `Стиль тренера змінено на «${name}».`,
       levelChanged: (level) => `Складність спарингу змінено на Lv${level}.`,
       pulseSubmitted: '5-секундний відгук збережено!',
-      coachScaffoldHint: 'Рушій та живі ходи активуються у наступній історії (#10).',
+      reactionSaved: (label) => `Відгук збережено: ${label}`,
+      reactionError: 'Не вдалося зберегти відгук — перевірте зʼєднання.',
+      coachExplained: 'Тренер додав пояснення у стрічку.',
+      coachError: 'Пояснення тренера тимчасово недоступне.',
+      coachArrowsShown: 'Стрілки тренера показано на дошці.',
+      coachArrowsNone: 'Для цього коментаря немає тактичних стрілок.',
+      deliveryModeChanged: (mode) =>
+        mode === 'debrief'
+          ? 'Режим тренера: Після гри (без переривань під час партії).'
+          : 'Режим тренера: Наживо (коментарі під час гри).',
       engineHint: (moveSan, moveUci) =>
         moveSan ? `Підказка: ${moveSan} (${moveUci})` : `Підказка: ${moveUci}`,
       engineNoMoves: 'У цій позиції немає легальних ходів.',

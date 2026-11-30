@@ -6,6 +6,7 @@ import {
   analyzePosition,
   computeSeeGain,
   getLegalMovesForSquare,
+  positionSummaryToBackendFacts,
   STANDARD_START_FEN,
   toBackendTacticalFacts,
   uciToSan,
@@ -213,7 +214,28 @@ describe('tacticalFacts', () => {
       attackerDefender: blackBlunder.attackerDefender,
       bestMove: blackBlunder.bestMove,
       arrows: blackBlunder.arrows,
+      motif: blackBlunder.motif,
+      capturedValue: blackBlunder.capturedValue,
+      bestMoveSan: blackBlunder.bestMoveSan,
+      bestMoveCpGap: blackBlunder.bestMoveCpGap,
+      allowsMateIn1: blackBlunder.allowsMateIn1,
+      forkTargets: blackBlunder.forkTargets,
+      hangingPieceMaxValue: blackBlunder.hangingPieceMaxValue,
     });
+  });
+
+  it('builds BackendTacticalFactsPayload from a static position summary', () => {
+    const fen = COPY.en.etudes['etude-1'].fen;
+    const summary = analyzePosition(fen);
+    const payload = positionSummaryToBackendFacts(summary, 'e5', [
+      { from: 'c4', to: 'e5', color: 'green' },
+    ]);
+    expect(payload.hangingSquares).toContain('e5');
+    expect(payload.attackerDefender).toEqual({ square: 'e5', attackers: 1, defenders: 0 });
+    expect(payload.arrows).toEqual(
+      expect.arrayContaining([{ from: 'c4', to: 'e5', color: 'green' }]),
+    );
+    expect(payload.hangingPieceMaxValue).toBe(0);
   });
 
   it('rejects illegal moves cleanly and converts UCI to SAN', () => {

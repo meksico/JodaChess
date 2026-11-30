@@ -1,0 +1,234 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import App from '../App';
+import type { ChessEnginePort } from '../ports/chessEnginePort';
+import type { ApiPort } from '../ports/apiPort';
+import type {
+  CoachCommentRequest,
+  CoachCommentResponse,
+  FeedbackReactionRequest,
+} from '../shared/types';
+
+function setLandscapeViewport() {
+  act(() => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 844,
+    });
+    Object.defineProperty(window, 'innerHeight', {
+      writable: true,
+      configurable: true,
+      value: 390,
+    });
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
+function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
+  return {
+    getMe: vi.fn(async () => ({
+      uid: 'dev-local-player',
+      email: 'player@jodachess.local',
+      displayName: 'Local Tester',
+      isAdmin: true,
+    })),
+    getGame: vi.fn(async () => null),
+    getAdminFeedback: vi.fn(async () => ({
+      kpis: { totalEvents: 0, helpfulRate: 0, justRightCount: 0, confusingCount: 0 },
+      events: [],
+    })),
+    requestCoachComment: vi.fn(
+      async (payload: CoachCommentRequest): Promise<CoachCommentResponse> => ({
+        text:
+          payload.lang === 'uk'
+            ? `Коментар (${payload.persona}) для ${payload.moveSan}.`
+            : `Grounded ${payload.persona} note for ${payload.moveSan}.`,
+        simplerText:
+          payload.lang === 'uk'
+            ? `Простіше для ${payload.moveSan}.`
+            : `Simple idea for ${payload.moveSan}.`,
+        mode: 'fallback',
+        arrows: [{ from: 'e2', to: 'e4', color: 'green' }],
+        latencyMs: 4,
+        triggered: true,
+        skipReason: null,
+        fallbackReason: 'provider_deterministic',
+      }),
+    ),
+    submitFeedbackReaction: vi.fn(async () => ({ eventId: 'evt-mock-1' })),
+    ...overrides,
+  };
+}
+
+function createMockEngine(): ChessEnginePort {
+  return {
+    init: vi.fn(async () => undefined),
+    isReady: vi.fn(() => true),
+    analyze: vi.fn(async ({ fen }) => ({
+      fen,
+      depth: 6,
+      bestMove: 'e2e4',
+      ponderMove: null,
+      elapsedMs: 5,
+      lines: [
+        {
+          multipv: 1,
+          depth: 6,
+          scoreCp: 35,
+          whiteScoreCp: 35,
+          mateIn: null,
+          pv: ['e2e4'],
+          bestMove: 'e2e4',
+        },
+      ],
+    })),
+    stop: vi.fn(),
+    terminate: vi.fn(),
+  };
+}
+
+describe("Coach's Corner UI", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/play?mode=sparring&level=1');
+    setLandscapeViewport();
+  });
+
+  it('switches EN/UK language and Academy/Hustler personas live', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    const engine = createMockEngine();
+    render(<App api={api} engine={engine} />);
+
+    expect(screen.getAllByText('Academy Coach').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Welcome to the board!/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /switch coach persona/i }));
+    expect(screen.getAllByText('Park Hustler').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Alright rookie, eyes on the board/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /switch language/i }));
+    expect(screen.getAllByText('Парковий Майстер').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Ну що, новачку/i)).toBeInTheDocument();
+  });
+
+  it('requests grounded Why? commentary via ApiPort and updates when persona changes', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    const engine = createMockEngine();
+    render(<App api={api} engine={engine} />);
+
+    await user.click(screen.getByRole('button', { name: /^why\?$/i }));
+
+    await waitFor(() => {
+      expect(api.requestCoachComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: 'why',
+          persona: 'academy',
+          lang: 'en',
+        }),
+      );
+    });
+    expect(screen.getByText('Grounded academy note for Start.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /switch coach persona/i }));
+    await waitFor(() => {
+      expect(api.requestCoachComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: 'why',
+          persona: 'hustler',
+          lang: 'en',
+        }),
+      );
+    });
+    expect(screen.getByText('Grounded hustler note for Start.')).toBeInTheDocument();
+  });
+
+  it('submits all 5 micro-feedback chips, expands Simpler, draws arrows, and surfaces error toast on failure', async () => {
+    const user = userEvent.setup();
+    const submitMock = vi.fn(async (req: FeedbackReactionRequest) => {
+      if (req.reaction === 'confusing') {
+        throw new Error('Network error');
+      }
+      return { eventId: `evt-${req.reaction}` };
+    });
+    const api = createMockApi({ submitFeedbackReaction: submitMock });
+    const engine = createMockEngine();
+    render(<App api={api} engine={engine} />);
+
+    await user.click(screen.getByRole('button', { name: /^why\?$/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Grounded academy note for Start.')).toBeInTheDocument();
+    });
+
+    const groups = screen.getAllByRole('group', { name: /coach comment feedback/i });
+    const whyGroup = groups[0];
+
+    const helpfulBtn = whyGroup.querySelector('button[aria-label="Helpful"]') as HTMLButtonElement;
+    await user.click(helpfulBtn);
+    await waitFor(() => {
+      expect(submitMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reaction: 'helpful',
+          persona: 'academy',
+          lang: 'en',
+          moveSan: 'Start',
+          coachText: 'Grounded academy note for Start.',
+        }),
+      );
+    });
+    expect(helpfulBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(/helpful/i);
+
+    const simplerBtn = whyGroup.querySelector('button[aria-label="Simpler"]') as HTMLButtonElement;
+    await user.click(simplerBtn);
+    expect(screen.getByText('Simple idea for Start.')).toBeInTheDocument();
+    expect(simplerBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const arrowsBtn = whyGroup.querySelector(
+      'button[aria-label="Show arrows"]',
+    ) as HTMLButtonElement;
+    await user.click(arrowsBtn);
+    await waitFor(() => {
+      const arrowsSvg = document.getElementById('play-arena__arrows');
+      expect(arrowsSvg?.querySelector('[data-arrow-from="e2"][data-arrow-to="e4"]')).not.toBeNull();
+    });
+
+    const harderBtn = whyGroup.querySelector(
+      'button[aria-label="Challenge me harder"]',
+    ) as HTMLButtonElement;
+    await user.click(harderBtn);
+    await waitFor(() => {
+      expect(submitMock).toHaveBeenCalledWith(
+        expect.objectContaining({ reaction: 'harder' }),
+      );
+    });
+
+    const confusingBtn = whyGroup.querySelector(
+      'button[aria-label="Confusing"]',
+    ) as HTMLButtonElement;
+    await user.click(confusingBtn);
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/could not save feedback/i);
+    });
+  });
+
+  it('toggles Live vs Debrief coaching mode cleanly', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    const engine = createMockEngine();
+    render(<App api={api} engine={engine} />);
+
+    const deliveryBtn = screen.getByRole('button', {
+      name: /toggle live or debrief coaching mode/i,
+    });
+    expect(deliveryBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(deliveryBtn).toHaveTextContent('Live');
+
+    await user.click(deliveryBtn);
+    expect(deliveryBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(deliveryBtn).toHaveTextContent('Debrief');
+    expect(screen.getByText(/debrief mode active/i)).toBeInTheDocument();
+  });
+});

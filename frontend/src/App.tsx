@@ -119,6 +119,7 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
           visualAids={visualAids}
           route={route}
           user={user}
+          api={api}
           engine={engine}
           solvedEtudes={solvedEtudes}
           onEtudeSolved={handleEtudeSolved}

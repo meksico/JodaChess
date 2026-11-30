@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.9] - 2026-11-30
+
+### Added
+- Built modular `CoachCorner.tsx` component (`frontend/src/components/CoachCorner.tsx`) with live `EN`/`UK` language switching, *Academy Coach* / *Park Hustler* persona switching, automatic re-narration of the latest comment on switch, `Live`/`Debrief` mode toggle (`REQ-COACH-006`), and `Hint`, `Why?`, `Rewind`, `Finish` controls (`#18`).
+- Wired `PlayArenaShell.tsx`, `HttpApiAdapter`, `ApiPort`, and `tacticalFacts.ts` (`positionSummaryToBackendFacts`, full 13-field `BackendTacticalFactsPayload`) to `POST /api/coach/comment` for AI moves, blunder alerts, selective player triggers (`missed`, `brilliant`), `Hint`, and `Why?` with deterministic bilingual offline fallback (`#18`).
+- Added 5 accessible micro-feedback reaction chips (`Helpful`, `Simpler`, `Show arrows`, `Harder`, `Confusing`) on coach cards, blunder alerts, etude results, and welcome cards, persisting FEN-grounded feedback to `POST /api/feedback/reaction` with inline `Simpler` expansion, board arrow drawing, and `role="status"` toasts (`#18`).
+- Updated `frontend/playwright.config.ts` to run E2E suites against the FastAPI monolith serving `frontend/dist`, and added `CoachCorner.test.tsx` (Vitest) plus 5-viewport `coach-corner.spec.ts` (Playwright) (`#18`).
+
 ## [0.1.8] - 2026-11-29
 
 ### Added
