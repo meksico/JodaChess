@@ -7,6 +7,7 @@ import {
 } from '../domain/boardGeometry';
 import type { ArrowHint, BackendTacticalFactsPayload } from '../domain/chessTypes';
 import { getEtudeDefinition, getNextEtudeId } from '../domain/etudes';
+import { extractScorecardFromGame } from '../domain/scorecard5d';
 import {
   analyzePosition,
   positionSummaryToBackendFacts,
@@ -26,9 +27,11 @@ import type {
   CoachCommentRequest,
   CoachDeliveryMode,
   CoachTrigger,
+  DebriefNote,
   FeedbackReaction,
   Lang,
   Persona,
+  Scores5D,
   ToastTone,
   UserSession,
   VisualAidsState,
@@ -49,7 +52,13 @@ interface PlayArenaShellProps {
   engine?: ChessEnginePort;
   soundFx?: SoundFxPort;
   solvedEtudes?: readonly EtudeId[];
+  lastSavedGameId?: string | null;
   onEtudeSolved?: (id: EtudeId) => void;
+  onGameSaved?: (
+    gameId: string,
+    scores5d: Scores5D,
+    debriefNotes: readonly DebriefNote[],
+  ) => void;
   onNavigate: (next: AppRoute) => void;
   onToggleLang: () => void;
   onTogglePersona: () => void;
@@ -104,7 +113,9 @@ export function PlayArenaShell({
   engine,
   soundFx,
   solvedEtudes = [],
+  lastSavedGameId = null,
   onEtudeSolved,
+  onGameSaved,
   onNavigate,
   onToggleLang,
   onTogglePersona,
@@ -116,10 +127,12 @@ export function PlayArenaShell({
   const [accountOpen, setAccountOpen] = useState(false);
   const [isAnalyzingHint, setIsAnalyzingHint] = useState(false);
   const [isAskingWhy, setIsAskingWhy] = useState(false);
+  const [isFinishingGame, setIsFinishingGame] = useState(false);
   const [hintArrows, setHintArrows] = useState<ArrowHint[]>([]);
   const [coachArrows, setCoachArrows] = useState<ArrowHint[]>([]);
   const [deliveryMode, setDeliveryMode] = useState<CoachDeliveryMode>('live');
   const [deferredDebriefCount, setDeferredDebriefCount] = useState(0);
+  const [debriefNotes, setDebriefNotes] = useState<DebriefNote[]>([]);
   const [coachCards, setCoachCards] = useState<Array<{ seq: number; card: CoachCommentCard }>>([]);
   const [aiCommentByFeedId, setAiCommentByFeedId] = useState<Record<string, CoachCommentCard>>({});
   const [blunderCard, setBlunderCard] = useState<CoachCommentCard | null>(null);
@@ -190,6 +203,7 @@ export function PlayArenaShell({
       feedSeqMapRef.current = {};
       setCoachArrows([]);
       setDeferredDebriefCount(0);
+      setDebriefNotes([]);
       setCoachCards([]);
       setAiCommentByFeedId({});
       setBlunderCard(null);
@@ -284,6 +298,20 @@ export function PlayArenaShell({
           onNotify(t.toasts.blunderDetected(event.blunder.playedMoveSan), 'warning');
           if (currentDelivery === 'debrief') {
             setDeferredDebriefCount((count) => count + 1);
+            setDebriefNotes((prev) => [
+              ...prev,
+              {
+                id: `debrief-blunder-${event.record.ply}-${Date.now()}`,
+                moveSan: event.blunder.playedMoveSan,
+                kind: 'blunder',
+                summary: t.formatBlunderSummary(
+                  event.blunder.playedMoveSan,
+                  event.blunder.cpDelta,
+                  event.blunder.reasons,
+                  event.blunder.hangingSquares,
+                ),
+              },
+            ]);
             break;
           }
           const blunderRequest: CoachCommentRequest = {
@@ -314,6 +342,15 @@ export function PlayArenaShell({
           if (event.playedBy === 'ai') {
             if (currentDelivery === 'debrief') {
               setDeferredDebriefCount((count) => count + 1);
+              setDebriefNotes((prev) => [
+                ...prev,
+                {
+                  id: `debrief-ai-${event.record.ply}-${Date.now()}`,
+                  moveSan: event.record.moveSan,
+                  kind: 'ai_move',
+                  summary: t.formatAiMoveFeed(event.record.moveSan, event.level),
+                },
+              ]);
               break;
             }
             if (event.feedEntryId) {
@@ -341,6 +378,18 @@ export function PlayArenaShell({
           if (selectiveTrigger) {
             if (currentDelivery === 'debrief') {
               setDeferredDebriefCount((count) => count + 1);
+              setDebriefNotes((prev) => [
+                ...prev,
+                {
+                  id: `debrief-${selectiveTrigger}-${event.record.ply}-${Date.now()}`,
+                  moveSan: event.record.moveSan,
+                  kind: selectiveTrigger === 'missed' ? 'missed' : 'brilliant',
+                  summary:
+                    selectiveTrigger === 'missed'
+                      ? t.coachCardTitles.missed
+                      : t.coachCardTitles.brilliant,
+                },
+              ]);
               break;
             }
             if (selectiveTrigger === 'missed' && event.record.facts.arrows.length > 0) {
@@ -896,6 +945,52 @@ export function PlayArenaShell({
     onNotify(t.toasts.newGameStarted, 'info');
   };
 
+  const handleFinishGame = async () => {
+    if (isFinishingGame) {
+      return;
+    }
+    setIsFinishingGame(true);
+    try {
+      const computed = extractScorecardFromGame({
+        mode: gameState.mode,
+        level: displayLevel,
+        etudeId: gameState.etudeId,
+        history: gameState.history,
+        blundersRewound: gameState.blundersRewound,
+        blundersNotRewound: gameState.blundersNotRewound,
+        etudeAttempt: gameState.etudeAttempt,
+        feed: gameState.feed,
+        lang,
+      });
+      const saved = await api.saveGame({
+        mode: gameState.mode,
+        etudeId: gameState.etudeId,
+        level: displayLevel,
+        pgn: computed.pgn,
+        scores5d: computed.scores5d,
+        highlightMove: computed.highlightMove,
+        turningPoint: computed.turningPoint,
+      });
+      if (!mountedRef.current) {
+        return;
+      }
+      if (onGameSaved) {
+        onGameSaved(saved.gameId, computed.scores5d, debriefNotes);
+      } else {
+        onNotify(t.toasts.gameSaved, 'success');
+        onNavigate({ name: 'scorecard', gameId: saved.gameId });
+      }
+    } catch {
+      if (mountedRef.current) {
+        onNotify(t.toasts.gameSaveError, 'error');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setIsFinishingGame(false);
+      }
+    }
+  };
+
   const currentScenarioValue =
     route.mode === 'etude' ? route.id : 'sparring';
 
@@ -1045,6 +1140,8 @@ export function PlayArenaShell({
         isBusy={isBusy}
         isAnalyzingHint={isAnalyzingHint}
         isAskingWhy={isAskingWhy}
+        isFinishingGame={isFinishingGame}
+        lastSavedGameId={lastSavedGameId}
         accountOpen={accountOpen}
         accountTriggerRef={accountTriggerRef}
         accountPopoverRef={accountPopoverRef}
@@ -1075,7 +1172,9 @@ export function PlayArenaShell({
           void store.keepBlunderAndContinue();
         }}
         onNewGame={handleNewGame}
-        onFinishGame={() => onNavigate({ name: 'scorecard', gameId: 'demo-game' })}
+        onFinishGame={() => {
+          void handleFinishGame();
+        }}
         onReact={(card, reaction) => {
           void handleReact(card, reaction);
         }}

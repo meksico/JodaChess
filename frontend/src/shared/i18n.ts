@@ -103,6 +103,14 @@ export interface CopyDictionary {
   gameOverOutcomes: Record<'white_win' | 'black_win' | 'draw', string>;
   scorecardAria: string;
   scorecardTitle: string;
+  scorecardRadarAria: (overall: number) => string;
+  scorecardLoading: string;
+  scorecardOverallLbl: string;
+  scorecardStrongestLbl: string;
+  scorecardFocusLbl: string;
+  scorecardDebriefTitle: string;
+  scorecardSparringBadge: (level: number) => string;
+  viewScorecardBtn: string;
   playAgainBtn: string;
   bestMoveLbl: string;
   turningPtLbl: string;
@@ -114,7 +122,15 @@ export interface CopyDictionary {
   pulseNoteLabel: string;
   pulseNotePlaceholder: string;
   submitPulseBtn: string;
+  submittingPulseBtn: string;
   dimLabels: {
+    material: string;
+    tactics: string;
+    calculation: string;
+    kingSafety: string;
+    tempo: string;
+  };
+  dimShortLabels: {
     material: string;
     tactics: string;
     calculation: string;
@@ -150,6 +166,9 @@ export interface CopyDictionary {
     personaSwitched: (name: string) => string;
     levelChanged: (level: number) => string;
     pulseSubmitted: string;
+    pulseError: string;
+    gameSaved: string;
+    gameSaveError: string;
     reactionSaved: (label: string) => string;
     reactionError: string;
     coachExplained: string;
@@ -327,6 +346,14 @@ export const COPY: Record<Lang, CopyDictionary> = {
     },
     scorecardAria: '5D Skill Scorecard',
     scorecardTitle: 'Post-Game 5D Skill Scorecard',
+    scorecardRadarAria: (overall) => `5-Dimension Skill Radar, overall score ${overall} out of 100`,
+    scorecardLoading: 'Loading 5D scorecard…',
+    scorecardOverallLbl: 'Overall',
+    scorecardStrongestLbl: 'Top skill',
+    scorecardFocusLbl: 'Next focus',
+    scorecardDebriefTitle: 'Debrief Coach Recap',
+    scorecardSparringBadge: (level) => `Street Sparring · Lv${level}`,
+    viewScorecardBtn: '5D Scorecard →',
     playAgainBtn: 'Play Again',
     bestMoveLbl: 'Best Move',
     turningPtLbl: 'Biggest Turning Point',
@@ -338,12 +365,20 @@ export const COPY: Record<Lang, CopyDictionary> = {
     pulseNoteLabel: 'Optional 1-line note',
     pulseNotePlaceholder: 'e.g. Loved the danger halos on my queen!',
     submitPulseBtn: 'Save Pulse & Continue',
+    submittingPulseBtn: 'Saving pulse…',
     dimLabels: {
       material: 'Material Discipline',
       tactics: 'Tactical Vision',
       calculation: 'Calculation Depth',
       kingSafety: 'King Safety & Defense',
       tempo: 'Tempo & Initiative',
+    },
+    dimShortLabels: {
+      material: 'Mat',
+      tactics: 'Tac',
+      calculation: 'Calc',
+      kingSafety: 'King',
+      tempo: 'Tmp',
     },
     adminAria: 'Admin Feedback Dashboard',
     adminTitle: 'Tester Feedback & Transcript Review',
@@ -496,6 +531,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
       personaSwitched: (name) => `Coach persona switched to ${name}.`,
       levelChanged: (level) => `Sparring difficulty set to Lv${level}.`,
       pulseSubmitted: '5-second session pulse saved!',
+      pulseError: 'Could not save session pulse — please retry.',
+      gameSaved: '5D Scorecard saved to your profile!',
+      gameSaveError: 'Could not save game summary — try again.',
       reactionSaved: (label) => `Feedback saved: ${label}`,
       reactionError: 'Could not save feedback — check connection and retry.',
       coachExplained: 'Coach added an explanation to the feed.',
@@ -681,6 +719,14 @@ export const COPY: Record<Lang, CopyDictionary> = {
     },
     scorecardAria: '5D-картка навичок',
     scorecardTitle: 'Післяматчева 5D-картка навичок',
+    scorecardRadarAria: (overall) => `5D-радар навичок, загальний бал ${overall} зі 100`,
+    scorecardLoading: 'Завантаження 5D-картки…',
+    scorecardOverallLbl: 'Загалом',
+    scorecardStrongestLbl: 'Сильна сторона',
+    scorecardFocusLbl: 'Фокус росту',
+    scorecardDebriefTitle: 'Післяматчевий розбір тренера',
+    scorecardSparringBadge: (level) => `Вуличний спаринг · Lv${level}`,
+    viewScorecardBtn: '5D-картка →',
     playAgainBtn: 'Зіграти ще',
     bestMoveLbl: 'Найкращий хід',
     turningPtLbl: 'Ключовий момент',
@@ -692,12 +738,20 @@ export const COPY: Record<Lang, CopyDictionary> = {
     pulseNoteLabel: 'Коротка нотатка (необовʼязково)',
     pulseNotePlaceholder: 'напр. Сподобалися ореоли загрози для ферзя!',
     submitPulseBtn: 'Зберегти відгук',
+    submittingPulseBtn: 'Збереження…',
     dimLabels: {
       material: 'Дисципліна матеріалу',
       tactics: 'Тактичне бачення',
       calculation: 'Глибина розрахунку',
       kingSafety: 'Безпека короля',
       tempo: 'Темп і ініціатива',
+    },
+    dimShortLabels: {
+      material: 'Мат',
+      tactics: 'Такт',
+      calculation: 'Розр',
+      kingSafety: 'Кор',
+      tempo: 'Темп',
     },
     adminAria: 'Панель відгуків адміністратора',
     adminTitle: 'Відгуки тестерів та аналіз коментарів',
@@ -850,6 +904,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
       personaSwitched: (name) => `Стиль тренера змінено на «${name}».`,
       levelChanged: (level) => `Складність спарингу змінено на Lv${level}.`,
       pulseSubmitted: '5-секундний відгук збережено!',
+      pulseError: 'Не вдалося зберегти відгук — спробуйте ще раз.',
+      gameSaved: '5D-картку збережено у вашому профілі!',
+      gameSaveError: 'Не вдалося зберегти підсумок партії — спробуйте ще раз.',
       reactionSaved: (label) => `Відгук збережено: ${label}`,
       reactionError: 'Не вдалося зберегти відгук — перевірте зʼєднання.',
       coachExplained: 'Тренер додав пояснення у стрічку.',

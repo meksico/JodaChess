@@ -5,9 +5,13 @@ import type {
   CoachCommentRequest,
   CoachCommentResponse,
   FeedbackEventItem,
+  FeedbackPulseRequest,
+  FeedbackPulseResponse,
   FeedbackReaction,
   FeedbackReactionRequest,
   FeedbackReactionResponse,
+  GameCreateRequest,
+  GameCreateResponse,
   GameSummary,
   Lang,
   Persona,
@@ -214,6 +218,7 @@ function buildOfflineCoachFallback(payload: CoachCommentRequest): CoachCommentRe
 }
 export class HttpApiAdapter implements ApiPort {
   private readonly devEmail: string;
+  private readonly localGames = new Map<string, GameSummary>();
 
   constructor(devEmail = 'player@jodachess.local') {
     this.devEmail = devEmail;
@@ -243,6 +248,48 @@ export class HttpApiAdapter implements ApiPort {
     };
   }
 
+  async saveGame(payload: GameCreateRequest): Promise<GameCreateResponse> {
+    try {
+      const response = await fetch('/api/games', {
+        method: 'POST',
+        headers: this.buildHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) {
+        const created = (await response.json()) as GameCreateResponse;
+        this.localGames.set(created.gameId, {
+          gameId: created.gameId,
+          mode: payload.mode,
+          etudeId: payload.etudeId,
+          level: payload.level,
+          pgn: payload.pgn,
+          scores5d: payload.scores5d,
+          highlightMove: payload.highlightMove,
+          turningPoint: payload.turningPoint,
+          savedAt: created.savedAt,
+        });
+        return created;
+      }
+    } catch {
+      // Offline preview fallback below
+    }
+
+    const fallbackId = `local-game-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const savedAt = new Date().toISOString();
+    this.localGames.set(fallbackId, {
+      gameId: fallbackId,
+      mode: payload.mode,
+      etudeId: payload.etudeId,
+      level: payload.level,
+      pgn: payload.pgn,
+      scores5d: payload.scores5d,
+      highlightMove: payload.highlightMove,
+      turningPoint: payload.turningPoint,
+      savedAt,
+    });
+    return { gameId: fallbackId, savedAt };
+  }
+
   async getGame(gameId: string): Promise<GameSummary | null> {
     if (gameId === 'demo-game') {
       return DEMO_GAME;
@@ -255,12 +302,12 @@ export class HttpApiAdapter implements ApiPort {
         return (await response.json()) as GameSummary;
       }
       if (response.status === 404) {
-        return null;
+        return this.localGames.get(gameId) ?? null;
       }
     } catch {
-      return null;
+      return this.localGames.get(gameId) ?? null;
     }
-    return null;
+    return this.localGames.get(gameId) ?? null;
   }
 
   async getAdminFeedback(filter: AdminFilter): Promise<AdminFeedbackData> {
@@ -348,6 +395,20 @@ export class HttpApiAdapter implements ApiPort {
       throw new Error(`Feedback reaction request failed (${response.status})`);
     }
     return (await response.json()) as FeedbackReactionResponse;
+  }
+
+  async submitFeedbackPulse(
+    payload: FeedbackPulseRequest,
+  ): Promise<FeedbackPulseResponse> {
+    const response = await fetch('/api/feedback/pulse', {
+      method: 'POST',
+      headers: this.buildHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw new Error(`Feedback pulse request failed (${response.status})`);
+    }
+    return (await response.json()) as FeedbackPulseResponse;
   }
 }
 

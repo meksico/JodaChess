@@ -224,6 +224,19 @@ def _register_api_routes(app: FastAPI) -> None:
         return GameCreateResponse(game_id=record.game_id, saved_at=record.saved_at)
 
     @app.get(
+        "/api/games",
+        response_model=list[GameRecord],
+        response_model_by_alias=True,
+        tags=["games"],
+    )
+    def list_games(
+        user: Annotated[UserProfile, Depends(_get_current_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> list[GameRecord]:
+        """List completed games saved by the authenticated player (newest first)."""
+        return container.storage.list_games(user.uid)
+
+    @app.get(
         "/api/games/{game_id}",
         response_model=GameRecord,
         response_model_by_alias=True,

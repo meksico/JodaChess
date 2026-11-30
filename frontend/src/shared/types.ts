@@ -60,6 +60,25 @@ export interface FeedbackReactionResponse {
   eventId: string;
 }
 
+export type PulseRating = 'too_easy' | 'just_right' | 'brain_fried';
+
+export interface FeedbackPulseRequest {
+  gameId: string;
+  rating: PulseRating;
+  note: string;
+}
+
+export interface FeedbackPulseResponse {
+  pulseId: string;
+}
+
+export interface DebriefNote {
+  id: string;
+  moveSan: string;
+  kind: 'ai_move' | 'blunder' | 'missed' | 'brilliant';
+  summary: string;
+}
+
 export interface CoachCommentCard {
   id: string;
   kind: 'ai_move' | 'blunder' | 'missed' | 'brilliant' | 'hint' | 'why' | 'welcome' | 'etude';
@@ -111,14 +130,31 @@ export interface Scores5D {
   tempo: number;
 }
 
+export interface GameCreateRequest {
+  mode: 'sparring' | 'etude';
+  etudeId: EtudeId | null;
+  level: SparringLevel;
+  pgn: string;
+  scores5d: Scores5D;
+  highlightMove: string;
+  turningPoint: string;
+}
+
+export interface GameCreateResponse {
+  gameId: string;
+  savedAt: string;
+}
+
 export interface GameSummary {
   gameId: string;
   mode: 'sparring' | 'etude';
   etudeId: EtudeId | null;
   level: 1 | 2 | 3;
+  pgn?: string;
   scores5d: Scores5D;
   highlightMove: string;
   turningPoint: string;
+  savedAt?: string;
 }
 
 export interface FeedbackEventItem {
@@ -147,4 +183,5 @@ export interface UserSession {
   email: string;
   displayName: string;
   isAdmin: boolean;
+  latestScores5d?: Scores5D | null;
 }

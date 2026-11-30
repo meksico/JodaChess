@@ -34,6 +34,10 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
       displayName: 'Local Tester',
       isAdmin: true,
     })),
+    saveGame: vi.fn(async () => ({
+      gameId: 'game-mock-1',
+      savedAt: '2026-11-30T17:00:00Z',
+    })),
     getGame: vi.fn(async () => null),
     getAdminFeedback: vi.fn(async () => ({
       kpis: { totalEvents: 0, helpfulRate: 0, justRightCount: 0, confusingCount: 0 },
@@ -58,6 +62,7 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
       }),
     ),
     submitFeedbackReaction: vi.fn(async () => ({ eventId: 'evt-mock-1' })),
+    submitFeedbackPulse: vi.fn(async () => ({ pulseId: 'pls-mock-1' })),
     ...overrides,
   };
 }

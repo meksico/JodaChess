@@ -41,6 +41,7 @@ class InMemoryStorageAdapter:
                     update={
                         "preferred_lang": existing.preferred_lang,
                         "preferred_persona": existing.preferred_persona,
+                        "latest_scores_5d": existing.latest_scores_5d,
                     }
                 )
             else:
@@ -49,7 +50,7 @@ class InMemoryStorageAdapter:
             return merged
 
     def save_game(self, uid: str, request: GameCreateRequest) -> GameRecord:
-        """Persist a completed game and return the stored GameRecord."""
+        """Persist a completed game and update the player's latest 5D scores."""
         record = GameRecord(
             game_id=f"game-{uuid.uuid4().hex[:12]}",
             uid=uid,
@@ -65,6 +66,11 @@ class InMemoryStorageAdapter:
         with self._lock:
             self._games[record.game_id] = record
             self._game_order.append(record.game_id)
+            existing_user = self._users.get(uid)
+            if existing_user is not None:
+                self._users[uid] = existing_user.model_copy(
+                    update={"latest_scores_5d": request.scores_5d}
+                )
         return record
 
     def get_game(self, game_id: str) -> GameRecord | None:

@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.9`)
+# Architecture — JodaChess (`v0.1.10`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -24,7 +24,7 @@ Both backend (Python/FastAPI) and frontend (TypeScript/React) separate domain ru
 flowchart TD
     subgraph Domain["Core Domain (Zero External SDKs)"]
         D1["TacticalFacts, CoachPromptInput, FeedbackEvent, GamePulse"]
-        D2["5D Skill Scorecard, Beginner Calibrator & Curated Etudes (domain/etudes.ts)"]
+        D2["5D Skill Scorecard (domain/scorecard5d.ts), Beginner Calibrator & Curated Etudes (domain/etudes.ts)"]
     end
 
     subgraph Audio["Client Tactile Feedback"]
@@ -95,11 +95,13 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 
 ### FastAPI Endpoints & Payload Contracts
 - `GET /api/health` → `{ "status": "ok", "version": "0.1.2", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev", "storage": "memory", "coach": "deterministic" }, "dependencies": { "fastapi": { "available": true, "version": "..." } }, "workspace": "...", "timestamp": "..." }`
-- `GET /api/me` → `{ "uid": "...", "email": "...", "displayName": "...", "isAdmin": false, "preferredLang": "en", "preferredPersona": "academy" }`
+- `GET /api/me` → `{ "uid": "...", "email": "...", "displayName": "...", "isAdmin": false, "preferredLang": "en", "preferredPersona": "academy", "latestScores5d": { "material": 84, "tactics": 72, "calculation": 61, "kingSafety": 78, "tempo": 68 } | null }`
 - `POST /api/coach/comment`
   - Request: `{ "fen": "...", "moveSan": "Nf3xe5", "actor": "player|ai", "trigger": "ai_move|blunder|missed|brilliant|hint|why|simpler|routine", "persona": "academy|hustler", "lang": "en|uk", "level": 1, "tacticalFacts": { "materialBalance": -1, "cpDelta": -320, "hangingSquares": ["e5"], "attackerDefender": { "square": "e5", "attackers": 1, "defenders": 1 }, "bestMove": "f3g5", "bestMoveSan": "Nf3-g5", "bestMoveCpGap": 0, "capturedValue": 0, "motif": null, "allowsMateIn1": false, "forkTargets": [], "hangingPieceMaxValue": 3, "arrows": [{"from": "c6", "to": "e5", "color": "red"}] } }`
   - Response: `{ "text": "...", "simplerText": "...", "mode": "gemini|fallback|skipped", "arrows": [...], "latencyMs": 142, "triggered": true, "skipReason": null, "fallbackReason": null }`
-- `POST /api/games` → Request: `{ "mode": "sparring|etude", "etudeId": null, "level": 1, "pgn": "...", "scores5d": { "material": 84, "tactics": 72, "calculation": 61, "kingSafety": 78, "tempo": 68 }, "highlightMove": "...", "turningPoint": "..." }` → Response: `{ "gameId": "...", "savedAt": "..." }`
+- `POST /api/games` → Request: `{ "mode": "sparring|etude", "etudeId": null, "level": 1, "pgn": "...", "scores5d": { "material": 84, "tactics": 72, "calculation": 61, "kingSafety": 78, "tempo": 68 }, "highlightMove": "...", "turningPoint": "..." }` → Response: `{ "gameId": "...", "savedAt": "..." }` (also updates `users/{uid}.latestScores5d`)
+- `GET /api/games` → Response: `[GameRecord, ...]` (authenticated player's saved games, newest first)
+- `GET /api/games/{gameId}` → Response: `GameRecord` (`404` when missing)
 - `POST /api/feedback/reaction` → Request: `{ "gameId": "...", "fen": "...", "moveSan": "...", "persona": "academy|hustler", "lang": "en|uk", "coachText": "...", "reaction": "helpful|simpler|arrows|harder|confusing" }` → Response: `{ "eventId": "..." }`
 - `POST /api/feedback/pulse` → Request: `{ "gameId": "...", "rating": "too_easy|just_right|brain_fried", "note": "..." }` → Response: `{ "pulseId": "..." }`
 - `GET /api/admin/feedback` *(403 unless email in `ADMIN_EMAILS`)* → `{ "kpis": { "totalEvents": 12, "helpfulRate": 0.82, "justRightCount": 7, "confusingCount": 1 }, "events": [...] }`

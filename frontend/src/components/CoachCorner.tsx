@@ -42,6 +42,8 @@ export interface CoachCornerProps {
   isBusy: boolean;
   isAnalyzingHint: boolean;
   isAskingWhy: boolean;
+  isFinishingGame?: boolean;
+  lastSavedGameId?: string | null;
   accountOpen: boolean;
   accountTriggerRef: RefObject<HTMLButtonElement | null>;
   accountPopoverRef: RefObject<HTMLDivElement | null>;
@@ -138,6 +140,8 @@ export function CoachCorner({
   isBusy,
   isAnalyzingHint,
   isAskingWhy,
+  isFinishingGame = false,
+  lastSavedGameId = null,
   accountOpen,
   accountTriggerRef,
   accountPopoverRef,
@@ -245,7 +249,13 @@ export function CoachCorner({
             type="button"
             onClick={() => {
               onCloseAccount();
-              onNavigate({ name: 'scorecard', gameId: 'demo-game' });
+              if (lastSavedGameId) {
+                onNavigate({ name: 'scorecard', gameId: lastSavedGameId });
+              } else if (gameState.history.length > 0 || gameState.etudeAttempt !== null) {
+                onFinishGame();
+              } else {
+                onNavigate({ name: 'scorecard', gameId: 'demo-game' });
+              }
             }}
             className="rounded-lg bg-slate-700/80 px-2.5 py-1.5 text-left text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
           >
@@ -562,7 +572,16 @@ export function CoachCorner({
                 <p className="m-0 font-semibold">
                   {t.gameOverOutcomes[entry.outcome]}
                 </p>
-                <div className="mt-1.5">
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isFinishingGame}
+                    aria-busy={isFinishingGame}
+                    onClick={onFinishGame}
+                    className="min-h-[28px] rounded-lg border border-sky-400 bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-sky-500 disabled:opacity-60"
+                  >
+                    {t.viewScorecardBtn}
+                  </button>
                   <button
                     type="button"
                     onClick={onNewGame}
@@ -687,8 +706,10 @@ export function CoachCorner({
         </button>
         <button
           type="button"
+          disabled={isFinishingGame}
+          aria-busy={isFinishingGame}
           onClick={onFinishGame}
-          className="flex min-h-[32px] items-center justify-center rounded-lg border border-sky-400 bg-sky-600 px-1 text-[10px] font-bold text-white hover:bg-sky-500"
+          className="flex min-h-[32px] items-center justify-center rounded-lg border border-sky-400 bg-sky-600 px-1 text-[10px] font-bold text-white hover:bg-sky-500 disabled:opacity-60"
         >
           {t.finishBtn}
         </button>

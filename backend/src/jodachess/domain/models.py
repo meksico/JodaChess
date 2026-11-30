@@ -81,6 +81,16 @@ class ErrorResponse(_CamelModel):
     traceback: str | None = None
 
 
+class Scores5D(_CamelModel):
+    """Deterministic 5-dimensional post-game skill scores (0-100)."""
+
+    material: int = Field(ge=0, le=100)
+    tactics: int = Field(ge=0, le=100)
+    calculation: int = Field(ge=0, le=100)
+    king_safety: int = Field(ge=0, le=100, alias="kingSafety")
+    tempo: int = Field(ge=0, le=100)
+
+
 class UserProfile(_CamelModel):
     """Authenticated user profile and coach preferences."""
 
@@ -90,6 +100,7 @@ class UserProfile(_CamelModel):
     is_admin: bool = Field(alias="isAdmin")
     preferred_lang: LangCode = Field(default="en", alias="preferredLang")
     preferred_persona: PersonaType = Field(default="academy", alias="preferredPersona")
+    latest_scores_5d: Scores5D | None = Field(default=None, alias="latestScores5d")
 
 
 class ArrowHint(_CamelModel):
@@ -156,16 +167,6 @@ class CoachCommentResponse(_CamelModel):
     triggered: bool = True
     skip_reason: str | None = Field(default=None, alias="skipReason")
     fallback_reason: str | None = Field(default=None, alias="fallbackReason")
-
-
-class Scores5D(_CamelModel):
-    """Deterministic 5-dimensional post-game skill scores (0-100)."""
-
-    material: int = Field(ge=0, le=100)
-    tactics: int = Field(ge=0, le=100)
-    calculation: int = Field(ge=0, le=100)
-    king_safety: int = Field(ge=0, le=100, alias="kingSafety")
-    tempo: int = Field(ge=0, le=100)
 
 
 class GameCreateRequest(_CamelModel):

@@ -15,8 +15,10 @@ import { COPY } from './shared/i18n';
 import { DEFAULT_PLAY_ROUTE, type EtudeId, type RouteNoticeKey } from './shared/routes';
 import {
   DEFAULT_VISUAL_AIDS,
+  type DebriefNote,
   type Lang,
   type Persona,
+  type Scores5D,
   type ToastTone,
   type UserSession,
   type VisualAidsState,
@@ -40,6 +42,10 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
   const [visualAids, setVisualAids] = useState<VisualAidsState>(DEFAULT_VISUAL_AIDS);
   const [user, setUser] = useState<UserSession>(DEFAULT_USER);
   const [solvedEtudes, setSolvedEtudes] = useState<EtudeId[]>([]);
+  const [lastSavedGameId, setLastSavedGameId] = useState<string | null>(null);
+  const [debriefNotesByGameId, setDebriefNotesByGameId] = useState<
+    Record<string, readonly DebriefNote[]>
+  >({});
 
   const isPortraitBlocked = useLandscapeGuard();
   const { toast, showToast, dismissToast } = useToast();
@@ -100,6 +106,23 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
     navigate(DEFAULT_PLAY_ROUTE);
   };
 
+  const handlePulseError = () => {
+    showToast(t.toasts.pulseError, 'error');
+  };
+
+  const handleGameSaved = useCallback(
+    (gameId: string, scores5d: Scores5D, debriefNotes: readonly DebriefNote[]) => {
+      setLastSavedGameId(gameId);
+      setUser((prev) => ({ ...prev, latestScores5d: scores5d }));
+      if (debriefNotes.length > 0) {
+        setDebriefNotesByGameId((prev) => ({ ...prev, [gameId]: debriefNotes }));
+      }
+      showToast(COPY[lang].toasts.gameSaved, 'success');
+      navigate({ name: 'scorecard', gameId });
+    },
+    [lang, navigate, showToast],
+  );
+
   return (
     <>
       {isPortraitBlocked ? (
@@ -122,7 +145,9 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
           api={api}
           engine={engine}
           solvedEtudes={solvedEtudes}
+          lastSavedGameId={lastSavedGameId}
           onEtudeSolved={handleEtudeSolved}
+          onGameSaved={handleGameSaved}
           onNavigate={(next) => navigate(next)}
           onToggleLang={handleToggleLang}
           onTogglePersona={handleTogglePersona}
@@ -133,11 +158,15 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
       ) : route.name === 'scorecard' ? (
         <ScorecardViewShell
           t={t}
+          lang={lang}
           gameId={route.gameId}
           api={api}
+          debriefNotes={debriefNotesByGameId[route.gameId] ?? []}
+          onToggleLang={handleToggleLang}
           onPlayAgain={() => navigate(DEFAULT_PLAY_ROUTE)}
           onMissingGame={handleMissingGame}
           onPulseSaved={handlePulseSaved}
+          onPulseError={handlePulseError}
         />
       ) : (
         <AdminFeedbackShell

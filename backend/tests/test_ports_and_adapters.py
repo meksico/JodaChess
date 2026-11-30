@@ -25,6 +25,7 @@ from jodachess.domain.models import (
     GameCreateRequest,
     Scores5D,
     TacticalFacts,
+    UserProfile,
 )
 from jodachess.presentation.dependencies import build_container
 
@@ -60,6 +61,14 @@ def test_dev_auth_adapter_resolves_default_bearer_header_and_lists() -> None:
 def test_in_memory_storage_adapter_persists_games_and_feedback() -> None:
     """InMemoryStorageAdapter tracks games, reactions, pulses, KPIs, and filters."""
     storage = InMemoryStorageAdapter()
+    storage.upsert_user(
+        UserProfile(
+            uid="dev-123",
+            email="tester@jodachess.local",
+            display_name="Tester",
+            is_admin=False,
+        )
+    )
     game = storage.save_game(
         uid="dev-123",
         request=GameCreateRequest(
@@ -79,6 +88,15 @@ def test_in_memory_storage_adapter_persists_games_and_feedback() -> None:
     )
     assert storage.get_game(game.game_id) == game
     assert len(storage.list_games("dev-123")) == 1
+    persisted_user = storage.upsert_user(
+        UserProfile(
+            uid="dev-123",
+            email="tester@jodachess.local",
+            display_name="Tester",
+            is_admin=False,
+        )
+    )
+    assert persisted_user.latest_scores_5d == game.scores_5d
 
     storage.log_feedback_event(
         uid="dev-123",

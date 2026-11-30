@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.10] - 2026-11-30
+
+### Added
+- Implemented deterministic Post-Game 5D Skill Scorecard formulas and match telemetry extractor (`frontend/src/domain/scorecard5d.ts`) computing *Material Discipline*, *Tactical Vision*, *Calculation Depth*, *King Safety & Defense*, and *Tempo & Initiative* (`0–100`), overall score, strongest/focus dimensions, *Best Move*, *Biggest Turning Point*, and PGN for both Street Sparring and Curated Academy Etudes (`#20`).
+- Built accessible 5-axis SVG pentagon radar chart (`frontend/src/components/RadarChart5D.tsx`) and upgraded `ScorecardViewShell.tsx` with overall/strongest/focus badges, bilingual `EN`/`UK` toggle, Debrief Coach Recap (`REQ-COACH-006`), and live 5-second Post-Game Pulse submission (`POST /api/feedback/pulse`, `REQ-FDBK-002`) (`#20`).
+- Wired `PlayArenaShell.tsx`, `CoachCorner.tsx`, `App.tsx`, `ApiPort`, and `HttpApiAdapter` to persist completed sessions via `POST /api/games`, deep-link to `/scorecard/:gameId`, and update `UserProfile.latestScores5d` (`REQ-SCORE-003`) (`#20`).
+- Extended backend `UserProfile` (`latestScores5d`), `InMemoryStorageAdapter.save_game` profile updates, and `GET /api/games` endpoint (`backend/src/jodachess/`), plus Vitest (`scorecard5d.test.ts`, `ScorecardViewShell.test.tsx`), pytest, and 5-viewport Playwright E2E coverage (`scorecard-pulse.spec.ts`) (`#20`).
+
 ## [0.1.9] - 2026-11-30
 
 ### Added

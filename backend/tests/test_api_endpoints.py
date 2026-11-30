@@ -84,6 +84,16 @@ def test_games_and_feedback_admin_rbac_flow() -> None:
     assert get_res.status_code == 200
     assert get_res.json()["etudeId"] == "etude-1"
 
+    list_res = client.get("/api/games", headers=player_headers)
+    assert list_res.status_code == 200
+    listed = list_res.json()
+    assert len(listed) == 1
+    assert listed[0]["gameId"] == game_id
+
+    me_after_game = client.get("/api/me", headers=player_headers)
+    assert me_after_game.status_code == 200
+    assert me_after_game.json()["latestScores5d"] == game_req["scores5d"]
+
     missing_res = client.get("/api/games/non-existent-id", headers=player_headers)
     assert missing_res.status_code == 404
     assert missing_res.json()["error"] == "NotFoundError"
