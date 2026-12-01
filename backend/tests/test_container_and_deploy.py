@@ -186,6 +186,6 @@ def test_deploy_script_syntax_and_dry_run_europe_west1_guardrails() -> None:
     assert "--memory=512Mi" in out
     assert "--cpu=1" in out
     assert "--set-secrets=GEMINI_API_KEY=jodachess-gemini-api-key:latest" in out
-    assert "ADMIN_EMAILS=owner@example.com" in out
-    assert "admin2@example.com" in out
-    assert "APP_ENV=production@AUTH_PROVIDER=firebase" in out
+    unescaped = out.replace("\\", "")
+    assert "ADMIN_EMAILS=owner@example.com,admin2@example.com" in unescaped
+    assert "--set-env-vars=^|^APP_ENV=production|AUTH_PROVIDER=firebase" in unescaped

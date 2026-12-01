@@ -150,8 +150,8 @@ if [[ ! -f "${REPO_ROOT}/Dockerfile" ]]; then
   exit 1
 fi
 
-# Build Cloud Run --set-env-vars payload using '@' as delimiter so comma-separated
-# ADMIN_EMAILS / ALLOWED_EMAILS lists are preserved verbatim.
+# Build Cloud Run --set-env-vars payload using '|' as delimiter so both
+# comma-separated lists and '@' in ADMIN_EMAILS / ALLOWED_EMAILS are preserved.
 ENV_PAIRS=(
   "APP_ENV=production"
   "AUTH_PROVIDER=${AUTH_PROVIDER}"
@@ -180,7 +180,7 @@ if [[ -n "${ALLOWED_EMAILS}" ]]; then
   ENV_PAIRS+=("ALLOWED_EMAILS=${ALLOWED_EMAILS}")
 fi
 
-ENV_VARS_ARG="^@^$(IFS=@; echo "${ENV_PAIRS[*]}")"
+ENV_VARS_ARG="^|^$(IFS='|'; echo "${ENV_PAIRS[*]}")"
 
 DEPLOY_CMD=(
   gcloud run deploy "${SERVICE_NAME}"

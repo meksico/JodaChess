@@ -97,7 +97,7 @@ The script automatically:
 - Builds the multi-stage `Dockerfile` remotely via Cloud Build (compiling `frontend/dist` + Stockfish WASM and packaging the non-root Python 3.12 FastAPI runtime).
 - Deploys to **`europe-west1`** with `--min-instances=0`, `--max-instances=3`, `--memory=512Mi`, `--cpu=1`, `--port=8080`, and `--allow-unauthenticated` (API endpoints require verified Firebase ID JWTs).
 - Mounts `GEMINI_API_KEY` from Secret Manager (`jodachess-gemini-api-key:latest`).
-- Uses `@` delimiter escaping for `--set-env-vars` so comma-separated `ADMIN_EMAILS` / `ALLOWED_EMAILS` never split unexpectedly.
+- Uses `|` delimiter escaping (`^|^`) for `--set-env-vars` so both comma-separated lists and `@` in `ADMIN_EMAILS` / `ALLOWED_EMAILS` never split unexpectedly.
 - Runs post-deploy smoke checks against `GET /api/health` and `GET /api/auth/config`.
 
 ---
