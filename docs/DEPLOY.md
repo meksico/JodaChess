@@ -15,7 +15,7 @@ JodaChess is engineered to run a POC user-feedback study at **$0 / near-$0 per m
 | **Cloud Run** | `europe-west1` (Tier-1), `--min-instances=0`, `--max-instances=3`, `1 vCPU`, `512Mi` | Scales to zero when idle; Tier-1 free quota covers ~2M requests / 180k vCPU-sec / 360k GiB-sec per month |
 | **Cloud Firestore** | Native Mode in `europe-west1` (`(default)` database) | 1 GiB storage + 50k reads / 20k writes / 20k deletes per day free |
 | **Firebase Auth** | Google Sign-In provider | Unlimited free Google Sign-In authentications |
-| **Gemini Flash** | `gemini-2.5-flash` with selective trigger gating (`REQ-COACH-002`) | Skips routine player moves; falls back cleanly to deterministic bilingual templates if quota/key unavailable |
+| **Gemini Flash** | `gemini-3.5-flash-lite` with selective trigger gating (`REQ-COACH-002`) | Skips routine player moves; falls back cleanly to deterministic bilingual templates if quota/key unavailable |
 
 ---
 

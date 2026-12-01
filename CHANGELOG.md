@@ -2,6 +2,11 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.15] - 2026-12-01
+
+### Changed
+- Updated default `GEMINI_MODEL` from retired `gemini-2.5-flash` (which returned `HTTP 404` for new AI Studio projects) to pinned `gemini-3.5-flash-lite` (`~0.7s–1.0s` grounded EN/UK responses) in `backend/src/jodachess/config.py`, `backend/src/jodachess/adapters/gemini_coach.py`, `.env.example`, `scripts/deploy_cloud_run.sh`, `docs/DEPLOY.md`, and live Cloud Run service `jodachess-poc` (`europe-west1`).
+
 ## [0.1.14] - 2026-12-01
 
 ### Fixed

@@ -67,7 +67,7 @@ class Settings:
     storage_provider: str = "memory"
     coach_provider: str = "deterministic"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 8.0
     gemini_api_base_url: str = "https://generativelanguage.googleapis.com"
     google_cloud_project: str = ""
@@ -126,8 +126,8 @@ class Settings:
                 merged.get("COACH_PROVIDER", "deterministic").strip().lower() or "deterministic"
             ),
             gemini_api_key=merged.get("GEMINI_API_KEY", "").strip(),
-            gemini_model=merged.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-            or "gemini-2.5-flash",
+            gemini_model=merged.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+            or "gemini-3.5-flash-lite",
             gemini_timeout_seconds=_parse_positive_float(
                 merged.get("GEMINI_TIMEOUT_SECONDS", "8.0"),
                 8.0,

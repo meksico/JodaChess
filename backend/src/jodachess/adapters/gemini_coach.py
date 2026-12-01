@@ -178,7 +178,7 @@ class GeminiFlashCoachAdapter:
     def __init__(
         self,
         api_key: str,
-        model: str = "gemini-2.5-flash",
+        model: str = "gemini-3.5-flash-lite",
         timeout_seconds: float = 8.0,
         base_url: str = "https://generativelanguage.googleapis.com",
         transport: GeminiTransport | None = None,

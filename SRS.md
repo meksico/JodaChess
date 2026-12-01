@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.14
+**Version:** 0.1.15
 **Status:** Approved POC Baseline
 **Target Release:** v0.1.0 (POC)
 **Repository:** `meksico/JodaChess`
@@ -146,6 +146,7 @@
 | `0.1.12` | 2026-12-01 | Eugene + Antigravity | Story `#24`: Wired production Firebase Auth (Google Sign-In) and Cloud Firestore Native Mode persistence adapters (`REQ-INFRA-002`, `REQ-INFRA-003`): added `FirebaseAuthAdapter`/`FirebaseAdminTokenVerifier` (`backend/src/jodachess/adapters/firebase_auth.py`), `FirestoreStorageAdapter` (`backend/src/jodachess/adapters/firestore_storage.py`), shared domain analytics (`backend/src/jodachess/domain/feedback_analytics.py`), public `GET /api/auth/config` endpoint, SPA `AuthPort`/`RuntimeAuthAdapter`/`FirebaseAuthClient`/`DevAuthClient` (`frontend/src/ports/authPort.ts`, `frontend/src/adapters/firebaseAuthAdapter.ts`), upfront `SignInView.tsx` Google Sign-In gate with bearer-token wiring in `HttpApiAdapter`, mocked pytest (`test_firebase_and_firestore.py`), Vitest (`firebaseAuthAdapter.test.ts`, `SignInView.test.tsx`), and 5-viewport Playwright E2E (`auth-signin-gate.spec.ts`) with zero committed credentials. |
 | `0.1.13` | 2026-12-01 | Eugene + Antigravity | Story `#25`: Containerized the single-container Cloud Run monolith (`Dockerfile` multi-stage Node 22 + Python 3.12 non-root runtime, `.dockerignore`), added Cloud Run `$PORT` fallback (`backend/src/jodachess/config.py`) and explicit WASM/webmanifest MIME & `Cache-Control` SPA headers (`backend/src/jodachess/presentation/app.py`), created repeatable `europe-west1` deploy script (`scripts/deploy_cloud_run.sh` with `--min-instances=0`, `--max-instances=3`, Secret Manager mount, `--dry-run`, and smoke checks) and operator runbook (`docs/DEPLOY.md` with `$1`/`$5` budget alerts), and verified full production-build Playwright E2E + 9-viewport layout audit (`frontend/e2e/production-monolith.spec.ts`, `backend/tests/test_container_and_deploy.py`) (`REQ-INFRA-001`, `REQ-QA-002`). |
 | `0.1.14` | 2026-12-01 | Eugene + Antigravity | Bugfix `#26`: Deduplicated `@firebase/app`, `@firebase/auth`, `@firebase/component`, and `@firebase/util` in `frontend/vite.config.ts` (`resolve.dedupe`) to eliminate split `@firebase/app` component registries (`Component auth has not been registered yet`), hardened `FirebaseAuthClient` & `RuntimeAuthAdapter` with timeout + error recovery (`initError` in `AuthState`) so `SignInView` never stalls on `Restoring your Google session…`, gated `/api/me` on `authInitialized` in `App.tsx` to eliminate spurious cold-load `401` errors, and added regression unit tests (`REQ-INFRA-002`, `REQ-DIAG-001`). |
+| `0.1.15` | 2026-12-01 | Eugene + Antigravity | Switched default Gemini coach model from retired `gemini-2.5-flash` (`HTTP 404`) to pinned `gemini-3.5-flash-lite` across backend config (`config.py`, `gemini_coach.py`), `.env.example`, `scripts/deploy_cloud_run.sh`, `docs/DEPLOY.md`, and live Cloud Run `jodachess-poc` (`REQ-COACH-001`, `REQ-INFRA-001`). |
 
 ---
 

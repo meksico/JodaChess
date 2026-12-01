@@ -16,7 +16,7 @@ FIRESTORE_DATABASE="${FIRESTORE_DATABASE:-(default)}"
 AUTH_PROVIDER="${AUTH_PROVIDER:-firebase}"
 STORAGE_PROVIDER="${STORAGE_PROVIDER:-firestore}"
 COACH_PROVIDER="${COACH_PROVIDER:-gemini}"
-GEMINI_MODEL="${GEMINI_MODEL:-gemini-2.5-flash}"
+GEMINI_MODEL="${GEMINI_MODEL:-gemini-3.5-flash-lite}"
 GEMINI_SECRET_NAME="${GEMINI_SECRET_NAME:-jodachess-gemini-api-key}"
 
 FIREBASE_WEB_API_KEY="${FIREBASE_WEB_API_KEY:-}"
@@ -60,7 +60,7 @@ Optional Environment Variables:
   FIREBASE_AUTH_DOMAIN   Defaults to <FIREBASE_PROJECT_ID>.firebaseapp.com
   FIRESTORE_DATABASE     Defaults to (default)
   GEMINI_SECRET_NAME     Secret Manager name for GEMINI_API_KEY (default: jodachess-gemini-api-key)
-  GEMINI_MODEL           Defaults to gemini-2.5-flash
+  GEMINI_MODEL           Defaults to gemini-3.5-flash-lite
   ADMIN_EMAILS           Comma-separated admin emails unlocking /admin/feedback
   ALLOWED_EMAILS         Optional comma-separated tester email allowlist
   AUTH_PROVIDER          firebase (default) | dev
