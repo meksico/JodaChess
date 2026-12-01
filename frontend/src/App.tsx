@@ -59,6 +59,7 @@ export function App({
   const [visualAids, setVisualAids] = useState<VisualAidsState>(DEFAULT_VISUAL_AIDS);
   const [user, setUser] = useState<UserSession>(DEFAULT_USER);
   const [authState, setAuthState] = useState<AuthState>(() => auth.getState());
+  const [authInitialized, setAuthInitialized] = useState<boolean>(false);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [solvedEtudes, setSolvedEtudes] = useState<EtudeId[]>([]);
@@ -68,6 +69,8 @@ export function App({
   >({});
 
   const pendingRouteRef = useRef<AppRoute | null>(null);
+  const langRef = useRef<Lang>(lang);
+  langRef.current = lang;
   const isPortraitBlocked = useLandscapeGuard();
   const { toast, showToast, dismissToast } = useToast();
   const t = COPY[lang];
@@ -98,11 +101,21 @@ export function App({
       .then((initialState) => {
         if (active) {
           setAuthState(initialState);
+          setAuthInitialized(true);
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        // Refs #26: Never swallow auth initialization failures silently.
+        console.error('[JodaChess Auth] initialize() rejected:', err);
         if (active) {
-          setAuthState(auth.getState());
+          const fallback = auth.getState();
+          setAuthState(
+            fallback.status === 'loading'
+              ? { ...fallback, status: 'unauthenticated' }
+              : fallback,
+          );
+          setAuthError(err instanceof Error ? err.message : COPY[langRef.current].signinFailed);
+          setAuthInitialized(true);
         }
       });
     return () => {
@@ -126,6 +139,9 @@ export function App({
 
   // Sync user profile via /api/me whenever authenticated (upserts Firestore users/{uid})
   useEffect(() => {
+    if (!authInitialized) {
+      return;
+    }
     if (authState.provider === 'firebase' && authState.status !== 'authenticated') {
       return;
     }
@@ -165,6 +181,7 @@ export function App({
   }, [
     api,
     auth,
+    authInitialized,
     authState.identity?.uid,
     authState.provider,
     authState.status,
@@ -218,7 +235,10 @@ export function App({
       } else if (err instanceof AuthConfigurationError) {
         setAuthError(t.signinConfigMissing);
       } else {
-        setAuthError(t.signinFailed);
+        console.error('[JodaChess Auth] Google Sign-In failed:', err);
+        const detail =
+          err instanceof Error && err.message.trim() ? ` (${err.message.trim()})` : '';
+        setAuthError(`${t.signinFailed}${detail}`);
       }
     } finally {
       setIsSigningIn(false);
@@ -273,7 +293,7 @@ export function App({
           isLoadingSession={authState.provider === 'firebase' && authState.status === 'loading'}
           isSubmitting={isSigningIn}
           configMissing={authState.provider === 'firebase' && !authState.configReady}
-          errorMessage={authError}
+          errorMessage={authError ?? authState.initError ?? null}
           onToggleLang={handleToggleLang}
           onSignIn={() => void handleSignIn()}
         />

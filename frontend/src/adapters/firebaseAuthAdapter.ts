@@ -11,6 +11,32 @@ import {
 
 const DEFAULT_DEV_EMAIL = 'player@jodachess.local';
 const FIREBASE_APP_NAME = 'jodachess-web';
+const DEFAULT_AUTH_INIT_TIMEOUT_MS = 10_000;
+
+function formatErrorMessage(err: unknown): string {
+  if (err instanceof Error && err.message.trim()) {
+    return err.message.trim();
+  }
+  return String(err || 'Unknown Firebase Auth error');
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(() => {
+      reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        globalThis.clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        globalThis.clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
 
 export interface FirebaseUserLike {
   uid: string;
@@ -226,6 +252,7 @@ export class FirebaseAuthClient implements AuthPort {
   readonly provider: AuthProviderMode = 'firebase';
   private readonly config: FirebaseWebConfig;
   private readonly loadBridge: () => Promise<FirebaseSdkBridge>;
+  private readonly initTimeoutMs: number;
   private readonly listeners = new Set<(state: AuthState) => void>();
   private bridge: FirebaseSdkBridge | null = null;
   private authInstance: FirebaseAuthInstanceLike | null = null;
@@ -236,14 +263,17 @@ export class FirebaseAuthClient implements AuthPort {
     status: 'loading',
     identity: null,
     configReady: true,
+    initError: null,
   };
 
   constructor(
     config: FirebaseWebConfig,
     loadBridge: () => Promise<FirebaseSdkBridge> = createBrowserFirebaseSdkBridge,
+    initTimeoutMs = DEFAULT_AUTH_INIT_TIMEOUT_MS,
   ) {
     this.config = config;
     this.loadBridge = loadBridge;
+    this.initTimeoutMs = initTimeoutMs;
   }
 
   private emit(): void {
@@ -286,19 +316,65 @@ export class FirebaseAuthClient implements AuthPort {
   }
 
   private async performInitialize(): Promise<AuthState> {
-    const bridge = await this.loadBridge();
-    this.bridge = bridge;
-    const auth = await bridge.initAuth(this.config);
-    this.authInstance = auth;
+    let bridge: FirebaseSdkBridge;
+    let auth: FirebaseAuthInstanceLike;
+    try {
+      bridge = await this.loadBridge();
+      this.bridge = bridge;
+      auth = await bridge.initAuth(this.config);
+      this.authInstance = auth;
+    } catch (err) {
+      // Refs #26: Never leave Sign-In stuck in 'loading' when Firebase SDK init fails.
+      console.error('[JodaChess Auth] Firebase initialization failed:', err);
+      this.initPromise = null;
+      this.state = {
+        provider: 'firebase',
+        status: 'unauthenticated',
+        identity: null,
+        configReady: true,
+        initError: formatErrorMessage(err),
+      };
+      this.emit();
+      return this.state;
+    }
 
     try {
-      await bridge.getRedirectResult(auth);
+      await withTimeout(
+        bridge.getRedirectResult(auth),
+        this.initTimeoutMs,
+        'Firebase redirect check',
+      );
     } catch {
-      // Ignore benign redirect state errors on fresh load
+      // Ignore benign redirect state errors or slow third-party iframe checks on fresh load
     }
 
     return new Promise<AuthState>((resolve) => {
       let settled = false;
+      const settle = (nextState: AuthState) => {
+        if (!settled) {
+          settled = true;
+          globalThis.clearTimeout(timeoutId);
+          resolve(nextState);
+        }
+      };
+
+      const timeoutId = globalThis.setTimeout(() => {
+        if (!settled) {
+          console.warn(
+            `[JodaChess Auth] Initial session restore timed out after ${this.initTimeoutMs}ms; unlocking sign-in button.`,
+          );
+          this.state = {
+            provider: 'firebase',
+            status: 'unauthenticated',
+            identity: null,
+            configReady: true,
+            initError: null,
+          };
+          this.emit();
+          settle(this.state);
+        }
+      }, this.initTimeoutMs);
+
       this.unsubscribeTokenListener?.();
       this.unsubscribeTokenListener = bridge.onIdTokenChanged(auth, (fbUser) => {
         void (async () => {
@@ -310,6 +386,7 @@ export class FirebaseAuthClient implements AuthPort {
                 status: 'authenticated',
                 identity,
                 configReady: true,
+                initError: null,
               };
             } catch {
               this.state = {
@@ -317,6 +394,7 @@ export class FirebaseAuthClient implements AuthPort {
                 status: 'unauthenticated',
                 identity: null,
                 configReady: true,
+                initError: null,
               };
             }
           } else {
@@ -325,13 +403,11 @@ export class FirebaseAuthClient implements AuthPort {
               status: 'unauthenticated',
               identity: null,
               configReady: true,
+              initError: null,
             };
           }
           this.emit();
-          if (!settled) {
-            settled = true;
-            resolve(this.state);
-          }
+          settle(this.state);
         })();
       });
     });
@@ -357,7 +433,9 @@ export class FirebaseAuthClient implements AuthPort {
       await this.initialize();
     }
     if (!this.bridge || !this.authInstance) {
-      throw new AuthConfigurationError('Firebase Auth could not be initialized.');
+      throw new AuthConfigurationError(
+        this.state.initError ?? 'Firebase Auth could not be initialized.',
+      );
     }
 
     try {
@@ -368,6 +446,7 @@ export class FirebaseAuthClient implements AuthPort {
         status: 'authenticated',
         identity,
         configReady: true,
+        initError: null,
       };
       this.emit();
       return identity;
@@ -396,6 +475,7 @@ export class FirebaseAuthClient implements AuthPort {
       status: 'unauthenticated',
       identity: null,
       configReady: true,
+      initError: null,
     };
     this.emit();
   }
@@ -487,7 +567,20 @@ export class RuntimeAuthAdapter implements AuthPort {
     const fbClient = this.firebaseClientFactory(runtimeConfig.firebaseConfig);
     this.attachDelegate(fbClient);
     this.emit();
-    this.state = await fbClient.initialize();
+    try {
+      this.state = await fbClient.initialize();
+    } catch (err) {
+      // Refs #26: Guarantee recovery out of 'loading' state if delegate initialization rejects.
+      console.error('[JodaChess Auth] RuntimeAuthAdapter firebase init error:', err);
+      this.initPromise = null;
+      this.state = {
+        provider: 'firebase',
+        status: 'unauthenticated',
+        identity: null,
+        configReady: true,
+        initError: formatErrorMessage(err),
+      };
+    }
     this.emit();
     return this.state;
   }

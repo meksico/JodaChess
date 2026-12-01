@@ -26,6 +26,7 @@ export interface AuthState {
   status: AuthStatus;
   identity: AuthIdentity | null;
   configReady: boolean;
+  initError?: string | null;
 }
 
 export class AuthCancelledError extends Error {

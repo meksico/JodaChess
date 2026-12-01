@@ -192,6 +192,41 @@ describe('Firebase Auth & RuntimeAuthAdapter', () => {
     fetchSpy.mockRestore();
   });
 
+  it('recovers out of loading state with initError when Firebase SDK initAuth fails (Refs #26)', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { bridge } = createFakeFirebaseBridge(null);
+    vi.mocked(bridge.initAuth).mockRejectedValueOnce(
+      new Error('Component auth has not been registered yet'),
+    );
+
+    const client = new FirebaseAuthClient(SAMPLE_FIREBASE_CONFIG, async () => bridge, 50);
+    const failedState = await client.initialize();
+    expect(failedState.provider).toBe('firebase');
+    expect(failedState.status).toBe('unauthenticated');
+    expect(failedState.initError).toContain('Component auth has not been registered yet');
+    expect(errorSpy).toHaveBeenCalled();
+
+    // Retry succeeds cleanly once initAuth recovers
+    const recoveredState = await client.initialize();
+    expect(recoveredState.status).toBe('unauthenticated');
+    expect(recoveredState.initError).toBeNull();
+    errorSpy.mockRestore();
+  });
+
+  it('unlocks sign-in button if Firebase initial session restore times out (Refs #26)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { bridge } = createFakeFirebaseBridge(null);
+    vi.mocked(bridge.onIdTokenChanged).mockImplementation(() => () => undefined);
+
+    const client = new FirebaseAuthClient(SAMPLE_FIREBASE_CONFIG, async () => bridge, 25);
+    const timedOutState = await client.initialize();
+    expect(timedOutState.provider).toBe('firebase');
+    expect(timedOutState.status).toBe('unauthenticated');
+    expect(timedOutState.initError).toBeNull();
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
   it('DevAuthClient stays offline-ready for local development', async () => {
     const dev = new DevAuthClient('tester@jodachess.local');
     const state = await dev.initialize();

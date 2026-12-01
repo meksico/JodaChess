@@ -4,6 +4,11 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    // Refs #26: Force a single @firebase/app instance across dynamic firebase/* chunks
+    // so @firebase/auth registers its 'auth' component in the same registry as initializeApp().
+    dedupe: ['@firebase/app', '@firebase/auth', '@firebase/component', '@firebase/util'],
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

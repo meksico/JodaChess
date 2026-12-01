@@ -171,4 +171,20 @@ describe('Upfront Google Sign-In Gate (REQ-INFRA-002)', () => {
       /Відсутня конфігурація Firebase Web App/i,
     );
   });
+
+  it('surfaces Firebase initError alert, keeps Sign-In clickable, and avoids premature /api/me calls (Refs #26)', async () => {
+    const auth = createFakeFirebaseAuthPort({
+      status: 'unauthenticated',
+      initError: 'Component auth has not been registered yet',
+    });
+    const api = createStubApi();
+
+    render(<App auth={auth} api={api} />);
+
+    const alert = await screen.findByTestId('signin-error-alert');
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert).toHaveTextContent(/Component auth has not been registered yet/i);
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeEnabled();
+    expect(api.getMe).not.toHaveBeenCalled();
+  });
 });

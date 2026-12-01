@@ -2,6 +2,13 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.14] - 2026-12-01
+
+### Fixed
+- Resolved production Google Sign-In button hanging permanently disabled on `Restoring your Google session…` (`#26`): added `resolve.dedupe` for `@firebase/app`, `@firebase/auth`, `@firebase/component`, and `@firebase/util` in `frontend/vite.config.ts` so `firebase/app` and `firebase/auth` share a single component registry in Vite production bundles instead of throwing `Component auth has not been registered yet`.
+- Hardened `FirebaseAuthClient` and `RuntimeAuthAdapter` (`frontend/src/adapters/firebaseAuthAdapter.ts`, `frontend/src/ports/authPort.ts`) with error recovery (`initError` state + retryable `initPromise`) and a 10s initial-session timeout guard so `SignInView` never stalls indefinitely in `loading` state (`#26`).
+- Deferred initial `/api/me` fetch in `frontend/src/App.tsx` until `auth.initialize()` settles, eliminating spurious cold-load `401` console errors in Firebase Auth mode, surfaced `authState.initError` in `SignInView`'s `role="alert"` banner, and added Vitest regression coverage (`#26`).
+
 ## [0.1.13] - 2026-12-01
 
 ### Added
