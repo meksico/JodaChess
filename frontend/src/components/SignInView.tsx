@@ -1,3 +1,4 @@
+import type { AuthProviderMode } from '../ports/authPort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
 import type { Lang } from '../shared/types';
@@ -6,11 +7,29 @@ import { APP_VERSION } from '../shared/version';
 interface SignInViewProps {
   t: CopyDictionary;
   lang: Lang;
+  authProvider?: AuthProviderMode;
+  isLoadingSession?: boolean;
+  isSubmitting?: boolean;
+  configMissing?: boolean;
+  errorMessage?: string | null;
   onToggleLang: () => void;
   onSignIn: () => void;
 }
 
-export function SignInView({ t, lang, onToggleLang, onSignIn }: SignInViewProps) {
+export function SignInView({
+  t,
+  lang,
+  authProvider = 'dev',
+  isLoadingSession = false,
+  isSubmitting = false,
+  configMissing = false,
+  errorMessage = null,
+  onToggleLang,
+  onSignIn,
+}: SignInViewProps) {
+  const buttonDisabled = isLoadingSession || isSubmitting || configMissing;
+  const activeAlert = configMissing ? t.signinConfigMissing : errorMessage;
+
   return (
     <main
       id={ANCHORS.signinView}
@@ -19,9 +38,11 @@ export function SignInView({ t, lang, onToggleLang, onSignIn }: SignInViewProps)
     >
       <div className="grid w-full max-w-3xl grid-cols-1 items-center gap-4 sm:grid-cols-[1.15fr_0.85fr] sm:gap-6">
         <div className="min-w-0 space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">
             <span>♟️ JodaChess</span>
             <span>v{APP_VERSION}</span>
+            <span className="text-slate-400">·</span>
+            <span data-testid="signin-provider-badge">{t.signinModeBadge[authProvider]}</span>
           </div>
           <h1 className="text-[clamp(1.05rem,2.5vw,1.65rem)] font-extrabold leading-tight text-slate-50">
             {t.signinHeading}
@@ -60,13 +81,30 @@ export function SignInView({ t, lang, onToggleLang, onSignIn }: SignInViewProps)
           <button
             type="button"
             onClick={onSignIn}
-            className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-900 shadow-md hover:bg-slate-100"
+            disabled={buttonDisabled}
+            aria-busy={isLoadingSession || isSubmitting}
+            className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-900 shadow-md hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span aria-hidden="true" className="text-sm font-black text-sky-600">
               G
             </span>
-            <span>{t.googleLabel}</span>
+            <span>
+              {isLoadingSession
+                ? t.signinLoading
+                : isSubmitting
+                  ? t.signinSubmitting
+                  : t.googleLabel}
+            </span>
           </button>
+          {activeAlert ? (
+            <p
+              role="alert"
+              data-testid="signin-error-alert"
+              className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-2.5 py-1.5 text-[11px] leading-snug text-rose-200"
+            >
+              {activeAlert}
+            </p>
+          ) : null}
           <p className="text-center text-[11px] text-slate-400">{t.signinQuota}</p>
         </section>
       </div>

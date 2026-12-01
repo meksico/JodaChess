@@ -37,6 +37,8 @@ def test_health_endpoint_exposes_runtime_diagnostics(tmp_path: Path) -> None:
     assert data["dependencies"]["pydantic"]["available"] is True
     assert data["dependencies"]["uvicorn"]["available"] is True
     assert data["dependencies"]["httpx"]["available"] is True
+    assert data["dependencies"]["firebase-admin"]["available"] is True
+    assert data["dependencies"]["google-cloud-firestore"]["available"] is True
     assert data["workspace"] == str(tmp_path.resolve())
     assert data["timestamp"].endswith("Z")
 

@@ -72,6 +72,25 @@ class HealthResponse(_CamelModel):
     timestamp: str
 
 
+class FirebaseWebConfig(_CamelModel):
+    """Public Firebase Web SDK config exposed to the SPA for Google Sign-In."""
+
+    api_key: str = Field(alias="apiKey")
+    auth_domain: str = Field(alias="authDomain")
+    project_id: str = Field(alias="projectId")
+    app_id: str | None = Field(default=None, alias="appId")
+
+
+class AuthConfigResponse(_CamelModel):
+    """Public runtime auth provider settings for SPA boot."""
+
+    auth_provider: Literal["dev", "firebase"] = Field(alias="authProvider")
+    firebase_config: FirebaseWebConfig | None = Field(
+        default=None,
+        alias="firebaseConfig",
+    )
+
+
 class ErrorResponse(_CamelModel):
     """Structured error payload with optional full traceback in non-prod."""
 

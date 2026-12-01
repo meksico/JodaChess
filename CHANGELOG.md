@@ -2,6 +2,15 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.12] - 2026-12-01
+
+### Added
+- Implemented server-side Firebase ID JWT authentication adapter (`backend/src/jodachess/adapters/firebase_auth.py`) with `FirebaseAdminTokenVerifier`, verified-email & `ALLOWED_EMAILS`/`ADMIN_EMAILS` RBAC enforcement, token redaction, and strict rejection of local dev headers when `AUTH_PROVIDER=firebase` (`#24`).
+- Implemented Cloud Firestore Native Mode persistence adapter (`backend/src/jodachess/adapters/firestore_storage.py`) persisting `users`, `games`, `feedback_events`, and `pulses`, plus shared `build_admin_feedback_response` domain analytics (`backend/src/jodachess/domain/feedback_analytics.py`) and DI wiring (`dependencies.py`, `config.py`, `diagnostics.py`, `pyproject.toml`, `.env.example`) (`#24`).
+- Added public `GET /api/auth/config` endpoint exposing runtime `authProvider` (`dev` | `firebase`) and non-secret Firebase Web SDK config (`FirebaseWebConfig`, `AuthConfigResponse`) (`#24`).
+- Built frontend `AuthPort` (`frontend/src/ports/authPort.ts`), `RuntimeAuthAdapter`, `FirebaseAuthClient` (Google popup with redirect fallback + `onIdTokenChanged` live token refresh), and `DevAuthClient` (`frontend/src/adapters/firebaseAuthAdapter.ts`), wired bearer tokens into `HttpApiAdapter`, and upgraded `SignInView.tsx` + `App.tsx` for upfront Firebase Sign-In Gate and seamless local dev mode (`#24`).
+- Added mocked SDK unit & integration tests (`backend/tests/test_firebase_and_firestore.py`, `frontend/src/adapters/firebaseAuthAdapter.test.ts`, `frontend/src/components/SignInView.test.tsx`) and 5-viewport Playwright E2E coverage (`frontend/e2e/auth-signin-gate.spec.ts`) with zero committed credentials (`#24`).
+
 ## [0.1.11] - 2026-11-30
 
 ### Added

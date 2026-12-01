@@ -34,11 +34,11 @@
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
 1. **Active Target (`READY` — Next Up):**
-   - [`#24`](https://github.com/meksico/JodaChess/issues/24) — **`[STORY]` Wire Firebase Auth (Google Sign-In) & Cloud Firestore Native Persistence Adapters** (`5 SP`, `P1`)
-2. **Queued (`BACKLOG`):**
    - [`#25`](https://github.com/meksico/JodaChess/issues/25) — **`[STORY]` Containerize Cloud Run Monolith, Configure `europe-west1` Deploy & Run Multi-Viewport E2E** (`5 SP`, `P1`)
+2. **Queued (`BACKLOG`):**
+   - *(None — `#25` completes the `v0.1.0` POC Milestone!)*
 3. **Last Completed (`DONE`):**
-   - [`#21`](https://github.com/meksico/JodaChess/issues/21) — **`[STORY]` Build Admin Feedback & Game Transcript Review Dashboard** (`3 SP`, `P1`)
+   - [`#24`](https://github.com/meksico/JodaChess/issues/24) — **`[STORY]` Wire Firebase Auth (Google Sign-In) & Cloud Firestore Native Persistence Adapters** (`5 SP`, `P1`)
 
 ---
 
@@ -46,7 +46,7 @@
 
 | Milestone | Scope | Target Outcome | Total SP | Completed SP |
 | --- | --- | --- | --- | --- |
-| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 55 |
+| `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 60 |
 
 ---
 
@@ -75,10 +75,10 @@
 | [`#19`](https://github.com/meksico/JodaChess/issues/19) | **[FEAT] Deterministic 5D Skill Scorecard & Admin Feedback Dashboard** *(Parent: #15)* | Feature | P1 - High | Σ 8 | DONE | — | v0.1.0 |
 | [`#20`](https://github.com/meksico/JodaChess/issues/20) | Implement Deterministic Post-Game 5D Scorecard, Highlight Move & 5s Feedback Pulse *(Parent: #19)* | Story | P1 - High | 5 | DONE | — | v0.1.0 |
 | [`#21`](https://github.com/meksico/JodaChess/issues/21) | Build Admin Feedback & Game Transcript Review Dashboard *(Parent: #19)* | Story | P1 - High | 3 | DONE | — | v0.1.0 |
-| [`#22`](https://github.com/meksico/JodaChess/issues/22) | **[EPIC] Google Cloud Free-Tier Deployment & E2E Production Readiness** | Epic | P1 - High | Σ 10 | BACKLOG | — | v0.1.0 |
-| [`#23`](https://github.com/meksico/JodaChess/issues/23) | **[FEAT] Firebase Auth, Firestore Persistence & Cloud Run Deployment** *(Parent: #22)* | Feature | P1 - High | Σ 10 | BACKLOG | — | v0.1.0 |
-| [`#24`](https://github.com/meksico/JodaChess/issues/24) | Wire Firebase Auth (Google Sign-In) & Cloud Firestore Native Persistence Adapters *(Parent: #23)* | Story | P1 - High | 5 | READY | — | v0.1.0 |
-| [`#25`](https://github.com/meksico/JodaChess/issues/25) | Containerize Cloud Run Monolith, Configure `europe-west1` Deploy & Run Multi-Viewport E2E *(Parent: #23)* | Story | P1 - High | 5 | BACKLOG | — | v0.1.0 |
+| [`#22`](https://github.com/meksico/JodaChess/issues/22) | **[EPIC] Google Cloud Free-Tier Deployment & E2E Production Readiness** | Epic | P1 - High | Σ 10 | IN PROGRESS | — | v0.1.0 |
+| [`#23`](https://github.com/meksico/JodaChess/issues/23) | **[FEAT] Firebase Auth, Firestore Persistence & Cloud Run Deployment** *(Parent: #22)* | Feature | P1 - High | Σ 10 | IN PROGRESS | — | v0.1.0 |
+| [`#24`](https://github.com/meksico/JodaChess/issues/24) | Wire Firebase Auth (Google Sign-In) & Cloud Firestore Native Persistence Adapters *(Parent: #23)* | Story | P1 - High | 5 | DONE | — | v0.1.0 |
+| [`#25`](https://github.com/meksico/JodaChess/issues/25) | Containerize Cloud Run Monolith, Configure `europe-west1` Deploy & Run Multi-Viewport E2E *(Parent: #23)* | Story | P1 - High | 5 | READY | — | v0.1.0 |
 
 ---
 

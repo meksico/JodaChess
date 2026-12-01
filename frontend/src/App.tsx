@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { defaultAuthAdapter } from './adapters/firebaseAuthAdapter';
 import { defaultApiAdapter } from './adapters/httpApiAdapter';
 import { AdminFeedbackShell } from './components/AdminFeedbackShell';
 import { PlayArenaShell } from './components/PlayArenaShell';
@@ -9,10 +10,21 @@ import { ToastBanner } from './components/ToastBanner';
 import { useAppRouter } from './hooks/useAppRouter';
 import { useLandscapeGuard } from './hooks/useLandscapeGuard';
 import { useToast } from './hooks/useToast';
-import type { ApiPort } from './ports/apiPort';
+import { AuthForbiddenError, AuthUnauthorizedError, type ApiPort } from './ports/apiPort';
+import {
+  AuthCancelledError,
+  AuthConfigurationError,
+  type AuthPort,
+  type AuthState,
+} from './ports/authPort';
 import type { ChessEnginePort } from './ports/chessEnginePort';
 import { COPY } from './shared/i18n';
-import { DEFAULT_PLAY_ROUTE, type EtudeId, type RouteNoticeKey } from './shared/routes';
+import {
+  DEFAULT_PLAY_ROUTE,
+  type AppRoute,
+  type EtudeId,
+  type RouteNoticeKey,
+} from './shared/routes';
 import {
   DEFAULT_VISUAL_AIDS,
   type DebriefNote,
@@ -26,6 +38,7 @@ import {
 
 interface AppProps {
   api?: ApiPort;
+  auth?: AuthPort;
   engine?: ChessEnginePort;
 }
 
@@ -36,37 +49,28 @@ const DEFAULT_USER: UserSession = {
   isAdmin: true,
 };
 
-export function App({ api = defaultApiAdapter, engine }: AppProps) {
+export function App({
+  api = defaultApiAdapter,
+  auth = defaultAuthAdapter,
+  engine,
+}: AppProps) {
   const [lang, setLang] = useState<Lang>('en');
   const [persona, setPersona] = useState<Persona>('academy');
   const [visualAids, setVisualAids] = useState<VisualAidsState>(DEFAULT_VISUAL_AIDS);
   const [user, setUser] = useState<UserSession>(DEFAULT_USER);
+  const [authState, setAuthState] = useState<AuthState>(() => auth.getState());
+  const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [solvedEtudes, setSolvedEtudes] = useState<EtudeId[]>([]);
   const [lastSavedGameId, setLastSavedGameId] = useState<string | null>(null);
   const [debriefNotesByGameId, setDebriefNotesByGameId] = useState<
     Record<string, readonly DebriefNote[]>
   >({});
 
+  const pendingRouteRef = useRef<AppRoute | null>(null);
   const isPortraitBlocked = useLandscapeGuard();
   const { toast, showToast, dismissToast } = useToast();
   const t = COPY[lang];
-
-  useEffect(() => {
-    let active = true;
-    void api
-      .getMe()
-      .then((loadedUser) => {
-        if (active) {
-          setUser(loadedUser);
-        }
-      })
-      .catch(() => {
-        // Keep local fallback session when offline
-      });
-    return () => {
-      active = false;
-    };
-  }, [api]);
 
   const handleEtudeSolved = useCallback((id: EtudeId) => {
     setSolvedEtudes((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -80,6 +84,95 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
   );
 
   const { route, navigate } = useAppRouter(handleRouteNotice);
+
+  // Initialize AuthPort and subscribe to auth state / ID-token transitions
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = auth.subscribe((nextState) => {
+      if (active) {
+        setAuthState(nextState);
+      }
+    });
+    void auth
+      .initialize()
+      .then((initialState) => {
+        if (active) {
+          setAuthState(initialState);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAuthState(auth.getState());
+        }
+      });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [auth]);
+
+  // Enforce upfront Google Sign-In gate when AUTH_PROVIDER=firebase
+  const requiresFirebaseGate =
+    authState.provider === 'firebase' && authState.status !== 'authenticated';
+
+  useEffect(() => {
+    if (authState.provider === 'firebase' && authState.status === 'unauthenticated') {
+      if (route.name !== 'signin') {
+        pendingRouteRef.current = route;
+        navigate({ name: 'signin' }, { replace: true });
+      }
+    }
+  }, [authState.provider, authState.status, navigate, route]);
+
+  // Sync user profile via /api/me whenever authenticated (upserts Firestore users/{uid})
+  useEffect(() => {
+    if (authState.provider === 'firebase' && authState.status !== 'authenticated') {
+      return;
+    }
+    let active = true;
+    void api
+      .getMe()
+      .then((loadedUser) => {
+        if (!active) {
+          return;
+        }
+        setUser(loadedUser);
+        setAuthError(null);
+        if (authState.provider === 'firebase' && route.name === 'signin' && !isSigningIn) {
+          const target = pendingRouteRef.current ?? DEFAULT_PLAY_ROUTE;
+          pendingRouteRef.current = null;
+          navigate(target, { replace: true });
+        }
+      })
+      .catch((err: unknown) => {
+        if (!active) {
+          return;
+        }
+        if (err instanceof AuthForbiddenError) {
+          setAuthError(COPY[lang].signinNotAllowed);
+          void auth.signOut();
+          navigate({ name: 'signin' }, { replace: true });
+          return;
+        }
+        if (err instanceof AuthUnauthorizedError && authState.provider === 'firebase') {
+          void auth.signOut();
+          navigate({ name: 'signin' }, { replace: true });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    api,
+    auth,
+    authState.identity?.uid,
+    authState.provider,
+    authState.status,
+    isSigningIn,
+    lang,
+    navigate,
+    route.name,
+  ]);
 
   const handleToggleLang = () => {
     const nextLang: Lang = lang === 'en' ? 'uk' : 'en';
@@ -102,13 +195,41 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
   };
 
   const handleSignIn = async () => {
-    const loadedUser = await api.getMe();
-    setUser(loadedUser);
-    showToast(t.toasts.signedIn, 'success');
-    navigate(DEFAULT_PLAY_ROUTE);
+    setAuthError(null);
+    setIsSigningIn(true);
+    try {
+      await auth.signInWithGoogle();
+      const loadedUser = await api.getMe();
+      setUser(loadedUser);
+      const toastMsg =
+        auth.provider === 'firebase'
+          ? t.toasts.signedInGoogle(loadedUser.email)
+          : t.toasts.signedIn;
+      showToast(toastMsg, 'success');
+      const target = pendingRouteRef.current ?? DEFAULT_PLAY_ROUTE;
+      pendingRouteRef.current = null;
+      navigate(target);
+    } catch (err: unknown) {
+      if (err instanceof AuthCancelledError) {
+        showToast(t.signinCancelled, 'info');
+      } else if (err instanceof AuthForbiddenError) {
+        setAuthError(t.signinNotAllowed);
+        await auth.signOut();
+      } else if (err instanceof AuthConfigurationError) {
+        setAuthError(t.signinConfigMissing);
+      } else {
+        setAuthError(t.signinFailed);
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
   };
 
   const handleSignOut = () => {
+    setAuthError(null);
+    pendingRouteRef.current = null;
+    void auth.signOut();
+    setUser(DEFAULT_USER);
     showToast(t.toasts.signedOut, 'info');
     navigate({ name: 'signin' });
   };
@@ -144,10 +265,15 @@ export function App({ api = defaultApiAdapter, engine }: AppProps) {
     <>
       {isPortraitBlocked ? (
         <PortraitGuard t={t} lang={lang} onToggleLang={handleToggleLang} />
-      ) : route.name === 'signin' ? (
+      ) : requiresFirebaseGate || route.name === 'signin' ? (
         <SignInView
           t={t}
           lang={lang}
+          authProvider={authState.provider}
+          isLoadingSession={authState.provider === 'firebase' && authState.status === 'loading'}
+          isSubmitting={isSigningIn}
+          configMissing={authState.provider === 'firebase' && !authState.configReady}
+          errorMessage={authError}
           onToggleLang={handleToggleLang}
           onSignIn={() => void handleSignIn()}
         />

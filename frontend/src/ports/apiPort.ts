@@ -13,6 +13,24 @@ import type {
   UserSession,
 } from '../shared/types';
 
+export class AuthUnauthorizedError extends Error {
+  readonly status = 401;
+
+  constructor(message = 'Authentication required. Please sign in with Google.') {
+    super(message);
+    this.name = 'AuthUnauthorizedError';
+  }
+}
+
+export class AuthForbiddenError extends Error {
+  readonly status = 403;
+
+  constructor(message = 'Your account does not have access to JodaChess.') {
+    super(message);
+    this.name = 'AuthForbiddenError';
+  }
+}
+
 export class AdminForbiddenError extends Error {
   readonly status = 403;
 

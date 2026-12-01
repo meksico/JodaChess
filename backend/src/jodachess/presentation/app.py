@@ -26,6 +26,7 @@ from jodachess.domain.models import (
     APP_VERSION,
     AdminFeedbackFilter,
     AdminFeedbackResponse,
+    AuthConfigResponse,
     CoachCommentRequest,
     CoachCommentResponse,
     ErrorResponse,
@@ -33,6 +34,7 @@ from jodachess.domain.models import (
     FeedbackPulseResponse,
     FeedbackReactionRequest,
     FeedbackReactionResponse,
+    FirebaseWebConfig,
     GameCreateRequest,
     GameCreateResponse,
     GameRecord,
@@ -182,6 +184,34 @@ def _register_api_routes(app: FastAPI) -> None:
         return build_health_response(container.settings)
 
     @app.get(
+        "/api/auth/config",
+        response_model=AuthConfigResponse,
+        response_model_by_alias=True,
+        tags=["auth"],
+    )
+    def get_auth_config(
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> AuthConfigResponse:
+        """Expose public runtime auth mode and Firebase web config for SPA sign-in."""
+        settings = container.settings
+        if settings.auth_provider != "firebase":
+            return AuthConfigResponse(auth_provider="dev", firebase_config=None)
+
+        project_id = settings.resolved_firebase_project_id
+        firebase_config: FirebaseWebConfig | None = None
+        if settings.firebase_web_api_key and project_id:
+            firebase_config = FirebaseWebConfig(
+                api_key=settings.firebase_web_api_key,
+                auth_domain=settings.resolved_firebase_auth_domain,
+                project_id=project_id,
+                app_id=settings.firebase_app_id or None,
+            )
+        return AuthConfigResponse(
+            auth_provider="firebase",
+            firebase_config=firebase_config,
+        )
+
+    @app.get(
         "/api/me",
         response_model=UserProfile,
         response_model_by_alias=True,
@@ -244,13 +274,15 @@ def _register_api_routes(app: FastAPI) -> None:
     )
     def get_game(
         game_id: str,
-        _: Annotated[UserProfile, Depends(_get_current_user)],
+        user: Annotated[UserProfile, Depends(_get_current_user)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> GameRecord:
         """Retrieve a saved game record for deep-linked scorecard views."""
         record = container.storage.get_game(game_id)
         if record is None:
             raise NotFoundError(f"Game '{game_id}' was not found.")
+        if record.uid != user.uid and not user.is_admin:
+            raise ForbiddenError("You do not have permission to view this game.")
         return record
 
     @app.post(
@@ -329,18 +361,27 @@ def _register_spa_fallback(app: FastAPI, static_dir: Path | None) -> None:
         return FileResponse(index_file)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    container: AppContainer | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application instance."""
-    resolved_settings = settings if settings is not None else Settings.from_env()
+    resolved_settings = (
+        container.settings
+        if container is not None
+        else (settings if settings is not None else Settings.from_env())
+    )
     logger = configure_logging()
-    container = build_container(resolved_settings)
+    resolved_container = (
+        container if container is not None else build_container(resolved_settings)
+    )
 
     app = FastAPI(
         title="JodaChess API",
         version=APP_VERSION,
         description="Neuro-Symbolic Open-Mind AI Chess Coach backend",
     )
-    app.state.container = container
+    app.state.container = resolved_container
 
     _register_exception_handlers(app, resolved_settings, logger)
     _register_api_routes(app)

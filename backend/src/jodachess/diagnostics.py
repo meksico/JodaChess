@@ -24,6 +24,7 @@ DEFAULT_PROBED_PACKAGES: tuple[str, ...] = (
     "httpx",
     "google-genai",
     "firebase-admin",
+    "google-cloud-firestore",
 )
 
 

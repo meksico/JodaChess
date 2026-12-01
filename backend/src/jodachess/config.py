@@ -73,10 +73,27 @@ class Settings:
     google_cloud_project: str = ""
     google_cloud_region: str = "europe-west1"
     firebase_project_id: str = ""
+    firestore_database: str = "(default)"
+    firebase_web_api_key: str = ""
+    firebase_auth_domain: str = ""
+    firebase_app_id: str = ""
     admin_emails: frozenset[str] = frozenset()
     allowed_emails: frozenset[str] = frozenset()
     workspace_dir: Path = field(default_factory=Path.cwd)
     static_dir: Path | None = None
+
+    @property
+    def resolved_firebase_project_id(self) -> str:
+        """Resolve Firebase/GCP project ID from FIREBASE_PROJECT_ID or GOOGLE_CLOUD_PROJECT."""
+        return self.firebase_project_id or self.google_cloud_project
+
+    @property
+    def resolved_firebase_auth_domain(self) -> str:
+        """Resolve Firebase Auth domain with <project>.firebaseapp.com fallback."""
+        if self.firebase_auth_domain:
+            return self.firebase_auth_domain
+        project_id = self.resolved_firebase_project_id
+        return f"{project_id}.firebaseapp.com" if project_id else ""
 
     @classmethod
     def from_env(
@@ -127,6 +144,12 @@ class Settings:
                 merged.get("GOOGLE_CLOUD_REGION", "europe-west1").strip() or "europe-west1"
             ),
             firebase_project_id=merged.get("FIREBASE_PROJECT_ID", "").strip(),
+            firestore_database=(
+                merged.get("FIRESTORE_DATABASE", "(default)").strip() or "(default)"
+            ),
+            firebase_web_api_key=merged.get("FIREBASE_WEB_API_KEY", "").strip(),
+            firebase_auth_domain=merged.get("FIREBASE_AUTH_DOMAIN", "").strip(),
+            firebase_app_id=merged.get("FIREBASE_APP_ID", "").strip(),
             admin_emails=_parse_email_set(merged.get("ADMIN_EMAILS", "")),
             allowed_emails=_parse_email_set(merged.get("ALLOWED_EMAILS", "")),
             workspace_dir=workspace,

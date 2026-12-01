@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.11`)
+# Architecture — JodaChess (`v0.1.12`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -94,7 +94,8 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 - `pulses/{pulseId}`: `uid`, `gameId`, `rating` (`too_easy|just_right|brain_fried`), `note`, `createdAt`
 
 ### FastAPI Endpoints & Payload Contracts
-- `GET /api/health` → `{ "status": "ok", "version": "0.1.2", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev", "storage": "memory", "coach": "deterministic" }, "dependencies": { "fastapi": { "available": true, "version": "..." } }, "workspace": "...", "timestamp": "..." }`
+- `GET /api/health` → `{ "status": "ok", "version": "0.1.12", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev|firebase", "storage": "memory|firestore", "coach": "deterministic|gemini" }, "dependencies": { "fastapi": { "available": true, "version": "..." }, "firebase_admin": { ... }, "google.cloud.firestore": { ... } }, "workspace": "...", "timestamp": "..." }`
+- `GET /api/auth/config` *(public)* → `{ "authProvider": "dev|firebase", "firebaseConfig": { "apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..." } | null }`
 - `GET /api/me` → `{ "uid": "...", "email": "...", "displayName": "...", "isAdmin": false, "preferredLang": "en", "preferredPersona": "academy", "latestScores5d": { "material": 84, "tactics": 72, "calculation": 61, "kingSafety": 78, "tempo": 68 } | null }`
 - `POST /api/coach/comment`
   - Request: `{ "fen": "...", "moveSan": "Nf3xe5", "actor": "player|ai", "trigger": "ai_move|blunder|missed|brilliant|hint|why|simpler|routine", "persona": "academy|hustler", "lang": "en|uk", "level": 1, "tacticalFacts": { "materialBalance": -1, "cpDelta": -320, "hangingSquares": ["e5"], "attackerDefender": { "square": "e5", "attackers": 1, "defenders": 1 }, "bestMove": "f3g5", "bestMoveSan": "Nf3-g5", "bestMoveCpGap": 0, "capturedValue": 0, "motif": null, "allowsMateIn1": false, "forkTargets": [], "hangingPieceMaxValue": 3, "arrows": [{"from": "c6", "to": "e5", "color": "red"}] } }`

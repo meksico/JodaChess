@@ -28,7 +28,14 @@ export interface CopyDictionary {
   signinBullets: readonly string[];
   signinCardTitle: string;
   googleLabel: string;
+  signinSubmitting: string;
+  signinLoading: string;
+  signinConfigMissing: string;
+  signinNotAllowed: string;
+  signinFailed: string;
+  signinCancelled: string;
   signinQuota: string;
+  signinModeBadge: Record<'dev' | 'firebase', string>;
   playArenaAria: string;
   scenarioAria: string;
   sparringOption: string;
@@ -189,6 +196,7 @@ export interface CopyDictionary {
   etudes: Record<EtudeId, EtudeMeta>;
   toasts: {
     signedIn: string;
+    signedInGoogle: (email: string) => string;
     signedOut: string;
     aidToggled: (label: string, enabled: boolean) => string;
     langSwitched: string;
@@ -242,7 +250,19 @@ export const COPY: Record<Lang, CopyDictionary> = {
     ],
     signinCardTitle: 'Tester Sign-In (v0.1 POC)',
     googleLabel: 'Continue with Google',
+    signinSubmitting: 'Signing in with Google…',
+    signinLoading: 'Restoring your Google session…',
+    signinConfigMissing:
+      'Firebase Web App config is missing. Set FIREBASE_WEB_API_KEY and FIREBASE_PROJECT_ID.',
+    signinNotAllowed:
+      'This Google account is not on the POC allowlist (ALLOWED_EMAILS). Please try another account.',
+    signinFailed: 'Google Sign-In failed. Please try again.',
+    signinCancelled: 'Google Sign-In was cancelled.',
     signinQuota: 'Free POC access · Saves your 5D progress & feedback',
+    signinModeBadge: {
+      dev: 'Offline Dev Mode',
+      firebase: 'Google Auth · Cloud Firestore',
+    },
     playArenaAria: 'Play Arena',
     scenarioAria: 'Select Mode or Etude',
     sparringOption: 'Mode B: Street Sparring (Standard)',
@@ -588,6 +608,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
     },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
+      signedInGoogle: (email) => `Signed in with Google as ${email}.`,
       signedOut: 'Signed out to Sign-In Gate.',
       aidToggled: (label, enabled) => `${label}: ${enabled ? 'ON' : 'OFF'}`,
       langSwitched: 'Interface switched to English (EN).',
@@ -649,7 +670,19 @@ export const COPY: Record<Lang, CopyDictionary> = {
     ],
     signinCardTitle: 'Вхід тестера (v0.1 POC)',
     googleLabel: 'Продовжити з Google',
+    signinSubmitting: 'Вхід через Google…',
+    signinLoading: 'Відновлення сесії Google…',
+    signinConfigMissing:
+      'Відсутня конфігурація Firebase Web App. Задайте FIREBASE_WEB_API_KEY та FIREBASE_PROJECT_ID.',
+    signinNotAllowed:
+      'Цей Google-акаунт не входить до списку доступу (ALLOWED_EMAILS). Спробуйте інший акаунт.',
+    signinFailed: 'Не вдалося увійти через Google. Спробуйте ще раз.',
+    signinCancelled: 'Вхід через Google скасовано.',
     signinQuota: 'Безкоштовний POC-доступ · Зберігає 5D прогрес і відгуки',
+    signinModeBadge: {
+      dev: 'Локальний офлайн-режим',
+      firebase: 'Google Auth · Cloud Firestore',
+    },
     playArenaAria: 'Ігрова арена',
     scenarioAria: 'Обрати режим або етюд',
     sparringOption: 'Режим B: Вуличний спаринг (Стандарт)',
@@ -995,6 +1028,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
     },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
+      signedInGoogle: (email) => `Вхід через Google виконано: ${email}.`,
       signedOut: 'Вихід виконано на екран входу.',
       aidToggled: (label, enabled) => `${label}: ${enabled ? 'УВІМК' : 'ВИМК'}`,
       langSwitched: 'Мову інтерфейсу змінено на українську (UK).',

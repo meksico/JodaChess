@@ -1,4 +1,11 @@
-import { AdminForbiddenError, type ApiPort } from '../ports/apiPort';
+import {
+  AdminForbiddenError,
+  AuthForbiddenError,
+  AuthUnauthorizedError,
+  type ApiPort,
+} from '../ports/apiPort';
+import type { AuthPort } from '../ports/authPort';
+import { defaultAuthAdapter } from './firebaseAuthAdapter';
 import type { AdminFilter } from '../shared/routes';
 import type {
   AdminFeedbackData,
@@ -264,27 +271,81 @@ function buildOfflineCoachFallback(payload: CoachCommentRequest): CoachCommentRe
 }
 export class HttpApiAdapter implements ApiPort {
   private readonly devEmail: string;
+  private readonly auth?: AuthPort;
   private readonly localGames = new Map<string, GameSummary>();
 
-  constructor(devEmail = 'player@jodachess.local') {
+  constructor(devEmail = 'player@jodachess.local', auth?: AuthPort) {
     this.devEmail = devEmail;
+    this.auth = auth;
   }
 
-  private buildHeaders(): HeadersInit {
-    return {
-      Authorization: `Bearer dev:${this.devEmail}`,
+  private async buildHeaders(forceRefresh = false): Promise<HeadersInit> {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
+    if (this.auth) {
+      const token = await this.auth.getAccessToken(forceRefresh);
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      } else if (this.auth.provider === 'dev') {
+        headers.Authorization = `Bearer dev:${this.devEmail}`;
+      }
+      return headers;
+    }
+    headers.Authorization = `Bearer dev:${this.devEmail}`;
+    return headers;
+  }
+
+  private async authorizedFetch(input: string, init: RequestInit = {}): Promise<Response> {
+    const firstHeaders = await this.buildHeaders(false);
+    const firstResponse = await fetch(input, {
+      ...init,
+      headers: { ...firstHeaders, ...(init.headers ?? {}) },
+    });
+    if (firstResponse.status === 401 && this.auth?.provider === 'firebase') {
+      const refreshedHeaders = await this.buildHeaders(true);
+      return fetch(input, {
+        ...init,
+        headers: { ...refreshedHeaders, ...(init.headers ?? {}) },
+      });
+    }
+    return firstResponse;
   }
 
   async getMe(): Promise<UserSession> {
+    const isFirebaseMode = this.auth?.provider === 'firebase';
     try {
-      const response = await fetch('/api/me', { headers: this.buildHeaders() });
+      const response = await this.authorizedFetch('/api/me');
       if (response.ok) {
         return (await response.json()) as UserSession;
       }
-    } catch {
-      // Offline preview fallback below
+      if (response.status === 401) {
+        throw new AuthUnauthorizedError();
+      }
+      if (response.status === 403) {
+        let detail = 'Your account does not have access to JodaChess.';
+        try {
+          const body = (await response.json()) as { detail?: string };
+          if (body.detail) {
+            detail = body.detail;
+          }
+        } catch {
+          // Use default detail
+        }
+        throw new AuthForbiddenError(detail);
+      }
+      if (isFirebaseMode) {
+        throw new Error(`Profile request failed (${response.status})`);
+      }
+    } catch (err) {
+      if (
+        err instanceof AuthUnauthorizedError ||
+        err instanceof AuthForbiddenError ||
+        isFirebaseMode
+      ) {
+        throw err;
+      }
+      // Offline preview fallback below (dev mode only)
     }
     return {
       uid: 'dev-local-player',
@@ -296,9 +357,8 @@ export class HttpApiAdapter implements ApiPort {
 
   async saveGame(payload: GameCreateRequest): Promise<GameCreateResponse> {
     try {
-      const response = await fetch('/api/games', {
+      const response = await this.authorizedFetch('/api/games', {
         method: 'POST',
-        headers: this.buildHeaders(),
         body: JSON.stringify(payload),
       });
       if (response.ok) {
@@ -341,9 +401,7 @@ export class HttpApiAdapter implements ApiPort {
       return DEMO_GAME;
     }
     try {
-      const response = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
-        headers: this.buildHeaders(),
-      });
+      const response = await this.authorizedFetch(`/api/games/${encodeURIComponent(gameId)}`);
       if (response.ok) {
         return (await response.json()) as GameSummary;
       }
@@ -359,14 +417,17 @@ export class HttpApiAdapter implements ApiPort {
   async getAdminFeedback(filter: AdminFilter): Promise<AdminFeedbackData> {
     let response: Response;
     try {
-      response = await fetch(`/api/admin/feedback?filter=${encodeURIComponent(filter)}`, {
-        headers: this.buildHeaders(),
-      });
+      response = await this.authorizedFetch(
+        `/api/admin/feedback?filter=${encodeURIComponent(filter)}`,
+      );
     } catch {
       // Offline static preview fallback (network unreachable only)
       return this.buildDemoAdminFeedback(filter);
     }
 
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
     if (response.status === 403) {
       throw new AdminForbiddenError();
     }
@@ -474,9 +535,8 @@ export class HttpApiAdapter implements ApiPort {
 
   async requestCoachComment(payload: CoachCommentRequest): Promise<CoachCommentResponse> {
     try {
-      const response = await fetch('/api/coach/comment', {
+      const response = await this.authorizedFetch('/api/coach/comment', {
         method: 'POST',
-        headers: this.buildHeaders(),
         body: JSON.stringify(payload),
       });
       if (response.ok) {
@@ -491,9 +551,8 @@ export class HttpApiAdapter implements ApiPort {
   async submitFeedbackReaction(
     payload: FeedbackReactionRequest,
   ): Promise<FeedbackReactionResponse> {
-    const response = await fetch('/api/feedback/reaction', {
+    const response = await this.authorizedFetch('/api/feedback/reaction', {
       method: 'POST',
-      headers: this.buildHeaders(),
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
@@ -505,9 +564,8 @@ export class HttpApiAdapter implements ApiPort {
   async submitFeedbackPulse(
     payload: FeedbackPulseRequest,
   ): Promise<FeedbackPulseResponse> {
-    const response = await fetch('/api/feedback/pulse', {
+    const response = await this.authorizedFetch('/api/feedback/pulse', {
       method: 'POST',
-      headers: this.buildHeaders(),
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
@@ -517,4 +575,4 @@ export class HttpApiAdapter implements ApiPort {
   }
 }
 
-export const defaultApiAdapter = new HttpApiAdapter();
+export const defaultApiAdapter = new HttpApiAdapter('player@jodachess.local', defaultAuthAdapter);

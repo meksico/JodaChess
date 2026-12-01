@@ -1,7 +1,7 @@
 {
   "name": "jodachess-frontend",
   "private": true,
-  "version": "0.1.11",
+  "version": "0.1.12",
   "type": "module",
   "scripts": {
     "sync:engine": "node scripts/sync-stockfish.mjs",
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "chess.js": "^1.4.0",
+    "firebase": "^12.19.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "stockfish": "^19.0.1"

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from jodachess.adapters import (
     DeterministicCoachAdapter,
     DevAuthAdapter,
+    FirebaseAuthAdapter,
+    FirestoreStorageAdapter,
     GeminiFlashCoachAdapter,
     InMemoryStorageAdapter,
 )
@@ -33,8 +35,10 @@ def _build_auth_adapter(settings: Settings) -> AuthPort:
             allowed_emails=settings.allowed_emails,
         )
     if settings.auth_provider == "firebase":
-        raise AdapterConfigurationError(
-            "AUTH_PROVIDER='firebase' is scheduled for Story #24; use 'dev' locally."
+        return FirebaseAuthAdapter(
+            project_id=settings.resolved_firebase_project_id,
+            admin_emails=settings.admin_emails,
+            allowed_emails=settings.allowed_emails,
         )
     raise AdapterConfigurationError(
         f"Unsupported AUTH_PROVIDER '{settings.auth_provider}'."
@@ -46,8 +50,9 @@ def _build_storage_adapter(settings: Settings) -> StoragePort:
     if settings.storage_provider == "memory":
         return InMemoryStorageAdapter()
     if settings.storage_provider == "firestore":
-        raise AdapterConfigurationError(
-            "STORAGE_PROVIDER='firestore' is scheduled for Story #24; use 'memory' locally."
+        return FirestoreStorageAdapter(
+            project_id=settings.resolved_firebase_project_id,
+            database=settings.firestore_database,
         )
     raise AdapterConfigurationError(
         f"Unsupported STORAGE_PROVIDER '{settings.storage_provider}'."

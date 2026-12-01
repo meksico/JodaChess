@@ -4,6 +4,19 @@ from __future__ import annotations
 
 from jodachess.adapters.deterministic_coach import DeterministicCoachAdapter
 from jodachess.adapters.dev_auth import DevAuthAdapter
+from jodachess.adapters.firebase_auth import (
+    FirebaseAdminTokenVerifier,
+    FirebaseAuthAdapter,
+    FirebaseTokenVerifier,
+)
+from jodachess.adapters.firestore_storage import (
+    FirestoreClientProtocol,
+    FirestoreCollectionProtocol,
+    FirestoreDocumentProtocol,
+    FirestoreSnapshotProtocol,
+    FirestoreStorageAdapter,
+    build_firestore_client,
+)
 from jodachess.adapters.gemini_coach import (
     GeminiFlashCoachAdapter,
     GeminiRateLimitError,
@@ -17,6 +30,14 @@ from jodachess.adapters.memory_storage import InMemoryStorageAdapter
 __all__ = [
     "DeterministicCoachAdapter",
     "DevAuthAdapter",
+    "FirebaseAdminTokenVerifier",
+    "FirebaseAuthAdapter",
+    "FirebaseTokenVerifier",
+    "FirestoreClientProtocol",
+    "FirestoreCollectionProtocol",
+    "FirestoreDocumentProtocol",
+    "FirestoreSnapshotProtocol",
+    "FirestoreStorageAdapter",
     "GeminiFlashCoachAdapter",
     "GeminiRateLimitError",
     "GeminiTimeoutError",
@@ -24,4 +45,5 @@ __all__ = [
     "GeminiTransportError",
     "HttpxGeminiTransport",
     "InMemoryStorageAdapter",
+    "build_firestore_client",
 ]
