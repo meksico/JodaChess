@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.1.13] - 2026-12-01
+
+### Added
+- Created multi-stage Cloud Run monolith `Dockerfile` (Node 22 frontend builder + Python 3.12 slim non-root runtime serving `/app/static` with `HEALTHCHECK` on `/api/health`) and secret-safe `.dockerignore` (`#25`).
+- Extended `Settings.from_env()` (`backend/src/jodachess/config.py`) to honor Cloud Run's `$PORT` fallback when `APP_PORT` is unset, and enhanced FastAPI SPA static serving (`backend/src/jodachess/presentation/app.py`) with explicit `application/wasm` & `application/manifest+json` MIME types plus `immutable`/`no-cache` `Cache-Control` headers (`#25`).
+- Authored repeatable Cloud Run deployment script (`scripts/deploy_cloud_run.sh`) targeting `europe-west1` (`--min-instances=0`, `--max-instances=3`, `--memory=512Mi`, `--cpu=1`, Secret Manager `GEMINI_API_KEY` mount, `--dry-run`, and post-deploy smoke checks) and operator runbook (`docs/DEPLOY.md`) including `$1`/`$5` GCP Billing Budget alerts (`#25`).
+- Added container/deploy pytest coverage (`backend/tests/test_container_and_deploy.py`) and production monolith static/MIME/9-viewport Playwright E2E audit (`frontend/e2e/production-monolith.spec.ts`), completing all 14 stories (`65 / 65 SP`) of Milestone `v0.1.0` (`#25`).
+
 ## [0.1.12] - 2026-12-01
 
 ### Added

@@ -41,7 +41,7 @@ def _parse_port(raw: str, default: int) -> int:
         return default
     port = int(raw.strip())
     if port < 1 or port > 65535:
-        raise ValueError(f"APP_PORT must be between 1 and 65535, got {port}")
+        raise ValueError(f"APP_PORT/PORT must be between 1 and 65535, got {port}")
     return port
 
 
@@ -111,12 +111,13 @@ class Settings:
 
         raw_static = merged.get("STATIC_DIR", "").strip()
         static_path = Path(raw_static).resolve() if raw_static else None
+        raw_port = merged.get("APP_PORT", "").strip() or merged.get("PORT", "").strip()
 
         return cls(
             app_env=merged.get("APP_ENV", "local").strip() or "local",
             app_version=APP_VERSION,
             app_host=merged.get("APP_HOST", "127.0.0.1").strip() or "127.0.0.1",
-            app_port=_parse_port(merged.get("APP_PORT", "8000"), 8000),
+            app_port=_parse_port(raw_port, 8000),
             auth_provider=merged.get("AUTH_PROVIDER", "dev").strip().lower() or "dev",
             storage_provider=(
                 merged.get("STORAGE_PROVIDER", "memory").strip().lower() or "memory"

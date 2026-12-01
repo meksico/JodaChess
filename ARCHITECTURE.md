@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.12`)
+# Architecture — JodaChess (`v0.1.13`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -94,7 +94,7 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 - `pulses/{pulseId}`: `uid`, `gameId`, `rating` (`too_easy|just_right|brain_fried`), `note`, `createdAt`
 
 ### FastAPI Endpoints & Payload Contracts
-- `GET /api/health` → `{ "status": "ok", "version": "0.1.12", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev|firebase", "storage": "memory|firestore", "coach": "deterministic|gemini" }, "dependencies": { "fastapi": { "available": true, "version": "..." }, "firebase_admin": { ... }, "google.cloud.firestore": { ... } }, "workspace": "...", "timestamp": "..." }`
+- `GET /api/health` → `{ "status": "ok", "version": "0.1.13", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev|firebase", "storage": "memory|firestore", "coach": "deterministic|gemini" }, "dependencies": { "fastapi": { "available": true, "version": "..." }, "firebase_admin": { ... }, "google.cloud.firestore": { ... } }, "workspace": "...", "timestamp": "..." }`
 - `GET /api/auth/config` *(public)* → `{ "authProvider": "dev|firebase", "firebaseConfig": { "apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..." } | null }`
 - `GET /api/me` → `{ "uid": "...", "email": "...", "displayName": "...", "isAdmin": false, "preferredLang": "en", "preferredPersona": "academy", "latestScores5d": { "material": 84, "tactics": 72, "calculation": 61, "kingSafety": 78, "tempo": 68 } | null }`
 - `POST /api/coach/comment`
@@ -131,7 +131,8 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 ---
 
 ## 7. Cloud Run `europe-west1` Always-Free Guardrails
-- **Deploy flags:** `--region=europe-west1 --min-instances=0 --max-instances=3 --memory=512Mi --cpu=1 --allow-unauthenticated` (authentication enforced via Firebase ID JWT on `/api/*`).
-- **Secret Hygiene:** `GEMINI_API_KEY` stored in GCP Secret Manager and mounted at runtime; never baked into Docker image or `.env`.
+- **Container Monolith (`Dockerfile` + `.dockerignore`):** Multi-stage Node 22 + Python 3.12 non-root runtime compiling `frontend/dist` (including `/engine/stockfish*.wasm`) into `/app/static` and running `python -m jodachess` bound to `APP_HOST=0.0.0.0` and Cloud Run `$PORT` (`8080`), with `application/wasm` & `application/manifest+json` MIME headers and `immutable`/`no-cache` Cache-Control policies.
+- **Deploy Script (`scripts/deploy_cloud_run.sh`):** `--region=europe-west1 --min-instances=0 --max-instances=3 --memory=512Mi --cpu=1 --allow-unauthenticated` (authentication enforced via Firebase ID JWT on `/api/*`), with `--dry-run` preview and post-deploy `/api/health` + `/api/auth/config` smoke probes.
+- **Secret Hygiene:** `GEMINI_API_KEY` stored in GCP Secret Manager (`jodachess-gemini-api-key:latest`) and mounted at runtime via `--set-secrets`; never baked into Docker image or `.env`.
 - **Firebase Auth:** Add the Cloud Run `*.run.app` domain to Firebase Console → Authentication → Settings → Authorized domains.
-- **Cost Safety:** Configure a GCP Billing Budget alert at `$1` (`50%`, `90%`, `100%`) and `$5` hard-awareness threshold.
+- **Cost Safety (`docs/DEPLOY.md`):** Configure GCP Billing Budget alerts at `$1` (`50%`, `90%`, `100%`) and `$5` hard-awareness ceiling.

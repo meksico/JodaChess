@@ -337,6 +337,27 @@ def _register_api_routes(app: FastAPI) -> None:
         return container.storage.list_admin_feedback(filter_mode=filter_mode)
 
 
+def _resolve_static_media_type(path: Path) -> str | None:
+    """Return explicit MIME types for PWA/WASM assets across minimal Linux images."""
+    suffix = path.suffix.lower()
+    if suffix == ".wasm":
+        return "application/wasm"
+    if suffix == ".webmanifest":
+        return "application/manifest+json"
+    return None
+
+
+def _resolve_static_cache_control(relative_posix: str) -> str:
+    """Choose immutable caching for hashed Vite assets and no-cache for HTML/manifest."""
+    if relative_posix.startswith("assets/"):
+        return "public, max-age=31536000, immutable"
+    if relative_posix.startswith("engine/"):
+        return "public, max-age=86400"
+    if relative_posix in {"", "index.html", "manifest.webmanifest"}:
+        return "no-cache"
+    return "public, max-age=3600"
+
+
 def _register_spa_fallback(app: FastAPI, static_dir: Path | None) -> None:
     """Serve built SPA static assets and non-API route fallback to index.html."""
     if static_dir is None:
@@ -357,8 +378,17 @@ def _register_spa_fallback(app: FastAPI, static_dir: Path | None) -> None:
             )
         candidate = (resolved_root / full_path).resolve()
         if full_path and candidate.is_relative_to(resolved_root) and candidate.is_file():
-            return FileResponse(candidate)
-        return FileResponse(index_file)
+            rel_posix = candidate.relative_to(resolved_root).as_posix()
+            return FileResponse(
+                candidate,
+                media_type=_resolve_static_media_type(candidate),
+                headers={"Cache-Control": _resolve_static_cache_control(rel_posix)},
+            )
+        return FileResponse(
+            index_file,
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
 
 
 def create_app(

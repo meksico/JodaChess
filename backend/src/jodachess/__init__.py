@@ -2,5 +2,5 @@
 
 from __future__ import annotations
 
-__version__: str = "0.1.12"
+__version__: str = "0.1.13"
 __all__ = ["__version__"]

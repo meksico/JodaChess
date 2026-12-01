@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.1.3` (Hexagonal FastAPI Backend + React/TS/Tailwind PWA Scaffold)  
+> **Version:** `0.1.13` (v0.1.0 POC Complete — Cloud Run Monolith, Firebase/Firestore & Multi-Viewport E2E)  
 > **Target Audience:** Absolute beginners learning piece values, safe captures, and core tactics.  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 
@@ -60,8 +60,9 @@ npm run dev
 
 - **GitHub Repository:** [`meksico/JodaChess`](https://github.com/meksico/JodaChess) *(Private)*
 - **GitHub Project (v2):** [JodaChess v0.1 POC](https://github.com/users/meksico/projects/7)
-- [`SRS.md`](SRS.md) — Software Requirements Specification (`v0.1.1`, `REQ-*` IDs, Scoring Formulas & Canonical FENs)
+- [`SRS.md`](SRS.md) — Software Requirements Specification (`v0.1.13`, `REQ-*` IDs, Scoring Formulas & Canonical FENs)
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — Neuro-Symbolic flow, Hexagonal ports/adapters, API schemas, `anchors.ts`/`routes.ts`, `568×320` budget & GCP Free-Tier guardrails
+- [`docs/DEPLOY.md`](docs/DEPLOY.md) — Cloud Run `europe-west1` deploy runbook, Secret Manager, Firebase Authorized Domains & `$1`/`$5` Billing Budget alerts
 - [`WBS.md`](WBS.md) — Live Work Breakdown Structure, Story Points, Token Telemetry & Executive Summary Card
 - [`CHANGELOG.md`](CHANGELOG.md) — Semantic version release history
 - [`docs/prototype/index.html`](docs/prototype/index.html) — Clickable interactive mobile-landscape UI/UX prototype

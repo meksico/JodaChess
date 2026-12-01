@@ -1,0 +1,39 @@
+# Version control & local metadata
+.git
+.github
+.wbs
+.DS_Store
+
+# Secrets & local environment files (RULE-SEC: never bake credentials into images)
+.env
+.env.*
+!.env.example
+*.pem
+*service-account*.json
+
+# Python build artifacts & local environments
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+*.egg-info
+backend/tests
+
+# Node / frontend generated artifacts
+frontend/node_modules
+frontend/dist
+frontend/.vite
+frontend/public/engine
+frontend/playwright-report
+frontend/test-results
+frontend/e2e
+
+# Non-runtime docs & scripts
+docs
+scripts
+WBS.md
+SRS.md
+ARCHITECTURE.md
+CHANGELOG.md
