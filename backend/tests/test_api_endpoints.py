@@ -278,3 +278,241 @@ def test_spa_fallback_serves_index_without_shadowing_api(tmp_path: Path) -> None
     unknown_api = client.get("/api/unknown-endpoint")
     assert unknown_api.status_code == 404
     assert unknown_api.json()["error"] == "NotFoundError"
+
+
+def test_patch_me_updates_preferences_settings_and_rejects_privileged_fields() -> None:
+    """PATCH /api/me persists validated fields and rejects role/isAdmin payloads."""
+    client = _build_client()
+    headers = {"Authorization": "Bearer dev:learner@jodachess.local"}
+
+    patch_res = client.patch(
+        "/api/me",
+        headers=headers,
+        json={
+            "preferredLang": "uk",
+            "preferredPersona": "hustler",
+            "activePhaseId": "phase_2",
+            "activeModuleId": "st_2_1_1",
+            "settings": {
+                "timezone": "Europe/Kyiv",
+                "restDays": [6, 2],
+                "dailyGoalMin": 30,
+                "fatigueCapMin": 75,
+            },
+        },
+    )
+    assert patch_res.status_code == 200
+    body = patch_res.json()
+    assert body["role"] == "user"
+    assert body["isAdmin"] is False
+    assert body["preferredLang"] == "uk"
+    assert body["preferredPersona"] == "hustler"
+    assert body["activePhaseId"] == "phase_2"
+    assert body["activeModuleId"] == "st_2_1_1"
+    assert body["settings"] == {
+        "timezone": "Europe/Kyiv",
+        "restDays": [2, 6],
+        "dailyGoalMin": 30,
+        "fatigueCapMin": 75,
+    }
+
+    # Partial nested settings patch preserves untouched fields
+    partial = client.patch(
+        "/api/me",
+        headers=headers,
+        json={"settings": {"timezone": "America/New_York"}},
+    )
+    assert partial.status_code == 200
+    assert partial.json()["settings"] == {
+        "timezone": "America/New_York",
+        "restDays": [2, 6],
+        "dailyGoalMin": 30,
+        "fatigueCapMin": 75,
+    }
+
+    me_res = client.get("/api/me", headers=headers)
+    assert me_res.status_code == 200
+    assert me_res.json()["preferredLang"] == "uk"
+    assert me_res.json()["settings"]["timezone"] == "America/New_York"
+
+    invalid_payloads: list[dict[str, object]] = [
+        {"role": "admin"},
+        {"isAdmin": True},
+        {"is_admin": True},
+        {"uid": "spoofed-uid"},
+        {"email": "admin@jodachess.local"},
+        {"preferredLang": "fr"},
+        {"preferredPersona": "grandmaster"},
+        {"activePhaseId": "phase_9"},
+        {"activeModuleId": "../etc/passwd"},
+        {"settings": {"timezone": "Mars/Olympus"}},
+        {"settings": {"timezone": "   "}},
+        {"settings": {"restDays": []}},
+        {"settings": {"restDays": [0, 2, 6]}},
+        {"settings": {"restDays": [6, 6]}},
+        {"settings": {"restDays": [7]}},
+        {"settings": {"restDays": [-1]}},
+        {"settings": {"restDays": [True]}},
+        {"settings": {"dailyGoalMin": 2}},
+        {"settings": {"fatigueCapMin": 500}},
+        {"settings": {"unknownFlag": True}},
+    ]
+    for bad in invalid_payloads:
+        bad_res = client.patch("/api/me", headers=headers, json=bad)
+        assert bad_res.status_code == 422, f"Expected 422 for {bad}, got {bad_res.status_code}"
+
+
+def test_game_session_and_extended_self_review_telemetry_flow() -> None:
+    """POST /api/games/session issues server gameId and POST /api/games persists v0.2.0 fields."""
+    client = _build_client(admin_emails=frozenset({"admin@jodachess.local"}))
+    alice = {"Authorization": "Bearer dev:alice@jodachess.local"}
+    bob = {"Authorization": "Bearer dev:bob@jodachess.local"}
+    admin = {"Authorization": "Bearer dev:admin@jodachess.local"}
+
+    default_sess = client.post("/api/games/session", headers=alice)
+    assert default_sess.status_code == 201
+    assert default_sess.json()["gameId"].startswith("game-")
+    assert default_sess.json()["mode"] == "sparring"
+
+    rapid_sess = client.post(
+        "/api/games/session",
+        headers=alice,
+        json={
+            "mode": "rapid_training",
+            "moduleId": "mg_1_4_6",
+            "level": 6,
+            "timeControl": "15+10",
+        },
+    )
+    assert rapid_sess.status_code == 201
+    game_id = rapid_sess.json()["gameId"]
+    assert rapid_sess.json()["level"] == 6
+    assert rapid_sess.json()["timeControl"] == "15+10"
+
+    notes = "My knight on c3 was overloaded defending both e4 and b5."
+    create_res = client.post(
+        "/api/games",
+        headers=alice,
+        json={
+            "gameId": game_id,
+            "mode": "rapid_training",
+            "moduleId": "mg_1_4_6",
+            "level": 6,
+            "timeControl": "15+10",
+            "result": "win",
+            "movesCount": 34,
+            "resignedAtMove": None,
+            "minClockRemainingSec": 185,
+            "voidDisconnect": False,
+            "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6",
+            "scores5d": {
+                "material": 91,
+                "tactics": 88,
+                "calculation": 84,
+                "kingSafety": 92,
+                "tempo": 80,
+            },
+            "selfReview": {
+                "unassistedNotes": notes,
+                "turningPoints": ["14. Nxd5", "22. Qh5+"],
+                "move12Imbalances": ["pawn_structure", "lead_in_development"],
+                "variationCount": 3,
+                "completedBeforeEngine": True,
+            },
+            "highlightMove": "14. Nxd5",
+            "turningPoint": "22. Qh5+",
+        },
+    )
+    assert create_res.status_code == 201
+    assert create_res.json()["gameId"] == game_id
+
+    # Sandbox mode with level 8 persists cleanly
+    sandbox_res = client.post(
+        "/api/games",
+        headers=alice,
+        json={
+            "mode": "sandbox",
+            "moduleId": "mg_1_1_3",
+            "level": 8,
+            "result": "win",
+            "movesCount": 9,
+            "pgn": "1. Ra1-a8",
+            "scores5d": {
+                "material": 100,
+                "tactics": 95,
+                "calculation": 90,
+                "kingSafety": 100,
+                "tempo": 95,
+            },
+        },
+    )
+    assert sandbox_res.status_code == 201
+
+    # Cross-user overwrite of Alice's gameId fails with 403
+    hijack = client.post(
+        "/api/games",
+        headers=bob,
+        json={
+            "gameId": game_id,
+            "mode": "sparring",
+            "level": 1,
+            "pgn": "1. d4",
+            "scores5d": {
+                "material": 50,
+                "tactics": 50,
+                "calculation": 50,
+                "kingSafety": 50,
+                "tempo": 50,
+            },
+        },
+    )
+    assert hijack.status_code == 403
+
+    # Non-server gameId format rejected with 422
+    bad_gid = client.post(
+        "/api/games",
+        headers=alice,
+        json={
+            "gameId": "bad-client-id",
+            "mode": "sparring",
+            "level": 1,
+            "pgn": "1. e4",
+            "scores5d": {
+                "material": 50,
+                "tactics": 50,
+                "calculation": 50,
+                "kingSafety": 50,
+                "tempo": 50,
+            },
+        },
+    )
+    assert bad_gid.status_code == 422
+
+    loaded = client.get(f"/api/games/{game_id}", headers=alice)
+    assert loaded.status_code == 200
+    g_body = loaded.json()
+    assert g_body["mode"] == "rapid_training"
+    assert g_body["moduleId"] == "mg_1_4_6"
+    assert g_body["level"] == 6
+    assert g_body["result"] == "win"
+    assert g_body["movesCount"] == 34
+    assert g_body["minClockRemainingSec"] == 185
+    assert g_body["voidDisconnect"] is False
+    assert g_body["selfReview"] == {
+        "unassistedNotes": notes,
+        "turningPoints": ["14. Nxd5", "22. Qh5+"],
+        "move12Imbalances": ["pawn_structure", "lead_in_development"],
+        "wordCount": len(notes.split()),
+        "variationCount": 3,
+        "completedBeforeEngine": True,
+    }
+
+    admin_res = client.get("/api/admin/feedback?filter=all", headers=admin)
+    assert admin_res.status_code == 200
+    admin_games = {item["gameId"]: item for item in admin_res.json()["games"]}
+    assert admin_games[game_id]["mode"] == "rapid_training"
+    assert admin_games[game_id]["moduleId"] == "mg_1_4_6"
+    assert admin_games[game_id]["level"] == 6
+    assert admin_games[game_id]["timeControl"] == "15+10"
+    assert admin_games[game_id]["result"] == "win"
+    assert admin_games[game_id]["movesCount"] == 34

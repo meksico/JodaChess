@@ -10,11 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jodachess.adapters.deterministic_coach import DeterministicCoachAdapter
+from jodachess.adapters.dev_auth import DevAuthAdapter
 from jodachess.adapters.firebase_auth import FirebaseAuthAdapter
 from jodachess.adapters.firestore_storage import (
     FirestoreStorageAdapter,
     build_firestore_client,
 )
+from jodachess.adapters.memory_storage import InMemoryStorageAdapter
 from jodachess.config import Settings
 from jodachess.domain.exceptions import (
     AdapterConfigurationError,
@@ -26,8 +28,10 @@ from jodachess.domain.models import (
     FeedbackReactionRequest,
     GameCreateRequest,
     Scores5D,
+    SelfReviewPayload,
     UserProfile,
 )
+from jodachess.ports.storage import StoragePort
 from jodachess.presentation.app import create_app
 from jodachess.presentation.dependencies import AppContainer
 
@@ -80,11 +84,20 @@ class _FakeDocumentRef:
         self,
         store: dict[str, dict[str, object]],
         doc_id: str,
+        *,
+        client: _FakeFirestoreClient | None = None,
+        collection_name: str = "",
     ) -> None:
         self._store = store
         self._doc_id = doc_id
+        self._client = client
+        self._collection_name = collection_name
 
     def get(self) -> _FakeSnapshot:
+        if self._client is not None:
+            self._client.reads[self._collection_name] = (
+                self._client.reads.get(self._collection_name, 0) + 1
+            )
         return _FakeSnapshot(self._doc_id, self._store.get(self._doc_id))
 
     def set(
@@ -92,6 +105,10 @@ class _FakeDocumentRef:
         document_data: Mapping[str, object],
         merge: bool = False,
     ) -> None:
+        if self._client is not None:
+            self._client.writes[self._collection_name] = (
+                self._client.writes.get(self._collection_name, 0) + 1
+            )
         incoming = copy.deepcopy(dict(document_data))
         if merge and self._doc_id in self._store:
             updated = copy.deepcopy(self._store[self._doc_id])
@@ -114,11 +131,24 @@ class _FakeQuery:
 class _FakeCollectionRef:
     """In-memory stand-in for google.cloud.firestore.CollectionReference."""
 
-    def __init__(self, store: dict[str, dict[str, object]]) -> None:
+    def __init__(
+        self,
+        store: dict[str, dict[str, object]],
+        *,
+        client: _FakeFirestoreClient | None = None,
+        collection_name: str = "",
+    ) -> None:
         self._store = store
+        self._client = client
+        self._collection_name = collection_name
 
     def document(self, document_id: str) -> _FakeDocumentRef:
-        return _FakeDocumentRef(self._store, document_id)
+        return _FakeDocumentRef(
+            self._store,
+            document_id,
+            client=self._client,
+            collection_name=self._collection_name,
+        )
 
     def where(
         self,
@@ -147,14 +177,20 @@ class _FakeCollectionRef:
 
 
 class _FakeFirestoreClient:
-    """In-memory Native Mode Firestore client fake with collections dict."""
+    """In-memory Native Mode Firestore client fake with collections and op counters."""
 
     def __init__(self) -> None:
         self.collections: dict[str, dict[str, dict[str, object]]] = {}
+        self.reads: dict[str, int] = {}
+        self.writes: dict[str, int] = {}
 
     def collection(self, collection_name: str) -> _FakeCollectionRef:
         bucket = self.collections.setdefault(collection_name, {})
-        return _FakeCollectionRef(bucket)
+        return _FakeCollectionRef(
+            bucket,
+            client=self,
+            collection_name=collection_name,
+        )
 
 
 def test_firebase_auth_adapter_verifies_claims_rbac_and_rejects_dev_bypass() -> None:
@@ -524,3 +560,356 @@ def test_fastapi_full_firebase_and_firestore_http_round_trip() -> None:
     assert admin_data["kpis"]["totalGames"] == 1
     assert admin_data["games"][0]["userEmail"] == "alice@gmail.com"
     assert admin_data["games"][0]["pulseRating"] == "just_right"
+
+
+def test_read_path_eliminates_unconditional_firestore_user_writes() -> None:
+    """Read-only endpoints perform zero Firestore user writes after first sign-in."""
+    fake_db = _FakeFirestoreClient()
+    admin_emails = frozenset({"admin@jodachess.local"})
+    settings = Settings(storage_provider="firestore", admin_emails=admin_emails)
+    container = AppContainer(
+        settings=settings,
+        auth=DevAuthAdapter(admin_emails=admin_emails),
+        storage=FirestoreStorageAdapter(client=fake_db),
+        coach=DeterministicCoachAdapter(),
+    )
+    client = TestClient(create_app(container=container))
+    player_headers = {"Authorization": "Bearer dev:olena@jodachess.local"}
+    admin_headers = {"Authorization": "Bearer dev:admin@jodachess.local"}
+
+    # Read endpoints before first sign-in incur ZERO user writes
+    assert client.get("/api/games", headers=player_headers).status_code == 200
+    assert client.get("/api/admin/feedback", headers=admin_headers).status_code == 200
+    assert (
+        client.post(
+            "/api/games/session",
+            headers=player_headers,
+            json={"mode": "rapid_training", "timeControl": "15+10", "level": 4},
+        ).status_code
+        == 201
+    )
+    assert (
+        client.post(
+            "/api/coach/comment",
+            headers=player_headers,
+            json={
+                "fen": "6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1",
+                "moveSan": "Nc4xe5",
+                "actor": "player",
+                "trigger": "brilliant",
+                "level": 5,
+            },
+        ).status_code
+        == 200
+    )
+    assert fake_db.writes.get("users", 0) == 0
+
+    # First sign-in via GET /api/me creates users/{uid} once
+    first_me = client.get("/api/me", headers=player_headers)
+    assert first_me.status_code == 200
+    assert first_me.json()["role"] == "user"
+    assert first_me.json()["activePhaseId"] == "phase_1"
+    assert first_me.json()["activeModuleId"] == "mg_1_1_1"
+    assert first_me.json()["settings"] == {
+        "timezone": "UTC",
+        "restDays": [6],
+        "dailyGoalMin": 20,
+        "fatigueCapMin": 90,
+    }
+    assert fake_db.writes.get("users", 0) == 1
+
+    # Repeated page refreshes incur ZERO additional writes
+    for _ in range(4):
+        assert client.get("/api/me", headers=player_headers).status_code == 200
+    assert fake_db.writes.get("users", 0) == 1
+
+
+def test_firebase_custom_claims_rbac_and_tampered_role_resistance() -> None:
+    """Firebase custom claims grant admin role while tampered DB role cannot escalate."""
+    fake_db = _FakeFirestoreClient()
+    verifier = _FakeTokenVerifier(
+        {
+            "claim-admin-bool": {
+                "uid": "fb-claim-1",
+                "email": "coach1@example.com",
+                "email_verified": True,
+                "name": "Coach Claim",
+                "admin": True,
+            },
+            "claim-admin-role": {
+                "uid": "fb-claim-2",
+                "email": "coach2@example.com",
+                "email_verified": True,
+                "name": "Role Claim",
+                "role": "admin",
+            },
+            "regular-user": {
+                "uid": "fb-regular",
+                "email": "player@example.com",
+                "email_verified": True,
+                "name": "Regular Player",
+            },
+        }
+    )
+    fake_db.collections.setdefault("users", {})["fb-regular"] = {
+        "uid": "fb-regular",
+        "email": "player@example.com",
+        "displayName": "Regular Player",
+        "role": "admin",
+        "preferredLang": "uk",
+        "preferredPersona": "hustler",
+    }
+    settings = Settings(auth_provider="firebase", storage_provider="firestore")
+    container = AppContainer(
+        settings=settings,
+        auth=FirebaseAuthAdapter(verifier=verifier),
+        storage=FirestoreStorageAdapter(client=fake_db),
+        coach=DeterministicCoachAdapter(),
+    )
+    client = TestClient(create_app(container=container))
+
+    for tok in ("claim-admin-bool", "claim-admin-role"):
+        res = client.get("/api/me", headers={"Authorization": f"Bearer {tok}"})
+        assert res.status_code == 200
+        assert res.json()["isAdmin"] is True
+        assert res.json()["role"] == "admin"
+        assert (
+            client.get(
+                "/api/admin/feedback",
+                headers={"Authorization": f"Bearer {tok}"},
+            ).status_code
+            == 200
+        )
+
+    writes_before = fake_db.writes.get("users", 0)
+    reg_me = client.get("/api/me", headers={"Authorization": "Bearer regular-user"})
+    assert reg_me.status_code == 200
+    assert reg_me.json()["isAdmin"] is False
+    assert reg_me.json()["role"] == "user"
+    assert reg_me.json()["preferredLang"] == "uk"
+    assert fake_db.writes.get("users", 0) == writes_before
+    assert (
+        client.get(
+            "/api/admin/feedback",
+            headers={"Authorization": "Bearer regular-user"},
+        ).status_code
+        == 403
+    )
+
+
+@pytest.mark.parametrize("backend_name", ["memory", "firestore"])
+def test_storage_port_100pct_parity_across_memory_and_firestore(
+    backend_name: str,
+) -> None:
+    """InMemoryStorageAdapter and FirestoreStorageAdapter behave identically end-to-end."""
+    admin_emails = frozenset({"admin@jodachess.local"})
+    storage: StoragePort
+    if backend_name == "memory":
+        storage = InMemoryStorageAdapter()
+        settings = Settings(storage_provider="memory", admin_emails=admin_emails)
+    else:
+        storage = FirestoreStorageAdapter(client=_FakeFirestoreClient())
+        settings = Settings(storage_provider="firestore", admin_emails=admin_emails)
+
+    container = AppContainer(
+        settings=settings,
+        auth=DevAuthAdapter(admin_emails=admin_emails),
+        storage=storage,
+        coach=DeterministicCoachAdapter(),
+    )
+    client = TestClient(create_app(container=container))
+    alice = {"Authorization": "Bearer dev:alice@jodachess.local"}
+    bob = {"Authorization": "Bearer dev:bob@jodachess.local"}
+    admin = {"Authorization": "Bearer dev:admin@jodachess.local"}
+
+    patch_res = client.patch(
+        "/api/me",
+        headers=alice,
+        json={
+            "preferredLang": "uk",
+            "preferredPersona": "hustler",
+            "activePhaseId": "phase_2",
+            "activeModuleId": "st_2_2_1",
+            "settings": {
+                "timezone": "Europe/Kyiv",
+                "restDays": [5, 6],
+                "dailyGoalMin": 25,
+                "fatigueCapMin": 80,
+            },
+        },
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["settings"]["timezone"] == "Europe/Kyiv"
+
+    sess_res = client.post(
+        "/api/games/session",
+        headers=alice,
+        json={
+            "mode": "rapid_training",
+            "moduleId": "mg_1_4_6",
+            "level": 6,
+            "timeControl": "15+10",
+        },
+    )
+    assert sess_res.status_code == 201
+    game_id = sess_res.json()["gameId"]
+
+    save_res = client.post(
+        "/api/games",
+        headers=alice,
+        json={
+            "gameId": game_id,
+            "mode": "rapid_training",
+            "moduleId": "mg_1_4_6",
+            "level": 6,
+            "timeControl": "15+10",
+            "result": "win",
+            "movesCount": 32,
+            "minClockRemainingSec": 120,
+            "pgn": "1. e4 e5 2. Nf3 Nc6",
+            "scores5d": {
+                "material": 90,
+                "tactics": 85,
+                "calculation": 80,
+                "kingSafety": 88,
+                "tempo": 77,
+            },
+            "selfReview": {
+                "unassistedNotes": "Checked candidate captures before committing.",
+                "turningPoints": ["12. Nd5"],
+                "move12Imbalances": ["minor_pieces"],
+                "wordCount": 215,
+                "variationCount": 3,
+                "completedBeforeEngine": True,
+            },
+        },
+    )
+    assert save_res.status_code == 201
+    assert save_res.json()["gameId"] == game_id
+
+    # Cross-user session collision must return 403 in both adapters
+    assert (
+        client.post(
+            "/api/games",
+            headers=bob,
+            json={
+                "gameId": game_id,
+                "mode": "sparring",
+                "level": 1,
+                "pgn": "1. d4",
+                "scores5d": {
+                    "material": 50,
+                    "tactics": 50,
+                    "calculation": 50,
+                    "kingSafety": 50,
+                    "tempo": 50,
+                },
+            },
+        ).status_code
+        == 403
+    )
+
+    loaded = client.get(f"/api/games/{game_id}", headers=alice).json()
+    assert loaded["selfReview"]["wordCount"] == 215
+    assert loaded["selfReview"]["completedBeforeEngine"] is True
+    assert loaded["moduleId"] == "mg_1_4_6"
+    assert loaded["movesCount"] == 32
+
+    me_after = client.get("/api/me", headers=alice).json()
+    assert me_after["preferredLang"] == "uk"
+    assert me_after["activePhaseId"] == "phase_2"
+    assert me_after["latestScores5d"]["material"] == 90
+
+    admin_games = client.get("/api/admin/feedback", headers=admin).json()["games"]
+    assert len(admin_games) == 1
+    assert admin_games[0]["gameId"] == game_id
+    assert admin_games[0]["level"] == 6
+
+
+def test_v0115_firestore_documents_deserialize_with_safe_defaults() -> None:
+    """Existing v0.1.15 Firestore users and games docs deserialize cleanly (REQ-NFR-005)."""
+    fake_db = _FakeFirestoreClient()
+    fake_db.collections["users"] = {
+        "fb-legacy-1": {
+            "uid": "fb-legacy-1",
+            "email": "legacy@jodachess.local",
+            "displayName": "Legacy Player",
+            "preferredLang": "uk",
+            "preferredPersona": "hustler",
+            "latestScores5d": {
+                "material": 80,
+                "tactics": 75,
+                "calculation": 70,
+                "kingSafety": 82,
+                "tempo": 68,
+            },
+            "createdAt": "2026-12-01T08:00:00Z",
+            "lastSeenAt": "2026-12-01T08:30:00Z",
+        }
+    }
+    fake_db.collections["games"] = {
+        "game-112233445566": {
+            "gameId": "game-112233445566",
+            "uid": "fb-legacy-1",
+            "mode": "etude",
+            "etudeId": "etude-1",
+            "level": 1,
+            "pgn": "1. Nxe5",
+            "scores5d": {
+                "material": 95,
+                "tactics": 100,
+                "calculation": 80,
+                "kingSafety": 85,
+                "tempo": 78,
+            },
+            "highlightMove": "Nc4xe5",
+            "turningPoint": "Nc4xe5",
+            "createdAt": "2026-12-01T08:15:00Z",
+        }
+    }
+    storage = FirestoreStorageAdapter(client=fake_db)
+
+    legacy_user = storage.get_user("fb-legacy-1")
+    assert legacy_user is not None
+    assert legacy_user.role == "user"
+    assert legacy_user.is_admin is False
+    assert legacy_user.preferred_lang == "uk"
+    assert legacy_user.preferred_persona == "hustler"
+    assert legacy_user.active_phase_id == "phase_1"
+    assert legacy_user.active_module_id == "mg_1_1_1"
+    assert legacy_user.settings.timezone == "UTC"
+    assert legacy_user.settings.rest_days == [6]
+    assert legacy_user.settings.daily_goal_min == 20
+    assert legacy_user.settings.fatigue_cap_min == 90
+    assert fake_db.writes.get("users", 0) == 0
+
+    legacy_game = storage.get_game("game-112233445566")
+    assert legacy_game is not None
+    assert legacy_game.mode == "etude"
+    assert legacy_game.etude_id == "etude-1"
+    assert legacy_game.module_id is None
+    assert legacy_game.time_control is None
+    assert legacy_game.result is None
+    assert legacy_game.moves_count == 0
+    assert legacy_game.resigned_at_move is None
+    assert legacy_game.min_clock_remaining_sec is None
+    assert legacy_game.void_disconnect is False
+    assert legacy_game.self_review is None
+
+    explicit_review = SelfReviewPayload(
+        unassisted_notes="Short note",
+        word_count=215,
+        variation_count=4,
+        completed_before_engine=True,
+    )
+    assert explicit_review.word_count == 215
+    derived_review = SelfReviewPayload(
+        unassisted_notes="Four words right here",
+        completed_before_engine=True,
+    )
+    assert derived_review.word_count == 4
+
+    admin_view = storage.list_admin_feedback("all")
+    assert admin_view.kpis.total_games == 1
+    assert admin_view.games[0].game_id == "game-112233445566"
+    assert admin_view.games[0].user_email == "legacy@jodachess.local"

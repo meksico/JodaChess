@@ -7,7 +7,7 @@ import traceback
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, Query, Request, status
+from fastapi import Body, Depends, FastAPI, Header, Query, Request, status
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from jodachess.config import Settings
@@ -38,8 +38,11 @@ from jodachess.domain.models import (
     GameCreateRequest,
     GameCreateResponse,
     GameRecord,
+    GameSessionCreateRequest,
+    GameSessionResponse,
     HealthResponse,
     UserProfile,
+    UserProfilePatchRequest,
 )
 from jodachess.presentation.dependencies import AppContainer, build_container
 
@@ -82,15 +85,51 @@ def _get_container(request: Request) -> AppContainer:
     return container
 
 
-def _get_current_user(
+def _verify_auth_user(
     container: Annotated[AppContainer, Depends(_get_container)],
     authorization: Annotated[str | None, Header()] = None,
     x_dev_email: Annotated[str | None, Header()] = None,
 ) -> UserProfile:
-    """Authenticate the caller via AuthPort and upsert their profile."""
+    """Verify caller credentials via AuthPort with zero storage reads or writes."""
     token = _extract_bearer(authorization)
-    profile = container.auth.verify_token(token=token, dev_email=x_dev_email)
-    return container.storage.upsert_user(profile)
+    return container.auth.verify_token(token=token, dev_email=x_dev_email)
+
+
+def _merge_verified_over_stored(
+    stored: UserProfile,
+    verified: UserProfile,
+) -> UserProfile:
+    """Overlay live server-derived identity/RBAC onto a stored UserProfile."""
+    return stored.model_copy(
+        update={
+            "email": verified.email,
+            "display_name": verified.display_name,
+            "is_admin": verified.is_admin,
+            "role": verified.role,
+        }
+    )
+
+
+def _get_current_user(
+    verified: Annotated[UserProfile, Depends(_verify_auth_user)],
+    container: Annotated[AppContainer, Depends(_get_container)],
+) -> UserProfile:
+    """Hydrate caller profile; write users/{uid} only on first sign-in (REQ-USER-002)."""
+    existing = container.storage.get_user(verified.uid)
+    if existing is None:
+        return container.storage.upsert_user(verified)
+    return _merge_verified_over_stored(existing, verified)
+
+
+def _get_user_for_write(
+    verified: Annotated[UserProfile, Depends(_verify_auth_user)],
+    container: Annotated[AppContainer, Depends(_get_container)],
+) -> UserProfile:
+    """Ensure users/{uid} exists before write mutations without rewriting existing docs."""
+    existing = container.storage.get_user(verified.uid)
+    if existing is None:
+        return container.storage.upsert_user(verified)
+    return _merge_verified_over_stored(existing, verified)
 
 
 def _register_exception_handlers(
@@ -220,8 +259,22 @@ def _register_api_routes(app: FastAPI) -> None:
     def get_me(
         user: Annotated[UserProfile, Depends(_get_current_user)],
     ) -> UserProfile:
-        """Return the authenticated player's profile and preferences."""
+        """Return the authenticated player's profile and preferences (0 writes if existing)."""
         return user
+
+    @app.patch(
+        "/api/me",
+        response_model=UserProfile,
+        response_model_by_alias=True,
+        tags=["auth"],
+    )
+    def patch_me(
+        payload: UserProfilePatchRequest,
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> UserProfile:
+        """Persist validated user preference, active module, and settings mutations."""
+        return container.storage.update_user_profile(user, payload)
 
     @app.post(
         "/api/coach/comment",
@@ -231,11 +284,27 @@ def _register_api_routes(app: FastAPI) -> None:
     )
     def post_coach_comment(
         payload: CoachCommentRequest,
-        _: Annotated[UserProfile, Depends(_get_current_user)],
+        _: Annotated[UserProfile, Depends(_verify_auth_user)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> CoachCommentResponse:
         """Generate grounded AI Coach commentary from tactical facts."""
         return container.coach.generate_commentary(payload)
+
+    @app.post(
+        "/api/games/session",
+        response_model=GameSessionResponse,
+        response_model_by_alias=True,
+        status_code=status.HTTP_201_CREATED,
+        tags=["games"],
+    )
+    def post_game_session(
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+        payload: Annotated[GameSessionCreateRequest | None, Body()] = None,
+    ) -> GameSessionResponse:
+        """Issue a server-side gameId prior to play for verified feedback/pulse linkage."""
+        session_req = payload if payload is not None else GameSessionCreateRequest()
+        return container.storage.issue_game_session(user.uid, session_req)
 
     @app.post(
         "/api/games",
@@ -246,7 +315,7 @@ def _register_api_routes(app: FastAPI) -> None:
     )
     def post_game(
         payload: GameCreateRequest,
-        user: Annotated[UserProfile, Depends(_get_current_user)],
+        user: Annotated[UserProfile, Depends(_get_user_for_write)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> GameCreateResponse:
         """Persist a completed game and its 5D scorecard."""
@@ -260,7 +329,7 @@ def _register_api_routes(app: FastAPI) -> None:
         tags=["games"],
     )
     def list_games(
-        user: Annotated[UserProfile, Depends(_get_current_user)],
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> list[GameRecord]:
         """List completed games saved by the authenticated player (newest first)."""
@@ -274,7 +343,7 @@ def _register_api_routes(app: FastAPI) -> None:
     )
     def get_game(
         game_id: str,
-        user: Annotated[UserProfile, Depends(_get_current_user)],
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> GameRecord:
         """Retrieve a saved game record for deep-linked scorecard views."""
@@ -294,7 +363,7 @@ def _register_api_routes(app: FastAPI) -> None:
     )
     def post_feedback_reaction(
         payload: FeedbackReactionRequest,
-        user: Annotated[UserProfile, Depends(_get_current_user)],
+        user: Annotated[UserProfile, Depends(_get_user_for_write)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> FeedbackReactionResponse:
         """Record an in-move coach reaction chip tap with FEN context."""
@@ -310,7 +379,7 @@ def _register_api_routes(app: FastAPI) -> None:
     )
     def post_feedback_pulse(
         payload: FeedbackPulseRequest,
-        user: Annotated[UserProfile, Depends(_get_current_user)],
+        user: Annotated[UserProfile, Depends(_get_user_for_write)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> FeedbackPulseResponse:
         """Record a post-game 5-second difficulty pulse."""
@@ -324,7 +393,7 @@ def _register_api_routes(app: FastAPI) -> None:
         tags=["admin"],
     )
     def get_admin_feedback(
-        user: Annotated[UserProfile, Depends(_get_current_user)],
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
         container: Annotated[AppContainer, Depends(_get_container)],
         filter_mode: Annotated[
             AdminFeedbackFilter,

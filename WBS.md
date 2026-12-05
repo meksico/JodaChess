@@ -10,23 +10,23 @@
 ## 0. Project Executive Summary Card
 
 > **Project:** `JodaChess` · **Archetype:** `fullstack-web` · **Status:** `ACTIVE` · **Milestone:** `v0.2.0`  
-> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-05 13:40 UTC`
+> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-05 14:02 UTC`
 
 | Delivery & Velocity | Value | PM / PO Health Score | Value | Band |
 | :--- | :--- | :--- | :---: | :---: |
-| **Progress (`SP`)** | `█████░░░░░` `52.3%` (`68 / 130 SP` · `15/25` stories) | **Value Delivery Ratio (`VDR`)** | `73.1%` | `GREEN` |
-| **Active Speed** | `35.9 min/SP` (`1.67 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `18.5%` | `AMBER` |
-| **Unit Economics** | Pure `~$0.43/SP` · Loaded TCO `~$0.55/SP` | **Rework Ratio (`RWR`)** | `10.9%` | `GREEN` |
-| **Total Spend (TCO)** | `68.35M` tok (`5.44M/62.22M/700k`) · `~$33.09` · Cache `92.0%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
-| **Remaining Forecast** | ~37.1h · ~$34.19 | **Calibration Source** | `Local (13 stories)` | `RED` |
+| **Progress (`SP`)** | `█████▌░░░░` `56.2%` (`73 / 130 SP` · `16/25` stories) | **Value Delivery Ratio (`VDR`)** | `72.5%` | `GREEN` |
+| **Active Speed** | `33.4 min/SP` (`1.80 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `18.1%` | `AMBER` |
+| **Unit Economics** | Pure `~$0.42/SP` · Loaded TCO `~$0.54/SP` | **Rework Ratio (`RWR`)** | `11.9%` | `GREEN` |
+| **Total Spend (TCO)** | `71.39M` tok (`5.61M/65.02M/763k`) · `~$34.79` · Cache `92.1%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
+| **Remaining Forecast** | ~31.7h · ~$30.51 | **Calibration Source** | `Local (14 stories)` | `RED` |
 
 | Cost Decomposition Bucket | Absolute Tokens | API-Eq. USD | Share (`%`) | Distribution | Band |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `31.35M` | `~$14.85` | `44.9%` | `████▌░░░░░` | `RED` |
-| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `15.50M` | `~$9.32` | `28.2%` | `███░░░░░░░` | `RED` |
-| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `7.23M` | `~$2.81` | `8.5%` | `█░░░░░░░░░` | `GREEN` |
-| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `14.27M` | `~$6.11` | `18.5%` | `██░░░░░░░░` | `AMBER` |
-| **Total Project TCO (`Direct + Overhead`)** | **`68.35M`** | **`~$33.09`** | `100.0%` | `██████████` | **`RED`** |
+| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `32.13M` | `~$15.31` | `44.0%` | `████▌░░░░░` | `RED` |
+| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `16.32M` | `~$9.92` | `28.5%` | `███░░░░░░░` | `RED` |
+| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `8.21M` | `~$3.26` | `9.4%` | `█░░░░░░░░░` | `GREEN` |
+| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `14.73M` | `~$6.30` | `18.1%` | `██░░░░░░░░` | `AMBER` |
+| **Total Project TCO (`Direct + Overhead`)** | **`71.39M`** | **`~$34.79`** | `100.0%` | `██████████` | **`RED`** |
 <!-- WBS-SUMMARY-CARD:END -->
 
 ---
@@ -34,12 +34,12 @@
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
 1. **Active Target (`READY` — Next Up):**
-   - [`#30`](https://github.com/meksico/JodaChess/issues/30) — **`[STORY]` Implement PATCH /api/me, Read-Path Auth Optimization, Extended games/selfReview & StoragePort Parity** (`5 SP`, `P0`, `v0.2.0`)
-2. **Queued (`BACKLOG` — `v0.2.0` MVP 1 · `57 SP` remaining):**
-   - [`#32`](https://github.com/meksico/JodaChess/issues/32) (`5 SP`), [`#35`](https://github.com/meksico/JodaChess/issues/35) (`8 SP`), [`#36`](https://github.com/meksico/JodaChess/issues/36) (`5 SP`), [`#38`](https://github.com/meksico/JodaChess/issues/38) (`5 SP`), [`#39`](https://github.com/meksico/JodaChess/issues/39) (`8 SP`), [`#40`](https://github.com/meksico/JodaChess/issues/40) (`8 SP`), [`#43`](https://github.com/meksico/JodaChess/issues/43) (`8 SP`), [`#44`](https://github.com/meksico/JodaChess/issues/44) (`5 SP`), [`#46`](https://github.com/meksico/JodaChess/issues/46) (`5 SP`)
+   - [`#32`](https://github.com/meksico/JodaChess/issues/32) — **`[STORY]` Paginate GET /api/admin/feedback with Date Bounds, Cursors & Aggregate Counter Doc** (`5 SP`, `P1`, `v0.2.0`)
+2. **Queued (`BACKLOG` — `v0.2.0` MVP 1 · `52 SP` remaining):**
+   - [`#35`](https://github.com/meksico/JodaChess/issues/35) (`8 SP`), [`#36`](https://github.com/meksico/JodaChess/issues/36) (`5 SP`), [`#38`](https://github.com/meksico/JodaChess/issues/38) (`5 SP`), [`#39`](https://github.com/meksico/JodaChess/issues/39) (`8 SP`), [`#40`](https://github.com/meksico/JodaChess/issues/40) (`8 SP`), [`#43`](https://github.com/meksico/JodaChess/issues/43) (`8 SP`), [`#44`](https://github.com/meksico/JodaChess/issues/44) (`5 SP`), [`#46`](https://github.com/meksico/JodaChess/issues/46) (`5 SP`)
    - *(Phase D — Curriculum Phases 3–6 Endgames, Imbalances, Woodpecker, Yusupov — queued for `v0.3.0`.)*
 3. **Last Completed (`DONE`):**
-   - [`#29`](https://github.com/meksico/JodaChess/issues/29) — **`[STORY]` Author v0.2.0 Architecture Blueprint, Updated DB Design, Firestore Indexes & Seed Schema** (`3 SP`, `P0`)
+   - [`#30`](https://github.com/meksico/JodaChess/issues/30) — **`[STORY]` Implement PATCH /api/me, Read-Path Auth Optimization, Extended games/selfReview & StoragePort Parity** (`5 SP`, `P0`)
 
 ---
 
@@ -48,7 +48,7 @@
 | Milestone | Scope | Target Outcome | Total SP | Completed SP |
 | --- | --- | --- | --- | --- |
 | `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 65 |
-| `v0.2.0` | Platform Hardening + Phase 1–2 Playable Curriculum (Static JSON Catalog + Dual-Rule Engine) + Streaks & 32-Badge Telemetry | MVP 1 vertical slice with 48 playable curriculum modules, `0` Firestore catalog reads, and full `STRK-01..08` / `ACH-*` loop | 65 | 3 |
+| `v0.2.0` | Platform Hardening + Phase 1–2 Playable Curriculum (Static JSON Catalog + Dual-Rule Engine) + Streaks & 32-Badge Telemetry | MVP 1 vertical slice with 48 playable curriculum modules, `0` Firestore catalog reads, and full `STRK-01..08` / `ACH-*` loop | 65 | 8 |
 
 ---
 
@@ -81,12 +81,12 @@
 | [`#23`](https://github.com/meksico/JodaChess/issues/23) | **[FEAT] Firebase Auth, Firestore Persistence & Cloud Run Deployment** *(Parent: #22)* | Feature | P1 - High | Σ 10 | DONE | — | v0.1.0 |
 | [`#24`](https://github.com/meksico/JodaChess/issues/24) | Wire Firebase Auth (Google Sign-In) & Cloud Firestore Native Persistence Adapters *(Parent: #23)* | Story | P1 - High | 5 | DONE | — | v0.1.0 |
 | [`#25`](https://github.com/meksico/JodaChess/issues/25) | Containerize Cloud Run Monolith, Configure `europe-west1` Deploy & Run Multi-Viewport E2E *(Parent: #23)* | Story | P1 - High | 5 | DONE | — | v0.1.0 |
-| [`#27`](https://github.com/meksico/JodaChess/issues/27) | **[EPIC] Core Platform Hardening, Profile API & Admin Scalability (Phase A)** | Epic | P0 - Critical | Σ 13 | IN PROGRESS | `1.55M (103k/1.41M/40k) · ~$0.97 ~est` | v0.2.0 |
-| [`#28`](https://github.com/meksico/JodaChess/issues/28) | **[FEAT] Profile Mutations, Auth Read-Path Hardening & Extended Game Telemetry** *(Parent: #27)* | Feature | P0 - Critical | Σ 8 | IN PROGRESS | `1.55M (103k/1.41M/40k) · ~$0.97 ~est` | v0.2.0 |
+| [`#27`](https://github.com/meksico/JodaChess/issues/27) | **[EPIC] Core Platform Hardening, Profile API & Admin Scalability (Phase A)** | Epic | P0 - Critical | Σ 13 | IN PROGRESS | `4.59M (277k/4.21M/103k) · ~$2.68 ~est` | v0.2.0 |
+| [`#28`](https://github.com/meksico/JodaChess/issues/28) | **[FEAT] Profile Mutations, Auth Read-Path Hardening & Extended Game Telemetry** *(Parent: #27)* | Feature | P0 - Critical | Σ 8 | DONE | `4.59M (277k/4.21M/103k) · ~$2.68 ~est` | v0.2.0 |
 | [`#29`](https://github.com/meksico/JodaChess/issues/29) | Author v0.2.0 Architecture Blueprint, Updated DB Design, Firestore Indexes & Seed Schema *(Parent: #28)* | Story | P0 - Critical | 3 | DONE | `1.55M (103k/1.41M/40k) · ~$0.97 ~est` | v0.2.0 |
-| [`#30`](https://github.com/meksico/JodaChess/issues/30) | Implement PATCH /api/me, Read-Path Auth Optimization, Extended games/selfReview & StoragePort Parity *(Parent: #28)* | Story | P0 - Critical | 5 | READY | — | v0.2.0 |
-| [`#31`](https://github.com/meksico/JodaChess/issues/31) | **[FEAT] Bounded Admin Feedback Pagination & Pre-Aggregated Counters** *(Parent: #27)* | Feature | P1 - High | Σ 5 | BACKLOG | — | v0.2.0 |
-| [`#32`](https://github.com/meksico/JodaChess/issues/32) | Paginate GET /api/admin/feedback with Date Bounds, Cursors & Aggregate Counter Doc *(Parent: #31)* | Story | P1 - High | 5 | BACKLOG | — | v0.2.0 |
+| [`#30`](https://github.com/meksico/JodaChess/issues/30) | Implement PATCH /api/me, Read-Path Auth Optimization, Extended games/selfReview & StoragePort Parity *(Parent: #28)* | Story | P0 - Critical | 5 | DONE | `3.04M (174k/2.80M/62k) · ~$1.71 ~est` | v0.2.0 |
+| [`#31`](https://github.com/meksico/JodaChess/issues/31) | **[FEAT] Bounded Admin Feedback Pagination & Pre-Aggregated Counters** *(Parent: #27)* | Feature | P1 - High | Σ 5 | READY | — | v0.2.0 |
+| [`#32`](https://github.com/meksico/JodaChess/issues/32) | Paginate GET /api/admin/feedback with Date Bounds, Cursors & Aggregate Counter Doc *(Parent: #31)* | Story | P1 - High | 5 | READY | — | v0.2.0 |
 | [`#33`](https://github.com/meksico/JodaChess/issues/33) | **[EPIC] Curriculum Engine, Phase 1 Mini-Games & Phase 2 Steps Method (Phase B)** | Epic | P0 - Critical | Σ 34 | BACKLOG | — | v0.2.0 |
 | [`#34`](https://github.com/meksico/JodaChess/issues/34) | **[FEAT] Bilingual Static JSON Catalog, CC0 Seed Pipeline & Session Evaluation API** *(Parent: #33)* | Feature | P0 - Critical | Σ 13 | BACKLOG | — | v0.2.0 |
 | [`#35`](https://github.com/meksico/JodaChess/issues/35) | Implement Curriculum Domain Models, Static JSON Catalog Loader, user_module_progress & Idempotent POST /api/curriculum/sessions *(Parent: #34)* | Story | P0 - Critical | 8 | BACKLOG | — | v0.2.0 |

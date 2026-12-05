@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.2.0
+**Version:** 0.2.1
 **Status:** Active MVP 1 Baseline
 **Target Release:** v0.2.0 (MVP 1)
 **Repository:** `meksico/JodaChess`
@@ -186,6 +186,7 @@ See [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.
 | `0.1.15` | 2026-12-01 | Eugene + Antigravity | Switched default Gemini coach model from retired `gemini-2.5-flash` (`HTTP 404`) to pinned `gemini-3.5-flash-lite` across backend config (`config.py`, `gemini_coach.py`), `.env.example`, `scripts/deploy_cloud_run.sh`, `docs/DEPLOY.md`, and live Cloud Run `jodachess-poc` (`REQ-COACH-001`, `REQ-INFRA-001`). |
 | `0.1.15` *(v0.2.0 Spec)* | 2026-12-05 | Eugene + Antigravity | Reviewed [jodachess_next_phase_db_architecture_handoff.md](docs/MVP%201/jodachess_next_phase_db_architecture_handoff.md) and all 8 curriculum spreadsheet tabs; authored [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.md); ratified `v0.2.0` (MVP 1) requirements (`REQ-USER-*`, `REQ-GAME-001`, `REQ-CURR-*`, `REQ-GAM-*`, `REQ-ADMIN-001`, `REQ-UX-008`, `REQ-NFR-001..005`), `v0.3.0` Phase D scope, and GitHub Milestone `v0.2.0` (`#27`–`#46`). |
 | `0.2.0` | 2026-12-05 | Eugene + Antigravity | Story `#29`: Authored `v0.2.0` Database Design ([docs/MVP 1/DB_DESIGN.md](docs/MVP%201/DB_DESIGN.md)) and updated [ARCHITECTURE.md](ARCHITECTURE.md) for the 8 user-state Firestore collections + `system_counters` + Static JSON Catalog v1 topology; created [firestore.indexes.json](firestore.indexes.json) defining all 6 composite indexes; implemented typed Pydantic contract specs (`backend/src/jodachess/domain/catalog_schemas.py`), deterministic schema exporter (`scripts/export_catalog_schemas.py`), 6 draft-2020-12 JSON Schemas (`backend/src/jodachess/catalog/schemas/*.schema.json`), and contract tests (`backend/tests/test_v020_contracts.py`) (`REQ-USER-001`, `REQ-CURR-001`, `REQ-NFR-001`, `REQ-NFR-003`, `REQ-NFR-005`). |
+| `0.2.1` | 2026-12-05 | Eugene + Antigravity | Story `#30`: Eliminated unconditional `upsert_user` writes on read-only endpoints (`_verify_auth_user` + `get_user` read-path hydration writing `users/{uid}` only on first sign-in or explicit mutations), wired Firebase custom-claims RBAC + read-only `role` mirror, implemented validated `PATCH /api/me` (`preferredLang`, `preferredPersona`, `activePhaseId`, `activeModuleId`, nested `settings` with IANA `timezone` and 1–2 `restDays`, strictly rejecting `role`/`isAdmin`), added server-issued `POST /api/games/session`, extended `GameCreateRequest`/`GameRecord`/`AdminGameTranscript` with `sandbox`/`rapid_training` modes, unified `level` `1..8`, `moduleId`, `timeControl`, `result`, `movesCount`, `resignedAtMove`, `minClockRemainingSec`, `voidDisconnect`, and `SelfReviewPayload`, and verified 100% `InMemoryStorageAdapter`/`FirestoreStorageAdapter` parity and `v0.1.15` doc backward-compatibility (`REQ-USER-001`, `REQ-USER-002`, `REQ-GAME-001`, `REQ-NFR-001`, `REQ-NFR-005`). |
 
 ---
 

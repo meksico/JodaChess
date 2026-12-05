@@ -7,10 +7,14 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 from typing import Protocol
 
+from pydantic import ValidationError
+
 from jodachess.diagnostics import utc_now_iso
-from jodachess.domain.exceptions import AdapterConfigurationError
+from jodachess.domain.exceptions import AdapterConfigurationError, ForbiddenError
 from jodachess.domain.feedback_analytics import build_admin_feedback_response
 from jodachess.domain.models import (
+    DEFAULT_ACTIVE_MODULE_ID,
+    DEFAULT_ACTIVE_PHASE_ID,
     AdminFeedbackFilter,
     AdminFeedbackResponse,
     FeedbackEvent,
@@ -18,9 +22,13 @@ from jodachess.domain.models import (
     FeedbackReactionRequest,
     GameCreateRequest,
     GameRecord,
+    GameSessionCreateRequest,
+    GameSessionResponse,
     PulseRecord,
     Scores5D,
     UserProfile,
+    UserProfilePatchRequest,
+    UserSettings,
 )
 
 USERS_COLLECTION: str = "users"
@@ -173,14 +181,23 @@ class FirestoreStorageAdapter:
             else build_firestore_client(project_id=project_id, database=database)
         )
 
+    def _deserialize_settings(self, raw_settings: object) -> UserSettings:
+        """Deserialize users/{uid}.settings with safe v0.1.15 fallback defaults."""
+        if not isinstance(raw_settings, Mapping):
+            return UserSettings()
+        try:
+            return UserSettings.model_validate(raw_settings)
+        except ValidationError:
+            return UserSettings()
+
     def _deserialize_user(
         self,
         doc_id: str,
         raw: Mapping[str, object],
         *,
-        is_admin: bool = False,
+        is_admin: bool | None = None,
     ) -> UserProfile | None:
-        """Parse a Firestore users/{uid} document into a domain UserProfile."""
+        """Parse a Firestore users/{uid} document with v0.1.15 defaults."""
         raw_email = raw.get("email")
         if not isinstance(raw_email, str) or not raw_email.strip():
             return None
@@ -195,20 +212,43 @@ class FirestoreStorageAdapter:
         raw_persona = raw.get("preferredPersona")
         preferred_persona = raw_persona if raw_persona in {"academy", "hustler"} else "academy"
 
+        raw_phase = raw.get("activePhaseId")
+        active_phase_id = (
+            raw_phase.strip()
+            if isinstance(raw_phase, str) and raw_phase.strip()
+            else DEFAULT_ACTIVE_PHASE_ID
+        )
+        raw_module = raw.get("activeModuleId")
+        active_module_id = (
+            raw_module.strip()
+            if isinstance(raw_module, str) and raw_module.strip()
+            else DEFAULT_ACTIVE_MODULE_ID
+        )
+
         latest_scores_raw = raw.get("latestScores5d")
         latest_scores = (
             Scores5D.model_validate(latest_scores_raw)
             if isinstance(latest_scores_raw, Mapping)
             else None
         )
+        resolved_is_admin = (
+            is_admin
+            if is_admin is not None
+            else str(raw.get("role") or "").strip().lower() == "admin"
+        )
+        settings = self._deserialize_settings(raw.get("settings"))
         return UserProfile(
             uid=str(raw.get("uid") or doc_id),
             email=raw_email.strip().lower(),
             display_name=display_name,
-            is_admin=is_admin,
+            is_admin=resolved_is_admin,
+            role="admin" if resolved_is_admin else "user",
             preferred_lang=preferred_lang,  # type: ignore[arg-type]
             preferred_persona=preferred_persona,  # type: ignore[arg-type]
+            active_phase_id=active_phase_id,
+            active_module_id=active_module_id,
             latest_scores_5d=latest_scores,
+            settings=settings,
         )
 
     def _deserialize_game(
@@ -216,19 +256,36 @@ class FirestoreStorageAdapter:
         doc_id: str,
         raw: Mapping[str, object],
     ) -> GameRecord:
-        """Parse a Firestore games/{gameId} document into a domain GameRecord."""
+        """Parse a Firestore games/{gameId} document with v0.1.15 defaults."""
         saved_at = _normalize_timestamp(
             raw.get("createdAt") or raw.get("savedAt"),
             fallback="",
         )
+        raw_moves = raw.get("movesCount")
+        moves_count = (
+            raw_moves
+            if isinstance(raw_moves, int) and not isinstance(raw_moves, bool)
+            else 0
+        )
+        raw_self_review = raw.get("selfReview")
         payload: dict[str, object] = {
             "gameId": str(raw.get("gameId") or doc_id),
             "uid": str(raw.get("uid") or ""),
             "mode": raw.get("mode", "sparring"),
+            "moduleId": raw.get("moduleId"),
             "etudeId": raw.get("etudeId"),
             "level": raw.get("level", 1),
+            "timeControl": raw.get("timeControl"),
+            "result": raw.get("result"),
+            "movesCount": moves_count,
+            "resignedAtMove": raw.get("resignedAtMove"),
+            "minClockRemainingSec": raw.get("minClockRemainingSec"),
+            "voidDisconnect": bool(raw.get("voidDisconnect", False)),
             "pgn": str(raw.get("pgn") or ""),
             "scores5d": raw.get("scores5d"),
+            "selfReview": (
+                raw_self_review if isinstance(raw_self_review, Mapping) else None
+            ),
             "highlightMove": str(raw.get("highlightMove") or ""),
             "turningPoint": str(raw.get("turningPoint") or ""),
             "savedAt": saved_at,
@@ -284,13 +341,50 @@ class FirestoreStorageAdapter:
         email = data.get("email")
         return email.strip().lower() if isinstance(email, str) and email.strip() else None
 
-    def upsert_user(self, profile: UserProfile) -> UserProfile:
-        """Create or update users/{uid} while preserving saved preferences and scores."""
-        now = utc_now_iso()
-        doc_ref = self._client.collection(USERS_COLLECTION).document(profile.uid)
-        snapshot = doc_ref.get()
-        existing_data = snapshot.to_dict() if snapshot.exists else None
+    def _serialize_user_doc(
+        self,
+        profile: UserProfile,
+        *,
+        created_at: str,
+        last_seen_at: str,
+    ) -> dict[str, object]:
+        """Serialize a UserProfile into its canonical Firestore users/{uid} payload."""
+        return {
+            "uid": profile.uid,
+            "email": profile.email,
+            "displayName": profile.display_name,
+            "role": profile.role,
+            "preferredLang": profile.preferred_lang,
+            "preferredPersona": profile.preferred_persona,
+            "activePhaseId": profile.active_phase_id,
+            "activeModuleId": profile.active_module_id,
+            "latestScores5d": (
+                profile.latest_scores_5d.model_dump(by_alias=True)
+                if profile.latest_scores_5d is not None
+                else None
+            ),
+            "settings": profile.settings.model_dump(by_alias=True),
+            "createdAt": created_at,
+            "lastSeenAt": last_seen_at,
+        }
 
+    def get_user(self, uid: str) -> UserProfile | None:
+        """Fetch users/{uid} without performing any Firestore write."""
+        snapshot = self._client.collection(USERS_COLLECTION).document(uid).get()
+        if not snapshot.exists:
+            return None
+        data = snapshot.to_dict()
+        if not isinstance(data, Mapping):
+            return None
+        return self._deserialize_user(snapshot.id, data)
+
+    def _merge_existing_user(
+        self,
+        profile: UserProfile,
+        existing_data: Mapping[str, object] | None,
+        now: str,
+    ) -> tuple[UserProfile, str]:
+        """Merge stored user preferences/settings with live auth identity."""
         if isinstance(existing_data, Mapping):
             existing = self._deserialize_user(
                 profile.uid,
@@ -307,40 +401,98 @@ class FirestoreStorageAdapter:
                 update={
                     "preferred_lang": existing.preferred_lang,
                     "preferred_persona": existing.preferred_persona,
+                    "active_phase_id": existing.active_phase_id,
+                    "active_module_id": existing.active_module_id,
                     "latest_scores_5d": existing.latest_scores_5d,
+                    "settings": existing.settings,
                 }
             )
         else:
             merged = profile
+        return merged, created_at
 
-        doc_payload: dict[str, object] = {
-            "uid": merged.uid,
-            "email": merged.email,
-            "displayName": merged.display_name,
-            "preferredLang": merged.preferred_lang,
-            "preferredPersona": merged.preferred_persona,
-            "latestScores5d": (
-                merged.latest_scores_5d.model_dump(by_alias=True)
-                if merged.latest_scores_5d is not None
-                else None
-            ),
-            "createdAt": created_at,
-            "lastSeenAt": now,
-        }
+    def upsert_user(self, profile: UserProfile) -> UserProfile:
+        """Create or update users/{uid} while preserving saved preferences and scores."""
+        now = utc_now_iso()
+        doc_ref = self._client.collection(USERS_COLLECTION).document(profile.uid)
+        snapshot = doc_ref.get()
+        existing_data = snapshot.to_dict() if snapshot.exists else None
+        merged, created_at = self._merge_existing_user(profile, existing_data, now)
+        doc_payload = self._serialize_user_doc(
+            merged,
+            created_at=created_at,
+            last_seen_at=now,
+        )
         doc_ref.set(doc_payload, merge=True)
         return merged
+
+    def update_user_profile(
+        self,
+        profile: UserProfile,
+        patch: UserProfilePatchRequest,
+    ) -> UserProfile:
+        """Apply validated PATCH /api/me mutations to users/{uid}."""
+        now = utc_now_iso()
+        doc_ref = self._client.collection(USERS_COLLECTION).document(profile.uid)
+        snapshot = doc_ref.get()
+        existing_data = snapshot.to_dict() if snapshot.exists else None
+        base, created_at = self._merge_existing_user(profile, existing_data, now)
+        updated = patch.apply_to(base)
+        doc_payload = self._serialize_user_doc(
+            updated,
+            created_at=created_at,
+            last_seen_at=now,
+        )
+        doc_ref.set(doc_payload, merge=True)
+        return updated
+
+    def issue_game_session(
+        self,
+        uid: str,
+        request: GameSessionCreateRequest,
+    ) -> GameSessionResponse:
+        """Allocate a server-issued gameId with zero Firestore writes."""
+        return GameSessionResponse(
+            game_id=f"game-{uuid.uuid4().hex[:12]}",
+            uid=uid,
+            mode=request.mode,
+            module_id=request.module_id,
+            etude_id=request.etude_id,
+            level=request.level,
+            time_control=request.time_control,
+            issued_at=utc_now_iso(),
+        )
 
     def save_game(self, uid: str, request: GameCreateRequest) -> GameRecord:
         """Persist a completed game in games/{gameId} and update users/{uid}.latestScores5d."""
         now = utc_now_iso()
+        game_id = request.game_id or f"game-{uuid.uuid4().hex[:12]}"
+        game_ref = self._client.collection(GAMES_COLLECTION).document(game_id)
+        if request.game_id is not None:
+            existing_snap = game_ref.get()
+            if existing_snap.exists:
+                existing_raw = existing_snap.to_dict()
+                if isinstance(existing_raw, Mapping) and str(existing_raw.get("uid") or "") != uid:
+                    raise ForbiddenError(
+                        f"Game session '{game_id}' belongs to another user."
+                    )
+
         record = GameRecord(
-            game_id=f"game-{uuid.uuid4().hex[:12]}",
+            game_id=game_id,
             uid=uid,
             mode=request.mode,
+            module_id=request.module_id,
             etude_id=request.etude_id,
             level=request.level,
+            time_control=request.time_control,
+            result=request.result,
+            moves_count=request.moves_count,
+            resigned_at_move=request.resigned_at_move,
+            min_clock_remaining_sec=request.min_clock_remaining_sec,
+            void_disconnect=request.void_disconnect,
             pgn=request.pgn,
             scores_5d=request.scores_5d,
+            self_review=request.self_review,
             highlight_move=request.highlight_move,
             turning_point=request.turning_point,
             saved_at=now,
@@ -350,15 +502,27 @@ class FirestoreStorageAdapter:
             "gameId": record.game_id,
             "uid": record.uid,
             "mode": record.mode,
+            "moduleId": record.module_id,
             "etudeId": record.etude_id,
             "level": record.level,
+            "timeControl": record.time_control,
+            "result": record.result,
+            "movesCount": record.moves_count,
+            "resignedAtMove": record.resigned_at_move,
+            "minClockRemainingSec": record.min_clock_remaining_sec,
+            "voidDisconnect": record.void_disconnect,
             "pgn": record.pgn,
             "scores5d": scores_dict,
+            "selfReview": (
+                record.self_review.model_dump(by_alias=True)
+                if record.self_review is not None
+                else None
+            ),
             "highlightMove": record.highlight_move,
             "turningPoint": record.turning_point,
             "createdAt": now,
         }
-        self._client.collection(GAMES_COLLECTION).document(record.game_id).set(game_doc)
+        game_ref.set(game_doc)
         self._client.collection(USERS_COLLECTION).document(uid).set(
             {
                 "latestScores5d": scores_dict,

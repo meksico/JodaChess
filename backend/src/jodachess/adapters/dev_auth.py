@@ -61,9 +61,11 @@ class DevAuthAdapter:
             )
 
         digest = hashlib.sha256(resolved_email.encode("utf-8")).hexdigest()[:12]
+        is_admin = resolved_email in self._admin_emails
         return UserProfile(
             uid=f"dev-{digest}",
             email=resolved_email,
             display_name=_display_name_from_email(resolved_email),
-            is_admin=resolved_email in self._admin_emails,
+            is_admin=is_admin,
+            role="admin" if is_admin else "user",
         )

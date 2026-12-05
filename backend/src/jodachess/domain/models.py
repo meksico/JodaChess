@@ -2,17 +2,28 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from jodachess import __version__
 
 APP_VERSION: str = __version__
 
+DEFAULT_ACTIVE_PHASE_ID: str = "phase_1"
+DEFAULT_ACTIVE_MODULE_ID: str = "mg_1_1_1"
+
+_PHASE_ID_RE: re.Pattern[str] = re.compile(r"^phase_[1-6]$")
+_MODULE_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$")
+_GAME_ID_RE: re.Pattern[str] = re.compile(r"^game-[0-9a-f]{12}$")
+
 LangCode = Literal["en", "uk"]
 PersonaType = Literal["academy", "hustler"]
-GameMode = Literal["sparring", "etude"]
+UserRole = Literal["user", "admin"]
+GameMode = Literal["sparring", "etude", "rapid_training", "sandbox"]
+GameResult = Literal["win", "loss", "draw"]
 CoachActor = Literal["player", "ai"]
 CoachTrigger = Literal[
     "ai_move",
@@ -110,16 +121,200 @@ class Scores5D(_CamelModel):
     tempo: int = Field(ge=0, le=100)
 
 
+def _validate_iana_timezone(value: str) -> str:
+    """Validate that a string is a recognized IANA timezone identifier."""
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError("Timezone must be a non-empty IANA timezone string.")
+    try:
+        ZoneInfo(cleaned)
+    except (ZoneInfoNotFoundError, ValueError, KeyError) as exc:
+        raise ValueError(f"Invalid IANA timezone '{value}'.") from exc
+    return cleaned
+
+
+def _validate_rest_days(value: list[int]) -> list[int]:
+    """Validate 1-2 unique weekly rest-day indices in 0..6 (0=Mon..6=Sun)."""
+    if not (1 <= len(value) <= 2):
+        raise ValueError("restDays must contain between 1 and 2 weekly rest days.")
+    cleaned: list[int] = []
+    seen: set[int] = set()
+    for day in value:
+        if isinstance(day, bool) or not isinstance(day, int) or not (0 <= day <= 6):
+            raise ValueError("Each rest day must be an integer between 0 (Mon) and 6 (Sun).")
+        if day in seen:
+            raise ValueError("restDays must not contain duplicate weekday indices.")
+        seen.add(day)
+        cleaned.append(day)
+    return sorted(cleaned)
+
+
+def _validate_phase_id(value: str) -> str:
+    """Validate canonical curriculum phase identifier (phase_1..phase_6)."""
+    cleaned = value.strip()
+    if not _PHASE_ID_RE.match(cleaned):
+        raise ValueError(f"Invalid activePhaseId '{value}'; expected phase_1..phase_6.")
+    return cleaned
+
+
+def _validate_module_id(value: str) -> str:
+    """Validate curriculum module identifier."""
+    cleaned = value.strip()
+    if not _MODULE_ID_RE.match(cleaned):
+        raise ValueError(f"Invalid moduleId '{value}'.")
+    return cleaned
+
+
+def _validate_server_game_id(value: str) -> str:
+    """Validate server-issued game identifier (game-<12hex>)."""
+    cleaned = value.strip()
+    if not _GAME_ID_RE.match(cleaned):
+        raise ValueError(
+            f"Invalid gameId '{value}'; expected server-issued 'game-<12hex>'."
+        )
+    return cleaned
+
+
+class UserSettings(_CamelModel):
+    """Player schedule, timezone, and fatigue preferences (STRK-01..06)."""
+
+    timezone: str = "UTC"
+    rest_days: list[int] = Field(default_factory=lambda: [6], alias="restDays")
+    daily_goal_min: int = Field(default=20, ge=5, le=180, alias="dailyGoalMin")
+    fatigue_cap_min: int = Field(default=90, ge=30, le=240, alias="fatigueCapMin")
+
+    @field_validator("timezone")
+    @classmethod
+    def _check_timezone(cls, value: str) -> str:
+        """Ensure timezone is a valid IANA identifier."""
+        return _validate_iana_timezone(value)
+
+    @field_validator("rest_days", mode="before")
+    @classmethod
+    def _check_rest_days_raw(cls, value: object) -> object:
+        """Reject boolean elements before Pydantic coerces bool to int."""
+        if isinstance(value, list) and any(isinstance(item, bool) for item in value):
+            raise ValueError("Each rest day must be an integer between 0 (Mon) and 6 (Sun).")
+        return value
+
+    @field_validator("rest_days")
+    @classmethod
+    def _check_rest_days(cls, value: list[int]) -> list[int]:
+        """Ensure restDays has 1-2 unique weekday integers in 0..6."""
+        return _validate_rest_days(value)
+
+
+class UserSettingsPatch(_CamelModel):
+    """Partial update payload for UserSettings via PATCH /api/me."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    timezone: str | None = None
+    rest_days: list[int] | None = Field(default=None, alias="restDays")
+    daily_goal_min: int | None = Field(default=None, ge=5, le=180, alias="dailyGoalMin")
+    fatigue_cap_min: int | None = Field(default=None, ge=30, le=240, alias="fatigueCapMin")
+
+    @field_validator("timezone")
+    @classmethod
+    def _check_timezone(cls, value: str | None) -> str | None:
+        """Validate optional timezone update."""
+        if value is None:
+            return None
+        return _validate_iana_timezone(value)
+
+    @field_validator("rest_days", mode="before")
+    @classmethod
+    def _check_rest_days_raw(cls, value: object) -> object:
+        """Reject boolean elements before Pydantic coerces bool to int."""
+        if isinstance(value, list) and any(isinstance(item, bool) for item in value):
+            raise ValueError("Each rest day must be an integer between 0 (Mon) and 6 (Sun).")
+        return value
+
+    @field_validator("rest_days")
+    @classmethod
+    def _check_rest_days(cls, value: list[int] | None) -> list[int] | None:
+        """Validate optional restDays update."""
+        if value is None:
+            return None
+        return _validate_rest_days(value)
+
+    def apply_to(self, current: UserSettings) -> UserSettings:
+        """Merge provided non-None fields onto an existing UserSettings object."""
+        updates: dict[str, object] = {}
+        if self.timezone is not None:
+            updates["timezone"] = self.timezone
+        if self.rest_days is not None:
+            updates["rest_days"] = self.rest_days
+        if self.daily_goal_min is not None:
+            updates["daily_goal_min"] = self.daily_goal_min
+        if self.fatigue_cap_min is not None:
+            updates["fatigue_cap_min"] = self.fatigue_cap_min
+        return current.model_copy(update=updates)
+
+
 class UserProfile(_CamelModel):
-    """Authenticated user profile and coach preferences."""
+    """Authenticated user profile, active curriculum pointers, and settings."""
 
     uid: str
     email: str
     display_name: str = Field(alias="displayName")
     is_admin: bool = Field(alias="isAdmin")
+    role: UserRole = "user"
     preferred_lang: LangCode = Field(default="en", alias="preferredLang")
     preferred_persona: PersonaType = Field(default="academy", alias="preferredPersona")
+    active_phase_id: str = Field(default=DEFAULT_ACTIVE_PHASE_ID, alias="activePhaseId")
+    active_module_id: str = Field(default=DEFAULT_ACTIVE_MODULE_ID, alias="activeModuleId")
     latest_scores_5d: Scores5D | None = Field(default=None, alias="latestScores5d")
+    settings: UserSettings = Field(default_factory=UserSettings)
+
+    @model_validator(mode="after")
+    def _sync_role_from_is_admin(self) -> UserProfile:
+        """Keep read-only role strictly synchronized with server-derived isAdmin."""
+        self.role = "admin" if self.is_admin else "user"
+        return self
+
+
+class UserProfilePatchRequest(_CamelModel):
+    """Validated PATCH /api/me payload; rejects privileged or unknown fields."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    preferred_lang: LangCode | None = Field(default=None, alias="preferredLang")
+    preferred_persona: PersonaType | None = Field(default=None, alias="preferredPersona")
+    active_phase_id: str | None = Field(default=None, alias="activePhaseId")
+    active_module_id: str | None = Field(default=None, alias="activeModuleId")
+    settings: UserSettingsPatch | None = None
+
+    @field_validator("active_phase_id")
+    @classmethod
+    def _check_phase_id(cls, value: str | None) -> str | None:
+        """Validate optional activePhaseId update."""
+        if value is None:
+            return None
+        return _validate_phase_id(value)
+
+    @field_validator("active_module_id")
+    @classmethod
+    def _check_module_id(cls, value: str | None) -> str | None:
+        """Validate optional activeModuleId update."""
+        if value is None:
+            return None
+        return _validate_module_id(value)
+
+    def apply_to(self, current: UserProfile) -> UserProfile:
+        """Apply validated preference and settings mutations to a UserProfile."""
+        updates: dict[str, object] = {}
+        if self.preferred_lang is not None:
+            updates["preferred_lang"] = self.preferred_lang
+        if self.preferred_persona is not None:
+            updates["preferred_persona"] = self.preferred_persona
+        if self.active_phase_id is not None:
+            updates["active_phase_id"] = self.active_phase_id
+        if self.active_module_id is not None:
+            updates["active_module_id"] = self.active_module_id
+        if self.settings is not None:
+            updates["settings"] = self.settings.apply_to(current.settings)
+        return current.model_copy(update=updates)
 
 
 class ArrowHint(_CamelModel):
@@ -168,7 +363,7 @@ class CoachCommentRequest(_CamelModel):
     trigger: CoachTrigger
     persona: PersonaType = "academy"
     lang: LangCode = "en"
-    level: int = Field(default=1, ge=1, le=3)
+    level: int = Field(default=1, ge=1, le=8)
     tactical_facts: TacticalFacts = Field(
         default_factory=TacticalFacts,
         alias="tacticalFacts",
@@ -188,28 +383,118 @@ class CoachCommentResponse(_CamelModel):
     fallback_reason: str | None = Field(default=None, alias="fallbackReason")
 
 
-class GameCreateRequest(_CamelModel):
-    """Completed game submission payload."""
+class SelfReviewPayload(_CamelModel):
+    """Unassisted post-game self-review telemetry (STRK-08 / ACH-PR-02)."""
 
-    mode: GameMode
+    unassisted_notes: str = Field(default="", alias="unassistedNotes")
+    turning_points: list[str] = Field(default_factory=list, alias="turningPoints")
+    move12_imbalances: list[str] = Field(default_factory=list, alias="move12Imbalances")
+    word_count: int = Field(default=0, ge=0, alias="wordCount")
+    variation_count: int = Field(default=0, ge=0, alias="variationCount")
+    completed_before_engine: bool = Field(default=False, alias="completedBeforeEngine")
+
+    @model_validator(mode="after")
+    def _derive_word_count_if_omitted(self) -> SelfReviewPayload:
+        """Auto-compute wordCount from unassistedNotes when omitted by caller."""
+        if "word_count" not in self.model_fields_set and self.unassisted_notes.strip():
+            self.word_count = len(self.unassisted_notes.split())
+        return self
+
+
+class GameSessionCreateRequest(_CamelModel):
+    """Request payload for server-issued early game session allocation."""
+
+    mode: GameMode = "sparring"
+    module_id: str | None = Field(default=None, alias="moduleId")
     etude_id: str | None = Field(default=None, alias="etudeId")
-    level: int = Field(default=1, ge=1, le=3)
-    pgn: str
-    scores_5d: Scores5D = Field(alias="scores5d")
-    highlight_move: str = Field(default="", alias="highlightMove")
-    turning_point: str = Field(default="", alias="turningPoint")
+    level: int = Field(default=1, ge=1, le=8)
+    time_control: str | None = Field(default=None, alias="timeControl")
+
+    @field_validator("module_id")
+    @classmethod
+    def _check_module_id(cls, value: str | None) -> str | None:
+        """Validate optional moduleId reference."""
+        if value is None:
+            return None
+        return _validate_module_id(value)
 
 
-class GameRecord(_CamelModel):
-    """Persisted game record."""
+class GameSessionResponse(_CamelModel):
+    """Server-issued game session identifier for reaction and pulse linkage."""
 
     game_id: str = Field(alias="gameId")
     uid: str
     mode: GameMode
+    module_id: str | None = Field(default=None, alias="moduleId")
     etude_id: str | None = Field(default=None, alias="etudeId")
-    level: int = Field(default=1, ge=1, le=3)
+    level: int = Field(default=1, ge=1, le=8)
+    time_control: str | None = Field(default=None, alias="timeControl")
+    issued_at: str = Field(alias="issuedAt")
+
+
+class GameCreateRequest(_CamelModel):
+    """Completed game submission payload (v0.1.15 + v0.2.0 extended telemetry)."""
+
+    game_id: str | None = Field(default=None, alias="gameId")
+    mode: GameMode
+    module_id: str | None = Field(default=None, alias="moduleId")
+    etude_id: str | None = Field(default=None, alias="etudeId")
+    level: int = Field(default=1, ge=1, le=8)
+    time_control: str | None = Field(default=None, alias="timeControl")
+    result: GameResult | None = None
+    moves_count: int = Field(default=0, ge=0, alias="movesCount")
+    resigned_at_move: int | None = Field(default=None, ge=1, alias="resignedAtMove")
+    min_clock_remaining_sec: int | None = Field(
+        default=None,
+        ge=0,
+        alias="minClockRemainingSec",
+    )
+    void_disconnect: bool = Field(default=False, alias="voidDisconnect")
     pgn: str
     scores_5d: Scores5D = Field(alias="scores5d")
+    self_review: SelfReviewPayload | None = Field(default=None, alias="selfReview")
+    highlight_move: str = Field(default="", alias="highlightMove")
+    turning_point: str = Field(default="", alias="turningPoint")
+
+    @field_validator("game_id")
+    @classmethod
+    def _check_game_id(cls, value: str | None) -> str | None:
+        """Validate optional server-issued gameId format."""
+        if value is None:
+            return None
+        return _validate_server_game_id(value)
+
+    @field_validator("module_id")
+    @classmethod
+    def _check_module_id(cls, value: str | None) -> str | None:
+        """Validate optional static catalog moduleId format."""
+        if value is None:
+            return None
+        return _validate_module_id(value)
+
+
+class GameRecord(_CamelModel):
+    """Persisted game record with v0.1.15 backward-compatible defaults."""
+
+    game_id: str = Field(alias="gameId")
+    uid: str
+    mode: GameMode
+    module_id: str | None = Field(default=None, alias="moduleId")
+    etude_id: str | None = Field(default=None, alias="etudeId")
+    level: int = Field(default=1, ge=1, le=8)
+    time_control: str | None = Field(default=None, alias="timeControl")
+    result: GameResult | None = None
+    moves_count: int = Field(default=0, ge=0, alias="movesCount")
+    resigned_at_move: int | None = Field(default=None, ge=1, alias="resignedAtMove")
+    min_clock_remaining_sec: int | None = Field(
+        default=None,
+        ge=0,
+        alias="minClockRemainingSec",
+    )
+    void_disconnect: bool = Field(default=False, alias="voidDisconnect")
+    pgn: str
+    scores_5d: Scores5D = Field(alias="scores5d")
+    self_review: SelfReviewPayload | None = Field(default=None, alias="selfReview")
     highlight_move: str = Field(default="", alias="highlightMove")
     turning_point: str = Field(default="", alias="turningPoint")
     saved_at: str = Field(alias="savedAt")
@@ -307,8 +592,12 @@ class AdminGameTranscript(_CamelModel):
     uid: str
     user_email: str | None = Field(default=None, alias="userEmail")
     mode: GameMode
+    module_id: str | None = Field(default=None, alias="moduleId")
     etude_id: str | None = Field(default=None, alias="etudeId")
-    level: int = Field(default=1, ge=1, le=3)
+    level: int = Field(default=1, ge=1, le=8)
+    time_control: str | None = Field(default=None, alias="timeControl")
+    result: GameResult | None = None
+    moves_count: int = Field(default=0, ge=0, alias="movesCount")
     pgn: str
     scores_5d: Scores5D = Field(alias="scores5d")
     highlight_move: str = Field(default="", alias="highlightMove")

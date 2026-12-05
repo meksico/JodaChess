@@ -186,9 +186,16 @@ class FirebaseAuthAdapter:
             else _display_name_from_email(email)
         )
 
+        raw_role = claims.get("role")
+        has_admin_claim = claims.get("admin") is True or (
+            isinstance(raw_role, str) and raw_role.strip().lower() == "admin"
+        )
+        is_admin = email in self._admin_emails or has_admin_claim
+
         return UserProfile(
             uid=uid,
             email=email,
             display_name=display_name,
-            is_admin=email in self._admin_emails,
+            is_admin=is_admin,
+            role="admin" if is_admin else "user",
         )

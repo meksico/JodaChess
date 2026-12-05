@@ -6,6 +6,7 @@ import threading
 import uuid
 
 from jodachess.diagnostics import utc_now_iso
+from jodachess.domain.exceptions import ForbiddenError
 from jodachess.domain.feedback_analytics import build_admin_feedback_response
 from jodachess.domain.models import (
     AdminFeedbackFilter,
@@ -15,8 +16,11 @@ from jodachess.domain.models import (
     FeedbackReactionRequest,
     GameCreateRequest,
     GameRecord,
+    GameSessionCreateRequest,
+    GameSessionResponse,
     PulseRecord,
     UserProfile,
+    UserProfilePatchRequest,
 )
 
 
@@ -32,39 +36,98 @@ class InMemoryStorageAdapter:
         self._events: list[FeedbackEvent] = []
         self._pulses: list[PulseRecord] = []
 
+    def get_user(self, uid: str) -> UserProfile | None:
+        """Fetch an existing user profile by uid without mutating state."""
+        with self._lock:
+            return self._users.get(uid)
+
+    def _merge_profile(
+        self,
+        existing: UserProfile | None,
+        incoming: UserProfile,
+    ) -> UserProfile:
+        """Preserve stored user preferences/settings while refreshing auth identity."""
+        if existing is None:
+            return incoming
+        return incoming.model_copy(
+            update={
+                "preferred_lang": existing.preferred_lang,
+                "preferred_persona": existing.preferred_persona,
+                "active_phase_id": existing.active_phase_id,
+                "active_module_id": existing.active_module_id,
+                "latest_scores_5d": existing.latest_scores_5d,
+                "settings": existing.settings,
+            }
+        )
+
     def upsert_user(self, profile: UserProfile) -> UserProfile:
         """Store or update the user profile keyed by uid."""
         with self._lock:
-            existing = self._users.get(profile.uid)
-            if existing is not None:
-                merged = profile.model_copy(
-                    update={
-                        "preferred_lang": existing.preferred_lang,
-                        "preferred_persona": existing.preferred_persona,
-                        "latest_scores_5d": existing.latest_scores_5d,
-                    }
-                )
-            else:
-                merged = profile
+            merged = self._merge_profile(self._users.get(profile.uid), profile)
             self._users[profile.uid] = merged
             return merged
 
-    def save_game(self, uid: str, request: GameCreateRequest) -> GameRecord:
-        """Persist a completed game and update the player's latest 5D scores."""
-        record = GameRecord(
+    def update_user_profile(
+        self,
+        profile: UserProfile,
+        patch: UserProfilePatchRequest,
+    ) -> UserProfile:
+        """Apply validated PATCH /api/me preference and settings updates."""
+        with self._lock:
+            base = self._merge_profile(self._users.get(profile.uid), profile)
+            updated = patch.apply_to(base)
+            self._users[profile.uid] = updated
+            return updated
+
+    def issue_game_session(
+        self,
+        uid: str,
+        request: GameSessionCreateRequest,
+    ) -> GameSessionResponse:
+        """Allocate a server-issued gameId prior to game completion."""
+        return GameSessionResponse(
             game_id=f"game-{uuid.uuid4().hex[:12]}",
             uid=uid,
             mode=request.mode,
+            module_id=request.module_id,
             etude_id=request.etude_id,
             level=request.level,
+            time_control=request.time_control,
+            issued_at=utc_now_iso(),
+        )
+
+    def save_game(self, uid: str, request: GameCreateRequest) -> GameRecord:
+        """Persist a completed game and update the player's latest 5D scores."""
+        game_id = request.game_id or f"game-{uuid.uuid4().hex[:12]}"
+        record = GameRecord(
+            game_id=game_id,
+            uid=uid,
+            mode=request.mode,
+            module_id=request.module_id,
+            etude_id=request.etude_id,
+            level=request.level,
+            time_control=request.time_control,
+            result=request.result,
+            moves_count=request.moves_count,
+            resigned_at_move=request.resigned_at_move,
+            min_clock_remaining_sec=request.min_clock_remaining_sec,
+            void_disconnect=request.void_disconnect,
             pgn=request.pgn,
             scores_5d=request.scores_5d,
+            self_review=request.self_review,
             highlight_move=request.highlight_move,
             turning_point=request.turning_point,
             saved_at=utc_now_iso(),
         )
         with self._lock:
+            existing_game = self._games.get(game_id)
+            if existing_game is not None and existing_game.uid != uid:
+                raise ForbiddenError(
+                    f"Game session '{game_id}' belongs to another user."
+                )
             self._games[record.game_id] = record
+            if record.game_id in self._game_order:
+                self._game_order.remove(record.game_id)
             self._game_order.append(record.game_id)
             existing_user = self._users.get(uid)
             if existing_user is not None:

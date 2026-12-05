@@ -12,16 +12,39 @@ from jodachess.domain.models import (
     FeedbackReactionRequest,
     GameCreateRequest,
     GameRecord,
+    GameSessionCreateRequest,
+    GameSessionResponse,
     PulseRecord,
     UserProfile,
+    UserProfilePatchRequest,
 )
 
 
 class StoragePort(Protocol):
     """Port abstracting user profiles, games, reactions, and pulses persistence."""
 
+    def get_user(self, uid: str) -> UserProfile | None:
+        """Fetch an existing user profile by uid without performing writes."""
+        ...
+
     def upsert_user(self, profile: UserProfile) -> UserProfile:
-        """Create or update a user profile record."""
+        """Create or update a user profile record (first sign-in / write paths)."""
+        ...
+
+    def update_user_profile(
+        self,
+        profile: UserProfile,
+        patch: UserProfilePatchRequest,
+    ) -> UserProfile:
+        """Apply validated PATCH /api/me preference and settings mutations."""
+        ...
+
+    def issue_game_session(
+        self,
+        uid: str,
+        request: GameSessionCreateRequest,
+    ) -> GameSessionResponse:
+        """Allocate a server-issued gameId prior to game completion."""
         ...
 
     def save_game(self, uid: str, request: GameCreateRequest) -> GameRecord:

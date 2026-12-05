@@ -2,6 +2,16 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-05
+
+### Added
+- Implemented `PATCH /api/me` (`UserProfilePatchRequest`, `UserSettings`, `UserSettingsPatch` in `backend/src/jodachess/domain/models.py` and `presentation/app.py`) validating `preferredLang`, `preferredPersona`, `activePhaseId`, `activeModuleId`, and partial nested `settings` (`timezone` IANA validation, 1–2 unique `restDays`, `dailyGoalMin`, `fatigueCapMin`) while rejecting client-supplied `role`/`isAdmin` and unknown fields (`#30`).
+- Implemented server-issued game session allocation (`POST /api/games/session` -> `GameSessionResponse`) and extended `GameCreateRequest`, `GameRecord`, `CoachCommentRequest`, and `AdminGameTranscript` with `sandbox`/`rapid_training` modes, unified calibrator `level` `1..8`, `moduleId`, `timeControl`, `result`, `movesCount`, `resignedAtMove`, `minClockRemainingSec`, `voidDisconnect`, cross-user `gameId` ownership protection, and `SelfReviewPayload` (`#30`).
+- Extended `StoragePort` (`get_user`, `update_user_profile`, `issue_game_session`) with 100% parity across `InMemoryStorageAdapter` and `FirestoreStorageAdapter`, plus `v0.1.15` Firestore document backward-compatible deserialization defaults and Firebase Custom Claims (`admin`/`role`) RBAC support (`#30`).
+
+### Changed
+- Removed unconditional `upsert_user` writes from read-only endpoints (`GET /api/me` on existing profiles, `GET /api/games`, `GET /api/games/{gameId}`, `GET /api/admin/feedback`, `POST /api/coach/comment`, `POST /api/games/session`), creating/updating `users/{uid}` only on first sign-in or explicit write mutations (`REQ-USER-002`, `REQ-NFR-001`) (`#30`).
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
