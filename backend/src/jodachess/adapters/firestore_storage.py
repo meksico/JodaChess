@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 
@@ -11,20 +12,36 @@ from pydantic import ValidationError
 
 from jodachess.diagnostics import utc_now_iso
 from jodachess.domain.exceptions import AdapterConfigurationError, ForbiddenError
-from jodachess.domain.feedback_analytics import build_admin_feedback_response
+from jodachess.domain.feedback_analytics import (
+    DEFAULT_ADMIN_FEEDBACK_LIMIT,
+    PULSE_RATING_TO_COUNTER_KEY,
+    CursorPosition,
+    build_admin_feedback_response,
+    compute_admin_feedback_counters,
+    decode_admin_cursor,
+    is_after_cursor,
+    normalize_from_date,
+    slice_admin_feedback_page,
+    validate_admin_limit,
+)
 from jodachess.domain.models import (
     DEFAULT_ACTIVE_MODULE_ID,
     DEFAULT_ACTIVE_PHASE_ID,
+    AdminFeedbackCounters,
     AdminFeedbackFilter,
     AdminFeedbackResponse,
     FeedbackEvent,
     FeedbackPulseRequest,
+    FeedbackReaction,
     FeedbackReactionRequest,
     GameCreateRequest,
     GameRecord,
     GameSessionCreateRequest,
     GameSessionResponse,
+    PulseDistribution,
+    PulseRating,
     PulseRecord,
+    ReactionCounts,
     Scores5D,
     UserProfile,
     UserProfilePatchRequest,
@@ -35,6 +52,63 @@ USERS_COLLECTION: str = "users"
 GAMES_COLLECTION: str = "games"
 FEEDBACK_EVENTS_COLLECTION: str = "feedback_events"
 PULSES_COLLECTION: str = "pulses"
+SYSTEM_COUNTERS_COLLECTION: str = "system_counters"
+ADMIN_FEEDBACK_COUNTER_DOC_ID: str = "admin_feedback"
+_ORDER_DESCENDING: str = "DESCENDING"
+_ORDER_ASCENDING: str = "ASCENDING"
+
+
+@dataclass(frozen=True)
+class _FallbackIncrement:
+    """Fallback numeric increment marker when google-cloud-firestore is absent."""
+
+    value: int
+
+
+def _make_firestore_increment(delta: int) -> object:
+    """Construct a Firestore Increment transform (or offline fallback)."""
+    try:
+        from google.cloud import firestore
+
+        return firestore.Increment(delta)
+    except ImportError:
+        return _FallbackIncrement(delta)
+
+
+def _apply_where(
+    query: object,
+    field_path: str,
+    op_string: str,
+    value: object,
+) -> object:
+    """Apply a Firestore FieldFilter (with fallback for positional-arg doubles)."""
+    where_fn = getattr(query, "where", None)
+    if not callable(where_fn):
+        return query
+    try:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        return where_fn(filter=FieldFilter(field_path, op_string, value))
+    except (TypeError, ImportError):
+        return where_fn(field_path, op_string, value)
+
+
+def _apply_order_by(query: object, field_path: str, direction: str) -> object:
+    """Apply an order_by clause on a Firestore query when supported."""
+    order_fn = getattr(query, "order_by", None)
+    if not callable(order_fn):
+        return query
+    try:
+        from google.cloud import firestore
+
+        resolved_dir = (
+            firestore.Query.DESCENDING
+            if direction == _ORDER_DESCENDING
+            else firestore.Query.ASCENDING
+        )
+    except ImportError:
+        resolved_dir = direction
+    return order_fn(field_path, direction=resolved_dir)
 
 
 class FirestoreSnapshotProtocol(Protocol):
@@ -109,6 +183,8 @@ def _normalize_timestamp(value: object, fallback: str = "") -> str:
             if value.tzinfo is not None
             else value.replace(tzinfo=timezone.utc)
         )
+        if utc_dt.microsecond > 0:
+            return utc_dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     return fallback
 
@@ -463,14 +539,158 @@ class FirestoreStorageAdapter:
             issued_at=utc_now_iso(),
         )
 
+    def _increment_admin_counters(
+        self,
+        *,
+        now: str,
+        total_events_delta: int = 0,
+        reaction: FeedbackReaction | None = None,
+        pulse_rating: PulseRating | None = None,
+        total_games_delta: int = 0,
+    ) -> None:
+        """Atomically increment system_counters/admin_feedback fields via Firestore Increment."""
+        payload: dict[str, object] = {"updatedAt": now}
+        if total_events_delta:
+            payload["totalEvents"] = _make_firestore_increment(total_events_delta)
+        if reaction is not None:
+            payload["reactionCounts"] = {reaction: _make_firestore_increment(1)}
+        if pulse_rating is not None:
+            pulse_key = PULSE_RATING_TO_COUNTER_KEY[pulse_rating]
+            payload["pulseDistribution"] = {pulse_key: _make_firestore_increment(1)}
+        if total_games_delta:
+            payload["totalGames"] = _make_firestore_increment(total_games_delta)
+        (
+            self._client.collection(SYSTEM_COUNTERS_COLLECTION)
+            .document(ADMIN_FEEDBACK_COUNTER_DOC_ID)
+            .set(payload, merge=True)
+        )
+
+    def _deserialize_admin_counters(
+        self,
+        raw: Mapping[str, object],
+    ) -> AdminFeedbackCounters:
+        """Parse system_counters/admin_feedback with zero defaults for unset sub-keys."""
+        raw_reactions = raw.get("reactionCounts")
+        reaction_counts = (
+            ReactionCounts.model_validate(raw_reactions)
+            if isinstance(raw_reactions, Mapping)
+            else ReactionCounts()
+        )
+        raw_pulses = raw.get("pulseDistribution")
+        pulse_distribution = (
+            PulseDistribution.model_validate(raw_pulses)
+            if isinstance(raw_pulses, Mapping)
+            else PulseDistribution()
+        )
+        raw_total_events = raw.get("totalEvents")
+        total_events = (
+            raw_total_events
+            if isinstance(raw_total_events, int) and not isinstance(raw_total_events, bool)
+            else 0
+        )
+        raw_total_games = raw.get("totalGames")
+        total_games = (
+            raw_total_games
+            if isinstance(raw_total_games, int) and not isinstance(raw_total_games, bool)
+            else 0
+        )
+        return AdminFeedbackCounters(
+            total_events=max(0, total_events),
+            reaction_counts=reaction_counts,
+            pulse_distribution=pulse_distribution,
+            total_games=max(0, total_games),
+            updated_at=_normalize_timestamp(raw.get("updatedAt"), fallback=""),
+        )
+
+    def _get_or_backfill_admin_counters(self) -> AdminFeedbackCounters:
+        """Read system_counters/admin_feedback (1 read) or lazily backfill if absent."""
+        doc_ref = self._client.collection(SYSTEM_COUNTERS_COLLECTION).document(
+            ADMIN_FEEDBACK_COUNTER_DOC_ID
+        )
+        snapshot = doc_ref.get()
+        if snapshot.exists:
+            data = snapshot.to_dict()
+            if isinstance(data, Mapping):
+                return self._deserialize_admin_counters(data)
+
+        games_count = sum(
+            1
+            for snap in self._client.collection(GAMES_COLLECTION).stream()
+            if snap.exists and isinstance(snap.to_dict(), Mapping)
+        )
+        events: list[FeedbackEvent] = []
+        for snap in self._client.collection(FEEDBACK_EVENTS_COLLECTION).stream():
+            if not snap.exists:
+                continue
+            data = snap.to_dict()
+            if isinstance(data, Mapping):
+                events.append(self._deserialize_event(snap.id, data))
+
+        pulses: list[PulseRecord] = []
+        for snap in self._client.collection(PULSES_COLLECTION).stream():
+            if not snap.exists:
+                continue
+            data = snap.to_dict()
+            if isinstance(data, Mapping):
+                pulses.append(self._deserialize_pulse(snap.id, data))
+
+        backfilled = compute_admin_feedback_counters(
+            games_count=games_count,
+            events=events,
+            pulses=pulses,
+            updated_at=utc_now_iso(),
+        )
+        doc_ref.set(backfilled.model_dump(by_alias=True), merge=True)
+        return backfilled
+
+    def _query_bounded_snapshots(
+        self,
+        collection: FirestoreCollectionProtocol,
+        *,
+        limit_plus_one: int,
+        from_date: str | None = None,
+        reaction_filter: str | None = None,
+        cursor_pos: CursorPosition | None = None,
+        order_by_name: bool = True,
+    ) -> tuple[list[FirestoreSnapshotProtocol], bool]:
+        """Run an indexed bounded Firestore query and return (snapshots, used_indexed_query)."""
+        order_fn = getattr(collection, "order_by", None)
+        limit_fn = getattr(collection, "limit", None)
+        if not callable(order_fn) or not callable(limit_fn):
+            return list(collection.stream()), False
+
+        query: object = collection
+        if reaction_filter is not None:
+            query = _apply_where(query, "reaction", "==", reaction_filter)
+        if from_date is not None:
+            query = _apply_where(query, "createdAt", ">=", from_date)
+        query = _apply_order_by(query, "createdAt", _ORDER_DESCENDING)
+        if order_by_name:
+            query = _apply_order_by(query, "__name__", _ORDER_ASCENDING)
+        if cursor_pos is not None:
+            start_after_fn = getattr(query, "start_after", None)
+            if callable(start_after_fn):
+                cur_ts, cur_id = cursor_pos
+                query = start_after_fn([cur_ts, collection.document(cur_id)])
+        bounded_limit_fn = getattr(query, "limit", None)
+        if callable(bounded_limit_fn):
+            query = bounded_limit_fn(limit_plus_one)
+
+        stream_fn = getattr(query, "stream", None)
+        if callable(stream_fn):
+            return list(stream_fn()), True
+        return list(collection.stream()), False
+
     def save_game(self, uid: str, request: GameCreateRequest) -> GameRecord:
         """Persist a completed game in games/{gameId} and update users/{uid}.latestScores5d."""
         now = utc_now_iso()
         game_id = request.game_id or f"game-{uuid.uuid4().hex[:12]}"
         game_ref = self._client.collection(GAMES_COLLECTION).document(game_id)
+        is_new_game = True
         if request.game_id is not None:
             existing_snap = game_ref.get()
             if existing_snap.exists:
+                is_new_game = False
                 existing_raw = existing_snap.to_dict()
                 if isinstance(existing_raw, Mapping) and str(existing_raw.get("uid") or "") != uid:
                     raise ForbiddenError(
@@ -530,6 +750,8 @@ class FirestoreStorageAdapter:
             },
             merge=True,
         )
+        if is_new_game:
+            self._increment_admin_counters(now=now, total_games_delta=1)
         return record
 
     def get_game(self, game_id: str) -> GameRecord | None:
@@ -582,6 +804,11 @@ class FirestoreStorageAdapter:
         self._client.collection(FEEDBACK_EVENTS_COLLECTION).document(event.event_id).set(
             event.model_dump(by_alias=True)
         )
+        self._increment_admin_counters(
+            now=now,
+            total_events_delta=1,
+            reaction=event.reaction,
+        )
         return event
 
     def log_pulse(self, uid: str, request: FeedbackPulseRequest) -> PulseRecord:
@@ -600,55 +827,171 @@ class FirestoreStorageAdapter:
         self._client.collection(PULSES_COLLECTION).document(pulse.pulse_id).set(
             pulse.model_dump(by_alias=True)
         )
+        self._increment_admin_counters(
+            now=now,
+            total_events_delta=1,
+            pulse_rating=pulse.rating,
+        )
         return pulse
 
     def list_admin_feedback(
         self,
         filter_mode: AdminFeedbackFilter = "all",
+        *,
+        limit: int = DEFAULT_ADMIN_FEEDBACK_LIMIT,
+        cursor: str | None = None,
+        from_date: str | None = None,
     ) -> AdminFeedbackResponse:
-        """Aggregate Firestore collections into AdminFeedbackResponse."""
-        users_by_uid: dict[str, UserProfile] = {}
-        for snap in self._client.collection(USERS_COLLECTION).stream():
+        """Return pre-aggregated counters and bounded, indexed Firestore pages."""
+        resolved_limit = validate_admin_limit(limit)
+        resolved_from_date = normalize_from_date(from_date)
+        decoded_cursor = decode_admin_cursor(cursor, expected_filter=filter_mode)
+
+        counters = self._get_or_backfill_admin_counters()
+
+        candidate_events: list[FeedbackEvent] = []
+        has_more_events_hint = False
+        if filter_mode in {"all", "confusing"}:
+            ev_snaps, indexed_ev = self._query_bounded_snapshots(
+                self._client.collection(FEEDBACK_EVENTS_COLLECTION),
+                limit_plus_one=resolved_limit + 1,
+                from_date=resolved_from_date,
+                reaction_filter="confusing" if filter_mode == "confusing" else None,
+                cursor_pos=decoded_cursor.event_pos if decoded_cursor else None,
+                order_by_name=True,
+            )
+            for snap in ev_snaps:
+                if not snap.exists:
+                    continue
+                data = snap.to_dict()
+                if not isinstance(data, Mapping):
+                    continue
+                evt = self._deserialize_event(snap.id, data)
+                if not indexed_ev:
+                    if filter_mode == "confusing" and evt.reaction != "confusing":
+                        continue
+                    if resolved_from_date is not None and evt.created_at < resolved_from_date:
+                        continue
+                    if decoded_cursor is not None and decoded_cursor.event_pos is not None:
+                        if not is_after_cursor(
+                            evt.created_at,
+                            evt.event_id,
+                            decoded_cursor.event_pos,
+                        ):
+                            continue
+                candidate_events.append(evt)
+            if not indexed_ev:
+                candidate_events.sort(key=lambda item: item.event_id)
+                candidate_events.sort(key=lambda item: item.created_at, reverse=True)
+                has_more_events_hint = len(candidate_events) > resolved_limit + 1
+                candidate_events = candidate_events[: resolved_limit + 1]
+
+        candidate_pulses: list[PulseRecord] = []
+        has_more_pulses_hint = False
+        if filter_mode in {"all", "pulse"}:
+            pl_snaps, indexed_pl = self._query_bounded_snapshots(
+                self._client.collection(PULSES_COLLECTION),
+                limit_plus_one=resolved_limit + 1,
+                from_date=resolved_from_date,
+                cursor_pos=decoded_cursor.pulse_pos if decoded_cursor else None,
+                order_by_name=True,
+            )
+            for snap in pl_snaps:
+                if not snap.exists:
+                    continue
+                data = snap.to_dict()
+                if not isinstance(data, Mapping):
+                    continue
+                pls = self._deserialize_pulse(snap.id, data)
+                if not indexed_pl:
+                    if resolved_from_date is not None and pls.created_at < resolved_from_date:
+                        continue
+                    if decoded_cursor is not None and decoded_cursor.pulse_pos is not None:
+                        if not is_after_cursor(
+                            pls.created_at,
+                            pls.pulse_id,
+                            decoded_cursor.pulse_pos,
+                        ):
+                            continue
+                candidate_pulses.append(pls)
+            if not indexed_pl:
+                candidate_pulses.sort(key=lambda item: item.pulse_id)
+                candidate_pulses.sort(key=lambda item: item.created_at, reverse=True)
+                has_more_pulses_hint = len(candidate_pulses) > resolved_limit + 1
+                candidate_pulses = candidate_pulses[: resolved_limit + 1]
+
+        page_events, page_pulses, next_cursor = slice_admin_feedback_page(
+            events=candidate_events,
+            pulses=candidate_pulses,
+            filter_mode=filter_mode,
+            limit=resolved_limit,
+            cursor=decoded_cursor,
+            has_more_events_hint=has_more_events_hint,
+            has_more_pulses_hint=has_more_pulses_hint,
+        )
+
+        # Bounded recent games query + point lookups for any gameId referenced on this page
+        game_snaps, indexed_games = self._query_bounded_snapshots(
+            self._client.collection(GAMES_COLLECTION),
+            limit_plus_one=resolved_limit,
+            from_date=resolved_from_date,
+            order_by_name=False,
+        )
+        page_games: list[GameRecord] = []
+        for snap in game_snaps:
             if not snap.exists:
                 continue
             data = snap.to_dict()
             if not isinstance(data, Mapping):
                 continue
-            parsed_user = self._deserialize_user(snap.id, data)
-            if parsed_user is not None:
-                users_by_uid[parsed_user.uid] = parsed_user
+            game_rec = self._deserialize_game(snap.id, data)
+            if not indexed_games and resolved_from_date is not None:
+                if game_rec.saved_at < resolved_from_date:
+                    continue
+            page_games.append(game_rec)
+        if not indexed_games:
+            page_games.sort(key=lambda item: item.game_id)
+            page_games.sort(key=lambda item: item.saved_at, reverse=True)
+            page_games = page_games[:resolved_limit]
 
-        games: list[GameRecord] = []
-        for snap in self._client.collection(GAMES_COLLECTION).stream():
-            if not snap.exists:
-                continue
-            data = snap.to_dict()
-            if isinstance(data, Mapping):
-                games.append(self._deserialize_game(snap.id, data))
-        games.sort(key=lambda item: item.saved_at, reverse=True)
+        loaded_game_ids = {game.game_id for game in page_games}
+        missing_game_ids: list[str] = []
+        for evt in page_events:
+            if evt.game_id and evt.game_id not in loaded_game_ids:
+                missing_game_ids.append(evt.game_id)
+                loaded_game_ids.add(evt.game_id)
+        for pls in page_pulses:
+            if pls.game_id and pls.game_id not in loaded_game_ids:
+                missing_game_ids.append(pls.game_id)
+                loaded_game_ids.add(pls.game_id)
+        for gid in missing_game_ids:
+            linked = self.get_game(gid)
+            if linked is not None:
+                page_games.append(linked)
 
-        events: list[FeedbackEvent] = []
-        for snap in self._client.collection(FEEDBACK_EVENTS_COLLECTION).stream():
-            if not snap.exists:
-                continue
-            data = snap.to_dict()
-            if isinstance(data, Mapping):
-                events.append(self._deserialize_event(snap.id, data))
-        events.sort(key=lambda item: item.created_at, reverse=True)
+        # Targeted user lookups ONLY for uids referenced on this page (zero users.stream())
+        uids_to_lookup: set[str] = {game.uid for game in page_games if game.uid}
+        for evt in page_events:
+            if evt.user_email is None and evt.uid:
+                uids_to_lookup.add(evt.uid)
+        for pls in page_pulses:
+            if pls.user_email is None and pls.uid:
+                uids_to_lookup.add(pls.uid)
 
-        pulses: list[PulseRecord] = []
-        for snap in self._client.collection(PULSES_COLLECTION).stream():
-            if not snap.exists:
-                continue
-            data = snap.to_dict()
-            if isinstance(data, Mapping):
-                pulses.append(self._deserialize_pulse(snap.id, data))
-        pulses.sort(key=lambda item: item.created_at, reverse=True)
+        users_by_uid: dict[str, UserProfile] = {}
+        for uid in sorted(uids_to_lookup):
+            user_profile = self.get_user(uid)
+            if user_profile is not None:
+                users_by_uid[user_profile.uid] = user_profile
 
         return build_admin_feedback_response(
             users_by_uid=users_by_uid,
-            games=games,
-            events=events,
-            pulses=pulses,
+            games=page_games,
+            events=page_events,
+            pulses=page_pulses,
             filter_mode=filter_mode,
+            counters=counters,
+            next_cursor=next_cursor,
+            limit=resolved_limit,
+            from_date=resolved_from_date,
         )

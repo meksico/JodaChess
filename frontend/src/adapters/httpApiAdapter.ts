@@ -9,6 +9,7 @@ import { defaultAuthAdapter } from './firebaseAuthAdapter';
 import type { AdminFilter } from '../shared/routes';
 import type {
   AdminFeedbackData,
+  AdminFeedbackQueryOptions,
   AdminGameTranscript,
   CoachCommentRequest,
   CoachCommentResponse,
@@ -138,6 +139,9 @@ interface BackendAdminFeedbackDto {
   events: BackendFeedbackEventDto[];
   pulses?: BackendPulseRecordDto[];
   games?: AdminGameTranscript[];
+  nextCursor?: string | null;
+  limit?: number;
+  fromDate?: string | null;
 }
 
 const REACTION_LABEL_MAP: Record<FeedbackReaction, string> = {
@@ -414,15 +418,28 @@ export class HttpApiAdapter implements ApiPort {
     return this.localGames.get(gameId) ?? null;
   }
 
-  async getAdminFeedback(filter: AdminFilter): Promise<AdminFeedbackData> {
+  async getAdminFeedback(
+    filter: AdminFilter,
+    options?: AdminFeedbackQueryOptions,
+  ): Promise<AdminFeedbackData> {
+    const params = new URLSearchParams();
+    params.set('filter', filter);
+    if (options?.limit !== undefined) {
+      params.set('limit', String(options.limit));
+    }
+    if (options?.cursor) {
+      params.set('cursor', options.cursor);
+    }
+    if (options?.fromDate) {
+      params.set('fromDate', options.fromDate);
+    }
+
     let response: Response;
     try {
-      response = await this.authorizedFetch(
-        `/api/admin/feedback?filter=${encodeURIComponent(filter)}`,
-      );
+      response = await this.authorizedFetch(`/api/admin/feedback?${params.toString()}`);
     } catch {
       // Offline static preview fallback (network unreachable only)
-      return this.buildDemoAdminFeedback(filter);
+      return this.buildDemoAdminFeedback(filter, options);
     }
 
     if (response.status === 401) {
@@ -494,10 +511,17 @@ export class HttpApiAdapter implements ApiPort {
       pulseDistribution,
       events: combinedEvents,
       games: raw.games ?? [],
+      nextCursor: raw.nextCursor ?? null,
+      limit: raw.limit ?? options?.limit ?? 25,
+      fromDate: raw.fromDate ?? null,
     };
   }
 
-  private buildDemoAdminFeedback(filter: AdminFilter): AdminFeedbackData {
+  private buildDemoAdminFeedback(
+    filter: AdminFilter,
+    options?: AdminFeedbackQueryOptions,
+  ): AdminFeedbackData {
+    const resolvedLimit = options?.limit ?? 25;
     const filteredEvents = DEMO_FEEDBACK_EVENTS.filter((item) => {
       if (filter === 'confusing') {
         return item.reaction === 'confusing' || item.label === 'Confusing';
@@ -506,7 +530,7 @@ export class HttpApiAdapter implements ApiPort {
         return item.kind === 'pulse';
       }
       return true;
-    });
+    }).slice(0, resolvedLimit);
 
     return {
       kpis: {
@@ -530,6 +554,9 @@ export class HttpApiAdapter implements ApiPort {
       },
       events: filteredEvents,
       games: DEMO_ADMIN_GAMES,
+      nextCursor: null,
+      limit: resolvedLimit,
+      fromDate: options?.fromDate ?? null,
     };
   }
 

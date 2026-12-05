@@ -516,3 +516,128 @@ def test_game_session_and_extended_self_review_telemetry_flow() -> None:
     assert admin_games[game_id]["timeControl"] == "15+10"
     assert admin_games[game_id]["result"] == "win"
     assert admin_games[game_id]["movesCount"] == 34
+
+
+def test_admin_feedback_http_pagination_date_bounds_validation_and_rbac() -> None:
+    """GET /api/admin/feedback supports limit/cursor/fromDate, 422 validation, and 403 RBAC."""
+    client = _build_client(admin_emails=frozenset({"admin@jodachess.local"}))
+    player = {"Authorization": "Bearer dev:player@jodachess.local"}
+    admin = {"Authorization": "Bearer dev:admin@jodachess.local"}
+
+    g_res = client.post(
+        "/api/games",
+        headers=player,
+        json={
+            "mode": "sparring",
+            "level": 1,
+            "pgn": "1. e4 e5 2. Nf3",
+            "scores5d": {
+                "material": 80,
+                "tactics": 75,
+                "calculation": 70,
+                "kingSafety": 82,
+                "tempo": 74,
+            },
+        },
+    )
+    assert g_res.status_code == 201
+    game_id = g_res.json()["gameId"]
+
+    for idx, reaction in enumerate(("helpful", "confusing", "arrows", "confusing")):
+        r_res = client.post(
+            "/api/feedback/reaction",
+            headers=player,
+            json={
+                "gameId": game_id,
+                "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+                "moveSan": f"M{idx}",
+                "persona": "academy",
+                "lang": "en",
+                "coachText": f"Comment {idx}",
+                "reaction": reaction,
+            },
+        )
+        assert r_res.status_code == 201
+
+    p_res = client.post(
+        "/api/feedback/pulse",
+        headers=player,
+        json={"gameId": game_id, "rating": "just_right", "note": "Good pacing"},
+    )
+    assert p_res.status_code == 201
+
+    # Non-admin receives 403 even with pagination params
+    forbidden = client.get(
+        "/api/admin/feedback?filter=all&limit=2&fromDate=2026-01-01",
+        headers=player,
+    )
+    assert forbidden.status_code == 403
+
+    # Walk pages of size 2 across all 5 total events (4 reactions + 1 pulse)
+    collected_ids: list[str] = []
+    cursor: str | None = None
+    pages = 0
+    while True:
+        url = "/api/admin/feedback?filter=all&limit=2"
+        if cursor:
+            url += f"&cursor={cursor}"
+        resp = client.get(url, headers=admin)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["limit"] == 2
+        assert body["kpis"]["totalEvents"] == 5
+        assert body["kpis"]["totalGames"] == 1
+        page_ids = [e["eventId"] for e in body["events"]] + [
+            p["pulseId"] for p in body["pulses"]
+        ]
+        assert 1 <= len(page_ids) <= 2
+        collected_ids.extend(page_ids)
+        pages += 1
+        cursor = body["nextCursor"]
+        if cursor is None:
+            break
+
+    assert pages == 3
+    assert len(collected_ids) == 5
+    assert len(set(collected_ids)) == 5
+
+    # Future fromDate yields empty items while preserving global counter KPIs
+    future = client.get(
+        "/api/admin/feedback?filter=all&limit=10&fromDate=2099-01-01",
+        headers=admin,
+    )
+    assert future.status_code == 200
+    f_body = future.json()
+    assert f_body["events"] == []
+    assert f_body["pulses"] == []
+    assert f_body["nextCursor"] is None
+    assert f_body["kpis"]["totalEvents"] == 5
+
+    # Validation checks -> 422
+    assert (
+        client.get("/api/admin/feedback?limit=0", headers=admin).status_code == 422
+    )
+    assert (
+        client.get("/api/admin/feedback?limit=101", headers=admin).status_code == 422
+    )
+    assert (
+        client.get("/api/admin/feedback?cursor=not-valid-base64!!!", headers=admin).status_code
+        == 422
+    )
+    assert (
+        client.get("/api/admin/feedback?fromDate=2026-99-99", headers=admin).status_code
+        == 422
+    )
+
+    # Mismatched cursor filter -> 422
+    page1_confusing = client.get(
+        "/api/admin/feedback?filter=confusing&limit=1",
+        headers=admin,
+    ).json()
+    confusing_cursor = page1_confusing["nextCursor"]
+    assert confusing_cursor is not None
+    mismatch = client.get(
+        f"/api/admin/feedback?filter=pulse&limit=1&cursor={confusing_cursor}",
+        headers=admin,
+    )
+    assert mismatch.status_code == 422

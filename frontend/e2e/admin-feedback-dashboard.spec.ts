@@ -218,6 +218,71 @@ test.describe('Admin Feedback & Game Transcript Review Dashboard E2E', () => {
     await expect(page).toHaveURL(/\/play\?mode=sparring&level=1$/);
   });
 
+  test('paginates feedback via Next/Prev cursors and preserves fromDate/limit deep-link query', async ({
+    page,
+    request,
+  }) => {
+    const headers = { Authorization: 'Bearer dev:player@jodachess.local' };
+
+    // Seed 3 distinct feedback reactions so limit=2 produces multiple cursor pages
+    const gRes = await request.post('/api/games', {
+      headers,
+      data: {
+        mode: 'sparring',
+        etudeId: null,
+        level: 1,
+        pgn: '1. d4 d5 2. c4',
+        scores5d: { material: 82, tactics: 80, calculation: 76, kingSafety: 84, tempo: 78 },
+        highlightMove: '2. c4',
+        turningPoint: '1... d5',
+      },
+    });
+    expect(gRes.status()).toBe(201);
+    const { gameId } = (await gRes.json()) as { gameId: string };
+
+    for (const san of ['d4', 'd5', 'c4']) {
+      const res = await request.post('/api/feedback/reaction', {
+        headers,
+        data: {
+          gameId,
+          fen: 'rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2',
+          moveSan: san,
+          persona: 'academy',
+          lang: 'en',
+          coachText: `Paginated feedback on ${san}`,
+          reaction: 'helpful',
+        },
+      });
+      expect(res.status()).toBe(201);
+    }
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto('/admin/feedback?filter=all&limit=2');
+
+    const paginationNav = page.locator(`#${ANCHORS.adminFeedbackPagination}`);
+    await expect(paginationNav).toBeVisible();
+    await expect(page.getByTestId('admin-feedback-item')).toHaveCount(2);
+    await expect(page.getByTestId('admin-page-indicator')).toContainText('Page 1');
+
+    const nextBtn = paginationNav.getByRole('button', { name: /next/i });
+    const prevBtn = paginationNav.getByRole('button', { name: /prev/i });
+    await expect(prevBtn).toBeDisabled();
+    await expect(nextBtn).toBeEnabled();
+
+    await nextBtn.click();
+    await expect(page.getByTestId('admin-page-indicator')).toContainText('Page 2');
+    await expect(prevBtn).toBeEnabled();
+
+    await prevBtn.click();
+    await expect(page.getByTestId('admin-page-indicator')).toContainText('Page 1');
+
+    // Deep-linked future fromDate returns empty list while preserving URL and global KPIs
+    await page.goto('/admin/feedback?filter=all&fromDate=2099-01-01&limit=10');
+    await expect(page.locator(`#${ANCHORS.adminFeedbackFromDate}`)).toHaveValue('2099-01-01');
+    await expect(page.getByTestId('admin-feedback-item')).toHaveCount(0);
+    await expect(page.getByTestId('kpi-total-events')).not.toHaveText('0');
+  });
+
   for (const vp of LANDSCAPE_VIEWPORTS) {
     test(`audits Admin Dashboard zero horizontal overflow at ${vp.name} (${vp.width}x${vp.height})`, async ({
       page,

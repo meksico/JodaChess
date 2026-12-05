@@ -77,6 +77,27 @@ class _FakeSnapshot:
         return copy.deepcopy(self._data) if self._data is not None else None
 
 
+def _apply_merge_value(
+    existing: dict[str, object],
+    incoming: Mapping[str, object],
+) -> dict[str, object]:
+    """Deep-merge Firestore maps and apply atomic Increment transforms."""
+    result = copy.deepcopy(existing)
+    for key, val in incoming.items():
+        inc_val = getattr(val, "value", None)
+        if isinstance(inc_val, (int, float)) and type(val).__name__.endswith("Increment"):
+            current = result.get(key, 0)
+            base_num = current if isinstance(current, (int, float)) else 0
+            result[key] = base_num + inc_val
+        elif isinstance(val, Mapping):
+            cur_nested = result.get(key)
+            base_map = dict(cur_nested) if isinstance(cur_nested, Mapping) else {}
+            result[key] = _apply_merge_value(base_map, val)
+        else:
+            result[key] = copy.deepcopy(val)
+    return result
+
+
 class _FakeDocumentRef:
     """In-memory stand-in for google.cloud.firestore.DocumentReference."""
 
@@ -92,6 +113,10 @@ class _FakeDocumentRef:
         self._doc_id = doc_id
         self._client = client
         self._collection_name = collection_name
+
+    @property
+    def id(self) -> str:
+        return self._doc_id
 
     def get(self) -> _FakeSnapshot:
         if self._client is not None:
@@ -109,46 +134,54 @@ class _FakeDocumentRef:
             self._client.writes[self._collection_name] = (
                 self._client.writes.get(self._collection_name, 0) + 1
             )
-        incoming = copy.deepcopy(dict(document_data))
         if merge and self._doc_id in self._store:
-            updated = copy.deepcopy(self._store[self._doc_id])
-            updated.update(incoming)
-            self._store[self._doc_id] = updated
+            self._store[self._doc_id] = _apply_merge_value(
+                self._store[self._doc_id],
+                document_data,
+            )
         else:
-            self._store[self._doc_id] = incoming
+            self._store[self._doc_id] = _apply_merge_value({}, document_data)
+
+
+def _extract_sort_value(snap: _FakeSnapshot, field_path: str) -> str:
+    """Resolve field value (including __name__ and datetime normalization) for ordering."""
+    if field_path == "__name__":
+        return snap.id
+    data = snap.to_dict() or {}
+    val = data.get(field_path)
+    if isinstance(val, datetime):
+        utc_dt = (
+            val.astimezone(timezone.utc)
+            if val.tzinfo is not None
+            else val.replace(tzinfo=timezone.utc)
+        )
+        if utc_dt.microsecond > 0:
+            return utc_dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return str(val or "")
 
 
 class _FakeQuery:
-    """In-memory stand-in for google.cloud.firestore.Query."""
-
-    def __init__(self, snapshots: list[_FakeSnapshot]) -> None:
-        self._snapshots = snapshots
-
-    def stream(self) -> Iterable[_FakeSnapshot]:
-        return list(self._snapshots)
-
-
-class _FakeCollectionRef:
-    """In-memory stand-in for google.cloud.firestore.CollectionReference."""
+    """In-memory stand-in for google.cloud.firestore.Query with bounded pagination."""
 
     def __init__(
         self,
-        store: dict[str, dict[str, object]],
+        snapshots: list[_FakeSnapshot],
         *,
         client: _FakeFirestoreClient | None = None,
         collection_name: str = "",
+        filters: tuple[tuple[str, str, object], ...] = (),
+        order_clauses: tuple[tuple[str, str], ...] = (),
+        start_after_values: tuple[object, ...] | None = None,
+        limit_val: int | None = None,
     ) -> None:
-        self._store = store
+        self._snapshots = snapshots
         self._client = client
         self._collection_name = collection_name
-
-    def document(self, document_id: str) -> _FakeDocumentRef:
-        return _FakeDocumentRef(
-            self._store,
-            document_id,
-            client=self._client,
-            collection_name=self._collection_name,
-        )
+        self._filters = filters
+        self._order_clauses = order_clauses
+        self._start_after_values = start_after_values
+        self._limit_val = limit_val
 
     def where(
         self,
@@ -166,14 +199,167 @@ class _FakeCollectionRef:
             resolved_field = str(field_path or "")
             resolved_op = str(op_string or "==")
             resolved_val = value
-        matches: list[_FakeSnapshot] = []
-        for doc_id, data in self._store.items():
-            if resolved_op == "==" and data.get(resolved_field) == resolved_val:
-                matches.append(_FakeSnapshot(doc_id, data))
-        return _FakeQuery(matches)
+        return _FakeQuery(
+            self._snapshots,
+            client=self._client,
+            collection_name=self._collection_name,
+            filters=(*self._filters, (resolved_field, resolved_op, resolved_val)),
+            order_clauses=self._order_clauses,
+            start_after_values=self._start_after_values,
+            limit_val=self._limit_val,
+        )
+
+    def order_by(self, field_path: str, *, direction: str = "ASCENDING") -> _FakeQuery:
+        norm_dir = "DESCENDING" if "DESC" in str(direction).upper() else "ASCENDING"
+        return _FakeQuery(
+            self._snapshots,
+            client=self._client,
+            collection_name=self._collection_name,
+            filters=self._filters,
+            order_clauses=(*self._order_clauses, (field_path, norm_dir)),
+            start_after_values=self._start_after_values,
+            limit_val=self._limit_val,
+        )
+
+    def start_after(self, document_fields: list[object]) -> _FakeQuery:
+        return _FakeQuery(
+            self._snapshots,
+            client=self._client,
+            collection_name=self._collection_name,
+            filters=self._filters,
+            order_clauses=self._order_clauses,
+            start_after_values=tuple(document_fields),
+            limit_val=self._limit_val,
+        )
+
+    def limit(self, count: int) -> _FakeQuery:
+        return _FakeQuery(
+            self._snapshots,
+            client=self._client,
+            collection_name=self._collection_name,
+            filters=self._filters,
+            order_clauses=self._order_clauses,
+            start_after_values=self._start_after_values,
+            limit_val=count,
+        )
+
+    def _matches_filters(self, snap: _FakeSnapshot) -> bool:
+        data = snap.to_dict() or {}
+        for field_path, op_string, target in self._filters:
+            val = data.get(field_path)
+            if op_string == "==":
+                if val != target:
+                    return False
+            elif op_string == ">=":
+                if _extract_sort_value(snap, field_path) < str(target):
+                    return False
+        return True
+
+    def _is_after_cursor(self, snap: _FakeSnapshot) -> bool:
+        if self._start_after_values is None:
+            return True
+        for (field_path, direction), raw_cursor_val in zip(
+            self._order_clauses,
+            self._start_after_values,
+            strict=False,
+        ):
+            cur_val = (
+                str(getattr(raw_cursor_val, "id"))
+                if field_path == "__name__" and hasattr(raw_cursor_val, "id")
+                else str(raw_cursor_val)
+            )
+            item_val = _extract_sort_value(snap, field_path)
+            if item_val == cur_val:
+                continue
+            if direction == "DESCENDING":
+                return item_val < cur_val
+            return item_val > cur_val
+        return False
 
     def stream(self) -> Iterable[_FakeSnapshot]:
+        items = [snap for snap in self._snapshots if self._matches_filters(snap)]
+        for field_path, direction in reversed(self._order_clauses):
+            items.sort(
+                key=lambda snap, fp=field_path: _extract_sort_value(snap, fp),
+                reverse=(direction == "DESCENDING"),
+            )
+        if self._start_after_values is not None:
+            items = [snap for snap in items if self._is_after_cursor(snap)]
+        if self._limit_val is not None:
+            items = items[: self._limit_val]
+        if self._client is not None:
+            self._client.reads[self._collection_name] = (
+                self._client.reads.get(self._collection_name, 0) + len(items)
+            )
+            self._client.queries[self._collection_name] = (
+                self._client.queries.get(self._collection_name, 0) + 1
+            )
+        return list(items)
+
+
+class _FakeCollectionRef:
+    """In-memory stand-in for google.cloud.firestore.CollectionReference."""
+
+    def __init__(
+        self,
+        store: dict[str, dict[str, object]],
+        *,
+        client: _FakeFirestoreClient | None = None,
+        collection_name: str = "",
+    ) -> None:
+        self._store = store
+        self._client = client
+        self._collection_name = collection_name
+
+    def _all_snapshots(self) -> list[_FakeSnapshot]:
         return [_FakeSnapshot(doc_id, data) for doc_id, data in self._store.items()]
+
+    def document(self, document_id: str) -> _FakeDocumentRef:
+        return _FakeDocumentRef(
+            self._store,
+            document_id,
+            client=self._client,
+            collection_name=self._collection_name,
+        )
+
+    def where(
+        self,
+        field_path: str | None = None,
+        op_string: str | None = None,
+        value: object = None,
+        *,
+        filter: object | None = None,
+    ) -> _FakeQuery:
+        return _FakeQuery(
+            self._all_snapshots(),
+            client=self._client,
+            collection_name=self._collection_name,
+        ).where(field_path, op_string, value, filter=filter)
+
+    def order_by(self, field_path: str, *, direction: str = "ASCENDING") -> _FakeQuery:
+        return _FakeQuery(
+            self._all_snapshots(),
+            client=self._client,
+            collection_name=self._collection_name,
+        ).order_by(field_path, direction=direction)
+
+    def limit(self, count: int) -> _FakeQuery:
+        return _FakeQuery(
+            self._all_snapshots(),
+            client=self._client,
+            collection_name=self._collection_name,
+        ).limit(count)
+
+    def stream(self) -> Iterable[_FakeSnapshot]:
+        items = self._all_snapshots()
+        if self._client is not None:
+            self._client.full_scans[self._collection_name] = (
+                self._client.full_scans.get(self._collection_name, 0) + 1
+            )
+            self._client.reads[self._collection_name] = (
+                self._client.reads.get(self._collection_name, 0) + len(items)
+            )
+        return items
 
 
 class _FakeFirestoreClient:
@@ -183,6 +369,8 @@ class _FakeFirestoreClient:
         self.collections: dict[str, dict[str, dict[str, object]]] = {}
         self.reads: dict[str, int] = {}
         self.writes: dict[str, int] = {}
+        self.queries: dict[str, int] = {}
+        self.full_scans: dict[str, int] = {}
 
     def collection(self, collection_name: str) -> _FakeCollectionRef:
         bucket = self.collections.setdefault(collection_name, {})
@@ -913,3 +1101,243 @@ def test_v0115_firestore_documents_deserialize_with_safe_defaults() -> None:
     assert admin_view.kpis.total_games == 1
     assert admin_view.games[0].game_id == "game-112233445566"
     assert admin_view.games[0].user_email == "legacy@jodachess.local"
+    assert "admin_feedback" in fake_db.collections.get("system_counters", {})
+    assert fake_db.collections["system_counters"]["admin_feedback"]["totalGames"] == 1
+
+
+def test_admin_feedback_atomic_counters_lazy_backfill_and_zero_full_scans() -> None:
+    """Verify system_counters/admin_feedback atomic updates, backfill, and bounded reads."""
+    fake_db = _FakeFirestoreClient()
+    storage = FirestoreStorageAdapter(client=fake_db)
+
+    storage.upsert_user(
+        UserProfile(
+            uid="fb-p1",
+            email="player1@jodachess.local",
+            display_name="Player One",
+            is_admin=False,
+        )
+    )
+    scores = Scores5D(material=80, tactics=78, calculation=72, king_safety=84, tempo=76)
+    g1 = storage.save_game(
+        uid="fb-p1",
+        request=GameCreateRequest(
+            game_id="game-aabbccddeeff",
+            mode="sparring",
+            level=2,
+            pgn="1. e4 e5",
+            scores_5d=scores,
+        ),
+    )
+    # Re-saving the same gameId must NOT double-increment totalGames
+    storage.save_game(
+        uid="fb-p1",
+        request=GameCreateRequest(
+            game_id=g1.game_id,
+            mode="sparring",
+            level=2,
+            pgn="1. e4 e5 2. Nf3",
+            scores_5d=scores,
+        ),
+    )
+    storage.log_feedback_event(
+        uid="fb-p1",
+        request=FeedbackReactionRequest(
+            game_id=g1.game_id,
+            fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+            move_san="e4",
+            persona="academy",
+            lang="en",
+            coach_text="Central pawn opening.",
+            reaction="helpful",
+        ),
+    )
+    storage.log_feedback_event(
+        uid="fb-p1",
+        request=FeedbackReactionRequest(
+            game_id=g1.game_id,
+            fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+            move_san="Nf3",
+            persona="hustler",
+            lang="uk",
+            coach_text="Кінь атакує e5.",
+            reaction="confusing",
+        ),
+    )
+    storage.log_pulse(
+        uid="fb-p1",
+        request=FeedbackPulseRequest(
+            game_id=g1.game_id,
+            rating="just_right",
+            note="Balanced difficulty.",
+        ),
+    )
+
+    counter_doc = fake_db.collections["system_counters"]["admin_feedback"]
+    assert counter_doc["totalGames"] == 1
+    assert counter_doc["totalEvents"] == 3
+    assert counter_doc["reactionCounts"] == {"helpful": 1, "confusing": 1}
+    assert counter_doc["pulseDistribution"] == {"justRight": 1}
+
+    # Reset read/scan telemetry and execute steady-state paginated read
+    fake_db.reads.clear()
+    fake_db.full_scans.clear()
+    fake_db.queries.clear()
+
+    page1 = storage.list_admin_feedback("all", limit=2)
+    assert fake_db.full_scans == {}
+    assert fake_db.reads.get("system_counters", 0) == 1
+    assert fake_db.reads.get("feedback_events", 0) <= 3
+    assert fake_db.reads.get("pulses", 0) <= 3
+    assert len(page1.events) + len(page1.pulses) == 2
+    assert page1.next_cursor is not None
+    assert page1.kpis.total_events == 3
+    assert page1.kpis.total_games == 1
+    assert page1.kpis.helpful_rate == 0.5
+
+    # Simulate missing counter doc (legacy upgrade) -> lazy backfill runs once
+    fake_db.collections["system_counters"].clear()
+    fake_db.full_scans.clear()
+    backfilled_resp = storage.list_admin_feedback("all", limit=25)
+    assert backfilled_resp.kpis.total_events == 3
+    assert backfilled_resp.kpis.total_games == 1
+    assert "admin_feedback" in fake_db.collections["system_counters"]
+
+    # Next request hits the backfilled counter doc with zero full-collection scans
+    fake_db.full_scans.clear()
+    second_resp = storage.list_admin_feedback("confusing", limit=2)
+    assert fake_db.full_scans == {}
+    assert second_resp.kpis.total_events == 3
+    assert len(second_resp.events) == 1
+    assert second_resp.pulses == []
+
+
+def test_admin_feedback_pagination_date_bounds_and_adapter_parity() -> None:
+    """InMemoryStorageAdapter and FirestoreStorageAdapter return identical pages and cursors."""
+    mem = InMemoryStorageAdapter()
+    fake_db = _FakeFirestoreClient()
+    fs = FirestoreStorageAdapter(client=fake_db)
+
+    user = UserProfile(
+        uid="u-parity",
+        email="parity@jodachess.local",
+        display_name="Parity Tester",
+        is_admin=False,
+    )
+    scores = Scores5D(material=85, tactics=80, calculation=75, king_safety=82, tempo=78)
+
+    for adapter in (mem, fs):
+        adapter.upsert_user(user)
+
+    # Seed identical games, reactions, and pulses with deterministic timestamps
+    mem_game = mem.save_game(
+        uid="u-parity",
+        request=GameCreateRequest(
+            game_id="game-111111111111",
+            mode="sparring",
+            level=2,
+            pgn="1. e4 e5",
+            scores_5d=scores,
+        ),
+    )
+    fs_game = fs.save_game(
+        uid="u-parity",
+        request=GameCreateRequest(
+            game_id="game-111111111111",
+            mode="sparring",
+            level=2,
+            pgn="1. e4 e5",
+            scores_5d=scores,
+        ),
+    )
+    assert mem_game.game_id == fs_game.game_id
+
+    # Seed 4 reactions (2 confusing) and 2 pulses across two dates + a timestamp tie
+    seeded_events: list[tuple[str, str, str, str]] = [
+        ("evt-000000000001", "helpful", "e4", "2026-11-28T10:00:00.000000Z"),
+        ("evt-000000000002", "confusing", "Nf3", "2026-12-01T09:00:00.000000Z"),
+        ("evt-000000000003", "confusing", "Bb5", "2026-12-02T12:00:00.000000Z"),
+        ("evt-000000000004", "helpful", "O-O", "2026-12-02T12:00:00.000000Z"),
+    ]
+    seeded_pulses: list[tuple[str, str, str, str]] = [
+        ("pls-000000000001", "too_easy", "Easy warmup", "2026-11-29T11:00:00.000000Z"),
+        ("pls-000000000002", "just_right", "Great session", "2026-12-02T12:00:00.000000Z"),
+    ]
+
+    for evt_id, reaction, san, ts in seeded_events:
+        req = FeedbackReactionRequest(
+            game_id="game-111111111111",
+            fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+            move_san=san,
+            persona="academy",
+            lang="en",
+            coach_text=f"Note {san}",
+            reaction=reaction,  # type: ignore[arg-type]
+        )
+        m_evt = mem.log_feedback_event("u-parity", req)
+        mem._events[-1] = m_evt.model_copy(update={"event_id": evt_id, "created_at": ts})
+
+        f_evt = fs.log_feedback_event("u-parity", req)
+        f_doc = fake_db.collections["feedback_events"].pop(f_evt.event_id)
+        f_doc["eventId"] = evt_id
+        f_doc["createdAt"] = ts
+        fake_db.collections["feedback_events"][evt_id] = f_doc
+
+    for pls_id, rating, note, ts in seeded_pulses:
+        preq = FeedbackPulseRequest(
+            game_id="game-111111111111",
+            rating=rating,  # type: ignore[arg-type]
+            note=note,
+        )
+        m_pls = mem.log_pulse("u-parity", preq)
+        mem._pulses[-1] = m_pls.model_copy(update={"pulse_id": pls_id, "created_at": ts})
+
+        f_pls = fs.log_pulse("u-parity", preq)
+        f_pdoc = fake_db.collections["pulses"].pop(f_pls.pulse_id)
+        f_pdoc["pulseId"] = pls_id
+        f_pdoc["createdAt"] = ts
+        fake_db.collections["pulses"][pls_id] = f_pdoc
+
+    # Walk all pages for filter="all", limit=2 and assert zero duplicates / 100% parity
+    for filter_mode, expected_total in (("all", 6), ("confusing", 2), ("pulse", 2)):
+        mem_ids: list[str] = []
+        fs_ids: list[str] = []
+        mem_cursor: str | None = None
+        fs_cursor: str | None = None
+
+        for _ in range(10):
+            m_page = mem.list_admin_feedback(filter_mode, limit=2, cursor=mem_cursor)
+            f_page = fs.list_admin_feedback(filter_mode, limit=2, cursor=fs_cursor)
+
+            assert m_page.kpis == f_page.kpis
+            assert m_page.reaction_counts == f_page.reaction_counts
+            assert m_page.pulse_distribution == f_page.pulse_distribution
+            assert [e.event_id for e in m_page.events] == [e.event_id for e in f_page.events]
+            assert [p.pulse_id for p in m_page.pulses] == [p.pulse_id for p in f_page.pulses]
+            assert m_page.next_cursor == f_page.next_cursor
+
+            mem_ids.extend([e.event_id for e in m_page.events])
+            mem_ids.extend([p.pulse_id for p in m_page.pulses])
+            fs_ids.extend([e.event_id for e in f_page.events])
+            fs_ids.extend([p.pulse_id for p in f_page.pulses])
+
+            mem_cursor = m_page.next_cursor
+            fs_cursor = f_page.next_cursor
+            if mem_cursor is None:
+                break
+
+        assert len(mem_ids) == expected_total
+        assert len(set(mem_ids)) == expected_total
+        assert mem_ids == fs_ids
+
+    # Date-bounded query (fromDate=2026-12-01) excludes Nov 28/29 items while preserving KPIs
+    m_dated = mem.list_admin_feedback("all", limit=10, from_date="2026-12-01")
+    f_dated = fs.list_admin_feedback("all", limit=10, from_date="2026-12-01")
+    assert m_dated.from_date == "2026-12-01T00:00:00.000000Z"
+    assert f_dated.from_date == m_dated.from_date
+    assert [e.event_id for e in m_dated.events] == [e.event_id for e in f_dated.events]
+    assert [p.pulse_id for p in m_dated.pulses] == [p.pulse_id for p in f_dated.pulses]
+    assert len(m_dated.events) == 3
+    assert len(m_dated.pulses) == 1
+    assert m_dated.kpis.total_events == 6
+    assert f_dated.kpis.total_events == 6

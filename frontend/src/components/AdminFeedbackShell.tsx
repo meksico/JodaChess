@@ -11,9 +11,10 @@ import { computeOverallScore } from '../domain/scorecard5d';
 import { AdminForbiddenError, type ApiPort } from '../ports/apiPort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
-import type { AdminFilter } from '../shared/routes';
+import { DEFAULT_ADMIN_LIMIT, type AdminFilter } from '../shared/routes';
 import type {
   AdminFeedbackData,
+  AdminFeedbackQueryOptions,
   AdminGameTranscript,
   FeedbackEventItem,
   FeedbackReaction,
@@ -22,12 +23,17 @@ import type {
   ToastTone,
 } from '../shared/types';
 
+const PAGE_SIZE_PRESETS = [10, 25, 50, 100] as const;
+
 interface AdminFeedbackShellProps {
   t: CopyDictionary;
   lang: Lang;
   filter: AdminFilter;
+  fromDate?: string;
+  limit?: number;
   api: ApiPort;
   onChangeFilter: (nextFilter: AdminFilter) => void;
+  onChangeQuery?: (next: { filter: AdminFilter; fromDate?: string; limit?: number }) => void;
   onToggleLang: () => void;
   onBackToBoard: () => void;
   onOpenScorecard: (gameId: string) => void;
@@ -123,8 +129,11 @@ export function AdminFeedbackShell({
   t,
   lang,
   filter,
+  fromDate,
+  limit,
   api,
   onChangeFilter,
+  onChangeQuery,
   onToggleLang,
   onBackToBoard,
   onOpenScorecard,
@@ -132,27 +141,53 @@ export function AdminFeedbackShell({
 }: AdminFeedbackShellProps) {
   const [data, setData] = useState<AdminFeedbackData | null>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
+  const [isPageLoading, setIsPageLoading] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [gameFilterId, setGameFilterId] = useState<string | null>(null);
+  const [localFromDate, setLocalFromDate] = useState<string>(fromDate ?? '');
+  const [localLimit, setLocalLimit] = useState<number>(limit ?? DEFAULT_ADMIN_LIMIT);
+
+  const effectiveFromDate = onChangeQuery ? (fromDate ?? '') : localFromDate;
+  const effectiveLimit = onChangeQuery ? (limit ?? DEFAULT_ADMIN_LIMIT) : localLimit;
+
+  const queryKey = `${filter}|${effectiveFromDate}|${effectiveLimit}|${refreshTick}`;
+  const [pagination, setPagination] = useState<{
+    key: string;
+    stack: Array<string | null>;
+    index: number;
+  }>({ key: queryKey, stack: [null], index: 0 });
+
+  const activeStack = pagination.key === queryKey ? pagination.stack : [null];
+  const activePageIndex = pagination.key === queryKey ? pagination.index : 0;
+  const activeCursor = activeStack[activePageIndex] ?? null;
 
   useEffect(() => {
     let active = true;
     setLoadState((prev) => (prev === 'ready' && data !== null ? prev : 'loading'));
+    setIsPageLoading(true);
+
+    const queryOptions: AdminFeedbackQueryOptions = {
+      limit: effectiveLimit,
+      ...(activeCursor ? { cursor: activeCursor } : {}),
+      ...(effectiveFromDate ? { fromDate: effectiveFromDate } : {}),
+    };
 
     void api
-      .getAdminFeedback(filter)
+      .getAdminFeedback(filter, queryOptions)
       .then((loaded) => {
         if (!active) {
           return;
         }
         setData(loaded);
         setLoadState('ready');
+        setIsPageLoading(false);
       })
       .catch((err: unknown) => {
         if (!active) {
           return;
         }
+        setIsPageLoading(false);
         if (err instanceof AdminForbiddenError) {
           setLoadState('forbidden');
         } else {
@@ -164,7 +199,84 @@ export function AdminFeedbackShell({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, filter, refreshTick]);
+  }, [api, filter, effectiveFromDate, effectiveLimit, activeCursor, refreshTick]);
+
+  const handleFilterClick = useCallback(
+    (nextFilter: AdminFilter) => {
+      if (onChangeQuery) {
+        onChangeQuery({
+          filter: nextFilter,
+          fromDate: effectiveFromDate || undefined,
+          limit: effectiveLimit,
+        });
+      } else {
+        onChangeFilter(nextFilter);
+      }
+    },
+    [effectiveFromDate, effectiveLimit, onChangeFilter, onChangeQuery],
+  );
+
+  const handleFromDateChange = useCallback(
+    (nextDate: string) => {
+      if (onChangeQuery) {
+        onChangeQuery({
+          filter,
+          fromDate: nextDate || undefined,
+          limit: effectiveLimit,
+        });
+      } else {
+        setLocalFromDate(nextDate);
+      }
+    },
+    [effectiveLimit, filter, onChangeQuery],
+  );
+
+  const handleLimitChange = useCallback(
+    (nextLimit: number) => {
+      if (onChangeQuery) {
+        onChangeQuery({
+          filter,
+          fromDate: effectiveFromDate || undefined,
+          limit: nextLimit,
+        });
+      } else {
+        setLocalLimit(nextLimit);
+      }
+    },
+    [effectiveFromDate, filter, onChangeQuery],
+  );
+
+  const handlePrevPage = useCallback(() => {
+    if (activePageIndex <= 0 || isPageLoading) {
+      return;
+    }
+    setPagination((prev) => {
+      const baseStack = prev.key === queryKey ? prev.stack : [null];
+      const baseIndex = prev.key === queryKey ? prev.index : 0;
+      return { key: queryKey, stack: baseStack, index: Math.max(0, baseIndex - 1) };
+    });
+  }, [activePageIndex, isPageLoading, queryKey]);
+
+  const handleNextPage = useCallback(() => {
+    const nextCursor = data?.nextCursor;
+    if (!nextCursor || isPageLoading) {
+      return;
+    }
+    setPagination((prev) => {
+      const baseStack = prev.key === queryKey ? prev.stack : [null];
+      const baseIndex = prev.key === queryKey ? prev.index : 0;
+      const nextStack = [...baseStack.slice(0, baseIndex + 1), nextCursor];
+      return { key: queryKey, stack: nextStack, index: baseIndex + 1 };
+    });
+  }, [data?.nextCursor, isPageLoading, queryKey]);
+
+  const limitOptions = useMemo(() => {
+    const values = new Set<number>(PAGE_SIZE_PRESETS);
+    if (effectiveLimit >= 1 && effectiveLimit <= 100) {
+      values.add(effectiveLimit);
+    }
+    return [...values].sort((a, b) => a - b);
+  }, [effectiveLimit]);
 
   const handleRefresh = useCallback(() => {
     setRefreshTick((tick) => tick + 1);
@@ -258,7 +370,7 @@ export function AdminFeedbackShell({
                 key={btn.value}
                 type="button"
                 aria-pressed={filter === btn.value}
-                onClick={() => onChangeFilter(btn.value)}
+                onClick={() => handleFilterClick(btn.value)}
                 className={`min-h-7 rounded-lg border px-2 text-[11px] font-bold ${
                   filter === btn.value
                     ? 'border-sky-400 bg-sky-600 text-white'
@@ -293,6 +405,55 @@ export function AdminFeedbackShell({
             </button>
           </div>
         </header>
+
+        {loadState === 'ready' && (
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-700/70 bg-slate-800/60 px-2 py-1.5 text-[11px]">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <label
+                htmlFor={ANCHORS.adminFeedbackFromDate}
+                className="text-[10px] font-semibold text-slate-300"
+              >
+                {t.adminFromDateLabel}
+              </label>
+              <input
+                id={ANCHORS.adminFeedbackFromDate}
+                type="date"
+                value={effectiveFromDate}
+                onChange={(e) => handleFromDateChange(e.target.value)}
+                className="min-h-7 max-w-[140px] min-w-0 rounded-lg border border-slate-600 bg-slate-900 px-2 text-[11px] text-slate-100"
+              />
+              {effectiveFromDate && (
+                <button
+                  type="button"
+                  onClick={() => handleFromDateChange('')}
+                  className="min-h-7 rounded-lg border border-slate-600 bg-slate-800 px-2 text-[10px] font-semibold text-slate-200 hover:bg-slate-700"
+                >
+                  ✕ {t.adminClearDateBtn}
+                </button>
+              )}
+            </div>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <label
+                htmlFor={ANCHORS.adminFeedbackLimit}
+                className="text-[10px] font-semibold text-slate-300"
+              >
+                {t.adminLimitLabel}
+              </label>
+              <select
+                id={ANCHORS.adminFeedbackLimit}
+                value={effectiveLimit}
+                onChange={(e) => handleLimitChange(Number.parseInt(e.target.value, 10))}
+                className="min-h-7 rounded-lg border border-slate-600 bg-slate-900 px-2 text-[11px] font-semibold text-slate-100"
+              >
+                {limitOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {t.adminLimitOption(opt)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
 
         {loadState === 'forbidden' ? (
           <section
@@ -556,6 +717,40 @@ export function AdminFeedbackShell({
                     })}
                   </div>
                 )}
+
+                <nav
+                  id={ANCHORS.adminFeedbackPagination}
+                  aria-label={t.adminPaginationAria}
+                  aria-busy={isPageLoading}
+                  className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-700/70 pt-1.5 text-[10px]"
+                >
+                  <button
+                    type="button"
+                    disabled={activePageIndex === 0 || isPageLoading}
+                    onClick={handlePrevPage}
+                    className="min-h-7 rounded-lg border border-slate-600 bg-slate-800 px-2 font-bold text-slate-100 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {t.adminPrevPageBtn}
+                  </button>
+                  <span
+                    data-testid="admin-page-indicator"
+                    className="font-semibold tabular-nums text-slate-300"
+                  >
+                    {isPageLoading
+                      ? t.adminLoadingPage
+                      : `${t.adminPageIndicator(activePageIndex + 1)}${
+                          !data?.nextCursor ? ` · ${t.adminEndOfResults}` : ''
+                        }`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!data?.nextCursor || isPageLoading}
+                    onClick={handleNextPage}
+                    className="min-h-7 rounded-lg border border-sky-400/50 bg-sky-600/20 px-2 font-bold text-sky-100 hover:bg-sky-600/35 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-500 disabled:opacity-50"
+                  >
+                    {t.adminNextPageBtn}
+                  </button>
+                </nav>
               </section>
 
               <section

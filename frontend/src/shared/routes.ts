@@ -8,7 +8,7 @@ export type AppRoute =
   | { name: 'play'; mode: 'sparring'; level: SparringLevel }
   | { name: 'play'; mode: 'etude'; id: EtudeId }
   | { name: 'scorecard'; gameId: string }
-  | { name: 'admin'; filter: AdminFilter };
+  | { name: 'admin'; filter: AdminFilter; fromDate?: string; limit?: number };
 
 export type RouteNoticeKey = 'invalidEtude' | 'missingGame' | 'unknownRoute';
 
@@ -25,7 +25,13 @@ export const QUERY_KEYS = {
   level: 'level',
   id: 'id',
   filter: 'filter',
+  fromDate: 'fromDate',
+  limit: 'limit',
 } as const;
+
+export const DEFAULT_ADMIN_LIMIT = 25;
+export const MAX_ADMIN_LIMIT = 100;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const ETUDE_IDS: readonly EtudeId[] = [
   'etude-1',
@@ -72,6 +78,40 @@ function parseAdminFilter(value: string | null): AdminFilter {
   return 'all';
 }
 
+function parseAdminFromDate(value: string | null): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (!ISO_DATE_RE.test(trimmed)) {
+    return undefined;
+  }
+  const [year, month, day] = trimmed.split('-').map((part) => Number.parseInt(part, 10));
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+function parseAdminLimit(value: string | null): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_ADMIN_LIMIT) {
+    return undefined;
+  }
+  if (parsed === DEFAULT_ADMIN_LIMIT) {
+    return undefined;
+  }
+  return parsed;
+}
+
 export function buildRouteUrl(route: AppRoute): string {
   switch (route.name) {
     case 'signin':
@@ -91,6 +131,15 @@ export function buildRouteUrl(route: AppRoute): string {
     case 'admin': {
       const params = new URLSearchParams();
       params.set(QUERY_KEYS.filter, route.filter);
+      const validFromDate = parseAdminFromDate(route.fromDate ?? null);
+      if (validFromDate) {
+        params.set(QUERY_KEYS.fromDate, validFromDate);
+      }
+      const validLimit =
+        route.limit !== undefined ? parseAdminLimit(String(route.limit)) : undefined;
+      if (validLimit !== undefined) {
+        params.set(QUERY_KEYS.limit, String(validLimit));
+      }
       return `${ROUTE_PATHS.adminFeedback}?${params.toString()}`;
     }
   }
@@ -162,9 +211,13 @@ export function parseRoute(
   }
 
   if (path === ROUTE_PATHS.adminFeedback) {
+    const parsedFromDate = parseAdminFromDate(params.get(QUERY_KEYS.fromDate));
+    const parsedLimit = parseAdminLimit(params.get(QUERY_KEYS.limit));
     const route: AppRoute = {
       name: 'admin',
       filter: parseAdminFilter(params.get(QUERY_KEYS.filter)),
+      ...(parsedFromDate ? { fromDate: parsedFromDate } : {}),
+      ...(parsedLimit !== undefined ? { limit: parsedLimit } : {}),
     };
     return { route, canonicalUrl: buildRouteUrl(route) };
   }

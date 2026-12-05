@@ -20,7 +20,12 @@ from jodachess.domain.exceptions import (
     AdapterConfigurationError,
     AuthError,
     ForbiddenError,
+    InvalidQueryError,
     NotFoundError,
+)
+from jodachess.domain.feedback_analytics import (
+    DEFAULT_ADMIN_FEEDBACK_LIMIT,
+    MAX_ADMIN_FEEDBACK_LIMIT,
 )
 from jodachess.domain.models import (
     APP_VERSION,
@@ -172,6 +177,18 @@ def _register_exception_handlers(
         return _error_json_response(
             status.HTTP_404_NOT_FOUND,
             "NotFoundError",
+            str(exc),
+        )
+
+    @app.exception_handler(InvalidQueryError)
+    async def handle_invalid_query_error(
+        request: Request,
+        exc: InvalidQueryError,
+    ) -> JSONResponse:
+        logger.info("Invalid query on %s: %s", request.url.path, exc)
+        return _error_json_response(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "InvalidQueryError",
             str(exc),
         )
 
@@ -399,11 +416,22 @@ def _register_api_routes(app: FastAPI) -> None:
             AdminFeedbackFilter,
             Query(alias="filter"),
         ] = "all",
+        limit: Annotated[
+            int,
+            Query(ge=1, le=MAX_ADMIN_FEEDBACK_LIMIT),
+        ] = DEFAULT_ADMIN_FEEDBACK_LIMIT,
+        cursor: Annotated[str | None, Query()] = None,
+        from_date: Annotated[str | None, Query(alias="fromDate")] = None,
     ) -> AdminFeedbackResponse:
-        """Return aggregated feedback KPIs and filtered events for admins."""
+        """Return pre-aggregated KPIs and bounded, cursor-paginated events for admins."""
         if not user.is_admin:
             raise ForbiddenError("Admin privileges required to inspect feedback.")
-        return container.storage.list_admin_feedback(filter_mode=filter_mode)
+        return container.storage.list_admin_feedback(
+            filter_mode=filter_mode,
+            limit=limit,
+            cursor=cursor,
+            from_date=from_date,
+        )
 
 
 def _resolve_static_media_type(path: Path) -> str | None:

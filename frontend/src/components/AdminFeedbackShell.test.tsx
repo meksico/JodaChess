@@ -280,4 +280,130 @@ describe('AdminFeedbackShell', () => {
       }),
     );
   });
+
+  it('steps across cursor pages (Next -> Prev) and forwards limit/fromDate options', async () => {
+    const getAdminFeedback = vi.fn(
+      async (
+        _filter: AdminFilter,
+        options?: { limit?: number; cursor?: string | null; fromDate?: string | null },
+      ) => {
+        if (options?.cursor === 'cursor-page-2') {
+          return {
+            ...SAMPLE_DATA,
+            events: [SAMPLE_DATA.events[2]],
+            nextCursor: null,
+            limit: options.limit ?? 25,
+            fromDate: options.fromDate ?? null,
+          };
+        }
+        return {
+          ...SAMPLE_DATA,
+          events: SAMPLE_DATA.events.slice(0, 2),
+          nextCursor: 'cursor-page-2',
+          limit: options?.limit ?? 25,
+          fromDate: options?.fromDate ?? null,
+        };
+      },
+    );
+    const api = createMockApi({ getAdminFeedback });
+    const onChangeQuery = vi.fn();
+
+    render(
+      <AdminFeedbackShell
+        t={COPY.en}
+        lang="en"
+        filter="all"
+        limit={10}
+        fromDate="2026-11-30"
+        api={api}
+        onChangeFilter={vi.fn()}
+        onChangeQuery={onChangeQuery}
+        onToggleLang={vi.fn()}
+        onBackToBoard={vi.fn()}
+        onOpenScorecard={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('admin-page-indicator')).toHaveTextContent('Page 1');
+    });
+    expect(getAdminFeedback).toHaveBeenLastCalledWith('all', {
+      limit: 10,
+      fromDate: '2026-11-30',
+    });
+    expect(screen.getAllByTestId('admin-feedback-item')).toHaveLength(2);
+
+    const prevBtn = screen.getByRole('button', { name: /prev/i });
+    const nextBtn = screen.getByRole('button', { name: /next/i });
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).toBeEnabled();
+
+    const user = userEvent.setup();
+    await user.click(nextBtn);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('admin-page-indicator')).toHaveTextContent('Page 2 · End of list');
+    });
+    expect(getAdminFeedback).toHaveBeenLastCalledWith('all', {
+      limit: 10,
+      cursor: 'cursor-page-2',
+      fromDate: '2026-11-30',
+    });
+    expect(screen.getAllByTestId('admin-feedback-item')).toHaveLength(1);
+    expect(prevBtn).toBeEnabled();
+    expect(nextBtn).toBeDisabled();
+
+    await user.click(prevBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('admin-page-indicator')).toHaveTextContent('Page 1');
+    });
+    expect(screen.getAllByTestId('admin-feedback-item')).toHaveLength(2);
+
+    // Changing page size invokes onChangeQuery
+    await user.selectOptions(screen.getByLabelText(/page size/i), '50');
+    expect(onChangeQuery).toHaveBeenCalledWith({
+      filter: 'all',
+      fromDate: '2026-11-30',
+      limit: 50,
+    });
+  });
+
+  it('HttpApiAdapter.getAdminFeedback serializes limit, cursor, and fromDate and maps nextCursor', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          kpis: {
+            totalEvents: 5,
+            helpfulRate: 0.5,
+            justRightCount: 1,
+            confusingCount: 2,
+            totalGames: 1,
+          },
+          reactionCounts: { helpful: 2, simpler: 0, arrows: 0, harder: 0, confusing: 2 },
+          pulseDistribution: { tooEasy: 0, justRight: 1, brainFried: 0 },
+          events: [],
+          pulses: [],
+          games: [],
+          nextCursor: 'tok-abc',
+          limit: 10,
+          fromDate: '2026-12-01T00:00:00.000000Z',
+        }),
+        { status: 200 },
+      ),
+    );
+    const adapter = new HttpApiAdapter('admin@jodachess.local');
+    const result = await adapter.getAdminFeedback('confusing', {
+      limit: 10,
+      cursor: 'tok-prev',
+      fromDate: '2026-12-01',
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/admin/feedback?filter=confusing&limit=10&cursor=tok-prev&fromDate=2026-12-01',
+      expect.any(Object),
+    );
+    expect(result.nextCursor).toBe('tok-abc');
+    expect(result.limit).toBe(10);
+    expect(result.fromDate).toBe('2026-12-01T00:00:00.000000Z');
+  });
 });

@@ -32,6 +32,9 @@ export const ANCHORS = {
   adminFeedbackKpis: 'admin-feedback__kpis',
   adminFeedbackDistributions: 'admin-feedback__distributions',
   adminFeedbackList: 'admin-feedback__list',
+  adminFeedbackFromDate: 'admin-feedback__from-date',
+  adminFeedbackLimit: 'admin-feedback__limit',
+  adminFeedbackPagination: 'admin-feedback__pagination',
   adminFeedbackTranscript: 'admin-feedback__transcript',
   toastBanner: 'toast-banner',
 } as const;

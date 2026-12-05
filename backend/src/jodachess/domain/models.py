@@ -609,6 +609,22 @@ class AdminGameTranscript(_CamelModel):
     pulse_note: str = Field(default="", alias="pulseNote")
 
 
+class AdminFeedbackCounters(_CamelModel):
+    """Pre-aggregated KPI counters stored in system_counters/admin_feedback."""
+
+    total_events: int = Field(default=0, ge=0, alias="totalEvents")
+    reaction_counts: ReactionCounts = Field(
+        default_factory=ReactionCounts,
+        alias="reactionCounts",
+    )
+    pulse_distribution: PulseDistribution = Field(
+        default_factory=PulseDistribution,
+        alias="pulseDistribution",
+    )
+    total_games: int = Field(default=0, ge=0, alias="totalGames")
+    updated_at: str = Field(default="", alias="updatedAt")
+
+
 class AdminFeedbackKpis(_CamelModel):
     """Aggregated feedback metrics for the admin review dashboard."""
 
@@ -620,7 +636,7 @@ class AdminFeedbackKpis(_CamelModel):
 
 
 class AdminFeedbackResponse(_CamelModel):
-    """Filtered admin feedback payload with KPIs, distributions, events, pulses, and games."""
+    """Filtered, bounded admin feedback payload with KPIs, distributions, items, and cursor."""
 
     kpis: AdminFeedbackKpis
     reaction_counts: ReactionCounts = Field(
@@ -634,3 +650,6 @@ class AdminFeedbackResponse(_CamelModel):
     events: list[FeedbackEvent]
     pulses: list[PulseRecord]
     games: list[AdminGameTranscript] = Field(default_factory=list)
+    next_cursor: str | None = Field(default=None, alias="nextCursor")
+    limit: int = Field(default=25, ge=1, le=100)
+    from_date: str | None = Field(default=None, alias="fromDate")

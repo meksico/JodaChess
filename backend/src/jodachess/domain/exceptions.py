@@ -19,5 +19,9 @@ class NotFoundError(DomainError):
     """Raised when a requested domain entity cannot be located."""
 
 
+class InvalidQueryError(DomainError):
+    """Raised when query parameters (such as cursor, limit, or fromDate) are invalid."""
+
+
 class AdapterConfigurationError(DomainError):
     """Raised when configured adapter providers cannot be initialized."""

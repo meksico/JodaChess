@@ -74,6 +74,10 @@ class StoragePort(Protocol):
     def list_admin_feedback(
         self,
         filter_mode: AdminFeedbackFilter = "all",
+        *,
+        limit: int = 25,
+        cursor: str | None = None,
+        from_date: str | None = None,
     ) -> AdminFeedbackResponse:
-        """Return aggregated feedback KPIs and filtered events/pulses."""
+        """Return aggregated feedback KPIs and bounded, cursor-paginated events/pulses."""
         ...

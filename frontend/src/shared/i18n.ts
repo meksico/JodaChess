@@ -174,6 +174,16 @@ export interface CopyDictionary {
   adminGameEndLabel: string;
   adminReactionCountBadge: (count: number) => string;
   adminConfusingCountBadge: (count: number) => string;
+  adminFromDateLabel: string;
+  adminClearDateBtn: string;
+  adminLimitLabel: string;
+  adminLimitOption: (count: number) => string;
+  adminPaginationAria: string;
+  adminPrevPageBtn: string;
+  adminNextPageBtn: string;
+  adminPageIndicator: (page: number) => string;
+  adminEndOfResults: string;
+  adminLoadingPage: string;
   fltAll: string;
   fltConfusing: string;
   fltPulses: string;
@@ -464,6 +474,16 @@ export const COPY: Record<Lang, CopyDictionary> = {
     adminGameEndLabel: 'Game End',
     adminReactionCountBadge: (count) => `${count} react`,
     adminConfusingCountBadge: (count) => `${count} conf`,
+    adminFromDateLabel: 'From',
+    adminClearDateBtn: 'Clear date',
+    adminLimitLabel: 'Page size',
+    adminLimitOption: (count) => `${count} / page`,
+    adminPaginationAria: 'Admin feedback pagination',
+    adminPrevPageBtn: '← Prev',
+    adminNextPageBtn: 'Next →',
+    adminPageIndicator: (page) => `Page ${page}`,
+    adminEndOfResults: 'End of list',
+    adminLoadingPage: 'Loading page…',
     fltAll: 'All',
     fltConfusing: 'Confusing',
     fltPulses: 'Pulses',
@@ -884,6 +904,16 @@ export const COPY: Record<Lang, CopyDictionary> = {
     adminGameEndLabel: 'Кінець партії',
     adminReactionCountBadge: (count) => `${count} реакц.`,
     adminConfusingCountBadge: (count) => `${count} незр.`,
+    adminFromDateLabel: 'Від дати',
+    adminClearDateBtn: 'Скинути дату',
+    adminLimitLabel: 'На сторінці',
+    adminLimitOption: (count) => `${count} / стор.`,
+    adminPaginationAria: 'Пагінація відгуків адміністратора',
+    adminPrevPageBtn: '← Назад',
+    adminNextPageBtn: 'Далі →',
+    adminPageIndicator: (page) => `Стор. ${page}`,
+    adminEndOfResults: 'Кінець списку',
+    adminLoadingPage: 'Завантаження…',
     fltAll: 'Усі',
     fltConfusing: 'Незрозумілі',
     fltPulses: 'Пульси',

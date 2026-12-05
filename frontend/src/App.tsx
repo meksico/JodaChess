@@ -336,8 +336,25 @@ export function App({
           t={t}
           lang={lang}
           filter={route.filter}
+          fromDate={route.fromDate}
+          limit={route.limit}
           api={api}
-          onChangeFilter={(nextFilter) => navigate({ name: 'admin', filter: nextFilter })}
+          onChangeFilter={(nextFilter) =>
+            navigate({
+              name: 'admin',
+              filter: nextFilter,
+              ...(route.fromDate ? { fromDate: route.fromDate } : {}),
+              ...(route.limit !== undefined ? { limit: route.limit } : {}),
+            })
+          }
+          onChangeQuery={(next) =>
+            navigate({
+              name: 'admin',
+              filter: next.filter,
+              ...(next.fromDate ? { fromDate: next.fromDate } : {}),
+              ...(next.limit !== undefined && next.limit !== 25 ? { limit: next.limit } : {}),
+            })
+          }
           onToggleLang={handleToggleLang}
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
           onOpenScorecard={(gameId) => navigate({ name: 'scorecard', gameId })}

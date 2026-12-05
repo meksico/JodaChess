@@ -2,6 +2,16 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-05
+
+### Added
+- Paginated `GET /api/admin/feedback` with `limit` (default `25`, max `100`), opaque base64url `cursor` / `nextCursor`, and `fromDate` (`YYYY-MM-DD` or UTC ISO-8601) query bounds across `domain/feedback_analytics.py`, `ports/storage.py`, `adapters/memory_storage.py`, `adapters/firestore_storage.py`, and `presentation/app.py` with `InvalidQueryError` (`HTTP 422`) validation and preserved `403` admin RBAC (`#32`).
+- Added atomic `system_counters/admin_feedback` aggregate counter document (`totalEvents`, `reactionCounts`, `pulseDistribution`, `totalGames`, `updatedAt`) updated via `firestore.Increment(1)` on `save_game` (new games only), `log_feedback_event`, and `log_pulse`, with safe one-time lazy backfill for legacy `v0.1.15` databases and full `InMemoryStorageAdapter` parity (`#32`).
+- Upgraded Admin Feedback UI (`AdminFeedbackShell.tsx`, `routes.ts`, `anchors.ts`, `httpApiAdapter.ts`, `i18n.ts`) with view-scoped deep-linkable `fromDate` & `limit` controls and bilingual (`EN`/`UK`) cursor-backed `Prev` / `Next` pagination bar, verified across Vitest, ESLint strict, and 5-viewport Playwright E2E (`#32`).
+
+### Changed
+- Eliminated full-collection `.stream()` scans from `FirestoreStorageAdapter.list_admin_feedback`, replacing them with bounded composite-indexed queries (`createdAt DESC, __name__ ASC` / `reaction ASC, createdAt DESC, __name__ ASC`) plus targeted `games` and `users` point lookups (`REQ-ADMIN-001`, `REQ-NFR-001`), completing Feature `#31` and Epic `#27` (Phase A) (`#32`).
+
 ## [0.2.1] - 2026-12-05
 
 ### Added

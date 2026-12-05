@@ -7,8 +7,18 @@ import uuid
 
 from jodachess.diagnostics import utc_now_iso
 from jodachess.domain.exceptions import ForbiddenError
-from jodachess.domain.feedback_analytics import build_admin_feedback_response
+from jodachess.domain.feedback_analytics import (
+    DEFAULT_ADMIN_FEEDBACK_LIMIT,
+    apply_counter_delta,
+    build_admin_feedback_response,
+    decode_admin_cursor,
+    is_after_cursor,
+    normalize_from_date,
+    slice_admin_feedback_page,
+    validate_admin_limit,
+)
 from jodachess.domain.models import (
+    AdminFeedbackCounters,
     AdminFeedbackFilter,
     AdminFeedbackResponse,
     FeedbackEvent,
@@ -35,6 +45,7 @@ class InMemoryStorageAdapter:
         self._game_order: list[str] = []
         self._events: list[FeedbackEvent] = []
         self._pulses: list[PulseRecord] = []
+        self._admin_counters: AdminFeedbackCounters = AdminFeedbackCounters()
 
     def get_user(self, uid: str) -> UserProfile | None:
         """Fetch an existing user profile by uid without mutating state."""
@@ -125,6 +136,7 @@ class InMemoryStorageAdapter:
                 raise ForbiddenError(
                     f"Game session '{game_id}' belongs to another user."
                 )
+            is_new_game = existing_game is None
             self._games[record.game_id] = record
             if record.game_id in self._game_order:
                 self._game_order.remove(record.game_id)
@@ -133,6 +145,12 @@ class InMemoryStorageAdapter:
             if existing_user is not None:
                 self._users[uid] = existing_user.model_copy(
                     update={"latest_scores_5d": request.scores_5d}
+                )
+            if is_new_game:
+                self._admin_counters = apply_counter_delta(
+                    self._admin_counters,
+                    updated_at=record.saved_at,
+                    total_games_delta=1,
                 )
         return record
 
@@ -173,6 +191,12 @@ class InMemoryStorageAdapter:
                 created_at=utc_now_iso(),
             )
             self._events.append(event)
+            self._admin_counters = apply_counter_delta(
+                self._admin_counters,
+                updated_at=event.created_at,
+                total_events_delta=1,
+                reaction=event.reaction,
+            )
         return event
 
     def log_pulse(self, uid: str, request: FeedbackPulseRequest) -> PulseRecord:
@@ -189,23 +213,111 @@ class InMemoryStorageAdapter:
                 created_at=utc_now_iso(),
             )
             self._pulses.append(pulse)
+            self._admin_counters = apply_counter_delta(
+                self._admin_counters,
+                updated_at=pulse.created_at,
+                total_events_delta=1,
+                pulse_rating=pulse.rating,
+            )
         return pulse
 
     def list_admin_feedback(
         self,
         filter_mode: AdminFeedbackFilter = "all",
+        *,
+        limit: int = DEFAULT_ADMIN_FEEDBACK_LIMIT,
+        cursor: str | None = None,
+        from_date: str | None = None,
     ) -> AdminFeedbackResponse:
-        """Aggregate feedback KPIs, distributions, transcripts, and filtered events."""
+        """Return pre-aggregated KPIs and bounded, cursor-paginated feedback records."""
+        resolved_limit = validate_admin_limit(limit)
+        resolved_from_date = normalize_from_date(from_date)
+        decoded_cursor = decode_admin_cursor(cursor, expected_filter=filter_mode)
+
         with self._lock:
             users_snapshot = dict(self._users)
-            all_games = [self._games[gid] for gid in reversed(self._game_order)]
-            all_events = list(reversed(self._events))
-            all_pulses = list(reversed(self._pulses))
+            games_by_id = dict(self._games)
+            all_games = list(self._games.values())
+            all_events = list(self._events)
+            all_pulses = list(self._pulses)
+            counters_snapshot = self._admin_counters.model_copy(deep=True)
+
+        candidate_events: list[FeedbackEvent] = []
+        if filter_mode in {"all", "confusing"}:
+            for evt in all_events:
+                if filter_mode == "confusing" and evt.reaction != "confusing":
+                    continue
+                if resolved_from_date is not None and evt.created_at < resolved_from_date:
+                    continue
+                if decoded_cursor is not None and decoded_cursor.event_pos is not None:
+                    if not is_after_cursor(
+                        evt.created_at,
+                        evt.event_id,
+                        decoded_cursor.event_pos,
+                    ):
+                        continue
+                candidate_events.append(evt)
+            candidate_events.sort(key=lambda item: item.event_id)
+            candidate_events.sort(key=lambda item: item.created_at, reverse=True)
+
+        candidate_pulses: list[PulseRecord] = []
+        if filter_mode in {"all", "pulse"}:
+            for pls in all_pulses:
+                if resolved_from_date is not None and pls.created_at < resolved_from_date:
+                    continue
+                if decoded_cursor is not None and decoded_cursor.pulse_pos is not None:
+                    if not is_after_cursor(
+                        pls.created_at,
+                        pls.pulse_id,
+                        decoded_cursor.pulse_pos,
+                    ):
+                        continue
+                candidate_pulses.append(pls)
+            candidate_pulses.sort(key=lambda item: item.pulse_id)
+            candidate_pulses.sort(key=lambda item: item.created_at, reverse=True)
+
+        page_events, page_pulses, next_cursor = slice_admin_feedback_page(
+            events=candidate_events[: resolved_limit + 1],
+            pulses=candidate_pulses[: resolved_limit + 1],
+            filter_mode=filter_mode,
+            limit=resolved_limit,
+            cursor=decoded_cursor,
+            has_more_events_hint=len(candidate_events) > resolved_limit + 1,
+            has_more_pulses_hint=len(candidate_pulses) > resolved_limit + 1,
+        )
+
+        filtered_games = [
+            game
+            for game in all_games
+            if resolved_from_date is None or game.saved_at >= resolved_from_date
+        ]
+        filtered_games.sort(key=lambda item: item.game_id)
+        filtered_games.sort(key=lambda item: item.saved_at, reverse=True)
+        page_games: list[GameRecord] = filtered_games[:resolved_limit]
+        loaded_game_ids = {game.game_id for game in page_games}
+
+        referenced_game_ids: list[str] = []
+        for evt in page_events:
+            if evt.game_id and evt.game_id not in loaded_game_ids:
+                referenced_game_ids.append(evt.game_id)
+                loaded_game_ids.add(evt.game_id)
+        for pls in page_pulses:
+            if pls.game_id and pls.game_id not in loaded_game_ids:
+                referenced_game_ids.append(pls.game_id)
+                loaded_game_ids.add(pls.game_id)
+        for gid in referenced_game_ids:
+            linked = games_by_id.get(gid)
+            if linked is not None:
+                page_games.append(linked)
 
         return build_admin_feedback_response(
             users_by_uid=users_snapshot,
-            games=all_games,
-            events=all_events,
-            pulses=all_pulses,
+            games=page_games,
+            events=page_events,
+            pulses=page_pulses,
             filter_mode=filter_mode,
+            counters=counters_snapshot,
+            next_cursor=next_cursor,
+            limit=resolved_limit,
+            from_date=resolved_from_date,
         )

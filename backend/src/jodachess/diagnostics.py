@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 import time
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from importlib import metadata
 
 from jodachess.config import Settings
@@ -28,9 +29,20 @@ DEFAULT_PROBED_PACKAGES: tuple[str, ...] = (
 )
 
 
+_UTC_TS_LOCK = threading.Lock()
+_LAST_UTC_US: int = 0
+
+
 def utc_now_iso() -> str:
-    """Return the current UTC timestamp in ISO-8601 format with Z suffix."""
-    return datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Return a monotonically increasing UTC ISO-8601 timestamp with Z suffix."""
+    global _LAST_UTC_US
+    now_us = time.time_ns() // 1_000
+    with _UTC_TS_LOCK:
+        if now_us <= _LAST_UTC_US:
+            now_us = _LAST_UTC_US + 1
+        _LAST_UTC_US = now_us
+    dt = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=now_us)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def configure_logging(level: str = "INFO") -> logging.Logger:

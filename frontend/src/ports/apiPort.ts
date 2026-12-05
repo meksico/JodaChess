@@ -1,6 +1,7 @@
 import type { AdminFilter } from '../shared/routes';
 import type {
   AdminFeedbackData,
+  AdminFeedbackQueryOptions,
   CoachCommentRequest,
   CoachCommentResponse,
   FeedbackPulseRequest,
@@ -44,7 +45,10 @@ export interface ApiPort {
   getMe(): Promise<UserSession>;
   saveGame(payload: GameCreateRequest): Promise<GameCreateResponse>;
   getGame(gameId: string): Promise<GameSummary | null>;
-  getAdminFeedback(filter: AdminFilter): Promise<AdminFeedbackData>;
+  getAdminFeedback(
+    filter: AdminFilter,
+    options?: AdminFeedbackQueryOptions,
+  ): Promise<AdminFeedbackData>;
   requestCoachComment(payload: CoachCommentRequest): Promise<CoachCommentResponse>;
   submitFeedbackReaction(payload: FeedbackReactionRequest): Promise<FeedbackReactionResponse>;
   submitFeedbackPulse(payload: FeedbackPulseRequest): Promise<FeedbackPulseResponse>;

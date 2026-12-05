@@ -205,6 +205,12 @@ export interface FeedbackEventItem {
   createdAt?: string;
 }
 
+export interface AdminFeedbackQueryOptions {
+  limit?: number;
+  cursor?: string | null;
+  fromDate?: string | null;
+}
+
 export interface AdminFeedbackData {
   kpis: {
     totalEvents: number;
@@ -217,6 +223,9 @@ export interface AdminFeedbackData {
   pulseDistribution: PulseDistribution;
   events: FeedbackEventItem[];
   games: AdminGameTranscript[];
+  nextCursor?: string | null;
+  limit?: number;
+  fromDate?: string | null;
 }
 
 export interface UserSession {
