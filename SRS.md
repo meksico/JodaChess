@@ -26,10 +26,13 @@
 - **Google Infrastructure ($0 Free Tier):** Single Cloud Run monolith (FastAPI + React PWA) + Firebase Auth (Google Sign-In upfront) + Cloud Firestore Native Mode (`europe-west1`).
 - **Clickable UI/UX Prototype:** Self-contained interactive prototype (`docs/prototype/index.html`) validating mobile-landscape pixel budgets (`568×320`..`1280×800`) and UX flows before production scaffolding.
 
-### 1.2 Deferred to v0.2+
-- Full 5-tier auto-generated adaptive curriculum & Mistake Replay Deck
-- Interactive multi-move "What If?" sandbox branch explorer
-- Blitz/rapid chess clocks and thematic bot progression ladder
+### 1.2 Target Roadmap: `v0.2.0` (MVP 1) & `v0.3.0` Expansion
+- **`v0.2.0` (MVP 1 Vertical Slice — Ratified Scope):**
+  - **Phase A (Hardening & Admin):** `PATCH /api/me`, read-path auth write elimination, server-issued `gameId`, extended `games`/`selfReview` telemetry, and bounded/paginated `GET /api/admin/feedback`.
+  - **Phase B (Playable Curriculum Phases 1–2):** Versioned bilingual (`EN`/`UK`) static JSON catalog (6 phases, 174 modules metadata), CC0 Lichess seed pipeline, Dual-Rule Phase 1 Mini-Games (`24` drills: `8×8` Stockfish `Lv 1–6` + `6×6`/kingless/gem-maze TS engine), Phase 2 Steps Method (`24` Guided & Unlabeled Mix Diagnostic modules), and Mistake Vault (`user_exercise_states`).
+  - **Phase C (Streaks & 32-Badge Telemetry):** Forgiveness-first streak engine (`STRK-01..08`: `03:59` local cutoff, 14d shields, rest days, milestone-floor soft reset + Rebound Week, 50/30/20 cadence, 60/90-min fatigue cap) and 32-badge evaluator (`user_achievements`) with Streak HUD, Settings modal, and `/profile/badges`.
+- **`v0.3.0` (Phase D Expansion — Deferred):**
+  - Playable **Phase 3 (Endgames)**, **Phase 4 (Imbalances & Move-12 Rapid Tagger)**, **Phase 5 (Woodpecker Cycles 1–7 compression + Cycle 6/7 sprint exemption)**, and **Phase 6 (Yusupov 24-pt exam & 21-day `cooldownUntil`)**.
 
 ---
 
@@ -115,6 +118,37 @@
 
 ---
 
+### 2.10 `v0.2.0` MVP 1 Functional & Non-Functional Requirements
+
+See [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.md) for full schemas, Firestore indexes, and quantitative decision matrices.
+
+#### User Hardening, Auth & Game Telemetry (`REQ-USER-*`, `REQ-GAME-*`)
+- **`REQ-USER-001` (Profile & Settings Mutation):** `PATCH /api/me` MUST allow updating `preferredLang`, `preferredPersona`, `activePhaseId`, `activeModuleId`, and `settings` (`timezone` IANA string, `restDays` 1–2 ints `0..6`, `dailyGoalMin`, `fatigueCapMin`), while rejecting any client-supplied `role` or `isAdmin` field.
+- **`REQ-USER-002` (Read-Path Auth Optimization & RBAC):** Read-only endpoints MUST NOT invoke `upsert_user` writes; `users/{uid}` is created/updated only on first sign-in or explicit mutations. Admin authorization derives from `ADMIN_EMAILS` / Firebase Custom Claims and mirrors read-only `role` (`user | admin`) onto `users/{uid}`.
+- **`REQ-GAME-001` (Extended Game & Self-Review Contract):** `games` MUST support `mode` (`sparring | etude | rapid_training | sandbox`), `moduleId`, unified calibrator `level` (`1..8`), `timeControl`, `result`, `movesCount`, `resignedAtMove`, `minClockRemainingSec`, `voidDisconnect`, and `selfReview` (`unassistedNotes`, `turningPoints`, `move12Imbalances`, `wordCount`, `variationCount`, `completedBeforeEngine`). `POST /api/games/session` MUST issue server-side `gameId` early so in-move reactions and pulses bind cleanly.
+
+#### Curriculum Engine & Phases 1–2 (`REQ-CURR-*`)
+- **`REQ-CURR-001` (Bilingual 6-Phase Catalog & Canonical 5D Schema):** Immutable curriculum definitions (6 phases, 174 module specs, Phase 1–2 lessons & exercises, 32 badges) MUST live in versioned static JSON bundles (`0` Firestore catalog reads) with `{ en, uk }` localized text (`RULE-LANG`), canonical 5D `skillWeights` summing to `1.0`, `LESSON_EXAM` mode support, and CI FEN/UCI legality verification.
+- **`REQ-CURR-002` (Playable Phase 1 & Phase 2 Curriculum):** `v0.2.0` MUST ship all 24 Phase 1 Mini-Games (Dual-Rule Engine: `8×8` Stockfish `Lv 1–6` + lightweight TS engine for `6×6`, half-board, kingless pawn, and Rook gem-maze drills) and all 24 Phase 2 Steps Method modules (CC0 Lichess Guided puzzles + Unlabeled Mix Diagnostics with hints disabled and timers enforced).
+- **`REQ-CURR-003` (Idempotent Session Evaluation & Mistake Vault):** `POST /api/curriculum/sessions` MUST evaluate module runs idempotently (`sessionId`), apply the 100-point / `0–3★` rubric (`3★ >= 90`, `2★ 75–89`, `1★ 60–74`), update `user_module_progress`, unlock subsequent modules/gates, and persist `user_exercise_states` **only** for missed, slow, or Mistake-Vault-flagged exercises.
+
+#### Gamification, Streaks & 32 Badges (`REQ-GAM-*`)
+- **`REQ-GAM-001` (Forgiveness-First Streak Engine `STRK-01..08`):** `user_streak_states` MUST evaluate daily qualification (`>= 1` Lesson/Module **OR** `>= 10` calibrated puzzles at `>= 70%`) using a `03:59` local timezone cutoff, rolling 14-day shields (1 per 7 days, max 2), 1–2 user rest days, milestone-floor soft resets (`0, 7, 14, 30, 60`) with 5/7-day Rebound Week recovery, 50/30/20 rolling active-minute cadence (with Phase 1 novice grace), and 60/90-min daily fatigue caps (exempting Woodpecker Cycle 6/7 sprints).
+- **`REQ-GAM-002` (32-Badge Telemetry Evaluator):** `user_achievements` MUST track incremental progress and unlocks for all 32 accredited badges (`ACH-PH-01..08`, `ACH-CG-01..08`, `ACH-PR-01..08`, `ACH-ST-01..08`), enforcing anti-gaming rules (`ACH-PR-02`: `completedBeforeEngine` + `>= 200` words or `>= 3` variations) and emitting newly unlocked badges for `role="status"` toast celebration.
+
+#### Admin Scalability & Curriculum UX (`REQ-ADMIN-*`, `REQ-UX-008`)
+- **`REQ-ADMIN-001` (Bounded Admin Feedback Pagination):** `GET /api/admin/feedback` MUST replace full-collection scans with cursor/date-bounded queries (`limit`, `cursor`, `fromDate`) backed by `system_counters/admin_feedback` atomic aggregate counters.
+- **`REQ-UX-008` (Roadmap, Learning Arena & Badge Cabinet UX):** Centralize `/roadmap`, `/learn/:moduleId`, and `/profile/badges` in `routes.ts` and BEM landmarks in `anchors.ts`, fitting `568×320` landscape with zero horizontal/vertical overflow and `eslint-plugin-jsx-a11y` strict compliance.
+
+#### Non-Functional Requirements (`REQ-NFR-*`)
+- **`REQ-NFR-001` (Always-Free Firestore Cost Ceiling):** Steady-state curriculum browsing MUST incur `0` Firestore catalog reads, and completed sessions MUST batch user-state writes (`<= 5` Firestore writes per session).
+- **`REQ-NFR-002` (Bilingual & Accessibility Parity):** 100% `EN`/`UK` UI and curriculum copy parity, click-outside/`Escape` dismissal, and 9-viewport Playwright bounding-box verification.
+- **`REQ-NFR-003` (Zero-Cloud Storage & CI Integrity):** 100% behavioral parity between `InMemoryStorageAdapter` and `FirestoreStorageAdapter`; CI seed checks validate all FENs and UCI solution trees.
+- **`REQ-NFR-004` (Content IP Compliance):** Zero verbatim copyrighted book text or proprietary puzzles; all puzzle pools sourced from CC0 Lichess / public-domain games + original JodaChess prose.
+- **`REQ-NFR-005` (Backwards Compatibility):** Existing `v0.1.15` Firestore `users`, `games`, `feedback_events`, and `pulses` documents MUST deserialize cleanly with safe defaults.
+
+---
+
 ## 3. Requirements-to-WBS Traceability Matrix
 
 | Requirement Group | Epic / Feature / Story IDs | Verification Method |
@@ -124,6 +158,9 @@
 | `REQ-CORE-*`, `REQ-ACAD-*`, `REQ-VIS-*`, `REQ-UX-005` | `#8` / `#9`, `#12` / `#10`, `#11`, `#13`, `#14` | Vitest engine/calibrator tests + 5-viewport Playwright E2E |
 | `REQ-COACH-*`, `REQ-SCORE-*`, `REQ-FDBK-*` | `#15` / `#16`, `#19` / `#17`, `#18`, `#20`, `#21` | Pytest coach/feedback/auth tests + Playwright E2E |
 | `REQ-INFRA-*`, `REQ-QA-*` | `#22` / `#23` / `#24`, `#25` | Docker build + Cloud Run `europe-west1` smoke + E2E |
+| `REQ-USER-*`, `REQ-GAME-001`, `REQ-ADMIN-001`, `REQ-NFR-001/005` | `#27` / `#28`, `#31` / `#29`, `#30`, `#32` | Pytest parity/compat tests, Firestore index manifest, Playwright Admin pagination E2E |
+| `REQ-CURR-*`, `REQ-UX-008`, `REQ-NFR-001..004` | `#33` / `#34`, `#37` / `#35`, `#36`, `#38`, `#39`, `#40` | Seed FEN/UCI validator, Vitest Dual-Rule engine, pytest session API, 9-viewport Playwright E2E |
+| `REQ-GAM-*`, `REQ-UX-008`, `REQ-NFR-001..003` | `#41` / `#42`, `#45` / `#43`, `#44`, `#46` | Pytest TZ/shield/badge boundary suite, Vitest + `jsx-a11y`, 9-viewport Playwright E2E |
 
 ---
 
@@ -147,6 +184,7 @@
 | `0.1.13` | 2026-12-01 | Eugene + Antigravity | Story `#25`: Containerized the single-container Cloud Run monolith (`Dockerfile` multi-stage Node 22 + Python 3.12 non-root runtime, `.dockerignore`), added Cloud Run `$PORT` fallback (`backend/src/jodachess/config.py`) and explicit WASM/webmanifest MIME & `Cache-Control` SPA headers (`backend/src/jodachess/presentation/app.py`), created repeatable `europe-west1` deploy script (`scripts/deploy_cloud_run.sh` with `--min-instances=0`, `--max-instances=3`, Secret Manager mount, `--dry-run`, and smoke checks) and operator runbook (`docs/DEPLOY.md` with `$1`/`$5` budget alerts), and verified full production-build Playwright E2E + 9-viewport layout audit (`frontend/e2e/production-monolith.spec.ts`, `backend/tests/test_container_and_deploy.py`) (`REQ-INFRA-001`, `REQ-QA-002`). |
 | `0.1.14` | 2026-12-01 | Eugene + Antigravity | Bugfix `#26`: Deduplicated `@firebase/app`, `@firebase/auth`, `@firebase/component`, and `@firebase/util` in `frontend/vite.config.ts` (`resolve.dedupe`) to eliminate split `@firebase/app` component registries (`Component auth has not been registered yet`), hardened `FirebaseAuthClient` & `RuntimeAuthAdapter` with timeout + error recovery (`initError` in `AuthState`) so `SignInView` never stalls on `Restoring your Google session…`, gated `/api/me` on `authInitialized` in `App.tsx` to eliminate spurious cold-load `401` errors, and added regression unit tests (`REQ-INFRA-002`, `REQ-DIAG-001`). |
 | `0.1.15` | 2026-12-01 | Eugene + Antigravity | Switched default Gemini coach model from retired `gemini-2.5-flash` (`HTTP 404`) to pinned `gemini-3.5-flash-lite` across backend config (`config.py`, `gemini_coach.py`), `.env.example`, `scripts/deploy_cloud_run.sh`, `docs/DEPLOY.md`, and live Cloud Run `jodachess-poc` (`REQ-COACH-001`, `REQ-INFRA-001`). |
+| `0.1.15` *(v0.2.0 Spec)* | 2026-12-05 | Eugene + Antigravity | Reviewed [jodachess_next_phase_db_architecture_handoff.md](docs/MVP%201/jodachess_next_phase_db_architecture_handoff.md) and all 8 curriculum spreadsheet tabs; authored [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.md); ratified `v0.2.0` (MVP 1) requirements (`REQ-USER-*`, `REQ-GAME-001`, `REQ-CURR-*`, `REQ-GAM-*`, `REQ-ADMIN-001`, `REQ-UX-008`, `REQ-NFR-001..005`), `v0.3.0` Phase D scope, and GitHub Milestone `v0.2.0` (`#27`–`#46`). |
 
 ---
 
