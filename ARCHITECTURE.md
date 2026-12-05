@@ -1,4 +1,4 @@
-# Architecture — JodaChess (`v0.1.13`)
+# Architecture — JodaChess (`v0.1.15`)
 
 ## 1. Neuro-Symbolic Open-Mind Coach Flow
 
@@ -88,13 +88,91 @@ JodaChess targets **mobile landscape-only** (`height < width`, with portrait loc
 ## 5. Firestore Data Model & API Contracts
 
 ### Firestore Collections
+
+For the full field-level review brief, access patterns, and pre-MVP considerations, see [docs/DB_DESIGN.md](docs/DB_DESIGN.md).
+
+```mermaid
+erDiagram
+    USERS {
+        string uid PK "Firebase Auth UID (doc ID)"
+        string email "Lowercase normalized"
+        string displayName "User display name"
+        string preferredLang "en | uk (default: en)"
+        string preferredPersona "academy | hustler (default: academy)"
+        map latestScores5d "Nullable embedded Scores5D snapshot"
+        string createdAt "UTC ISO-8601"
+        string lastSeenAt "UTC ISO-8601 (updated on auth & save_game)"
+    }
+
+    GAMES {
+        string gameId PK "game-<12hex> (doc ID)"
+        string uid FK "Owner users.uid"
+        string mode "sparring | etude"
+        string etudeId FK "Nullable; etude-1..etude-5 (frontend static)"
+        int level "1..3 (Beginner Calibrator)"
+        string pgn "Full game PGN transcript"
+        map scores5d "Embedded Scores5D object"
+        string highlightMove "Best move summary"
+        string turningPoint "Biggest turning point summary"
+        string createdAt "UTC ISO-8601 (API alias: savedAt)"
+    }
+
+    FEEDBACK_EVENTS {
+        string eventId PK "evt-<12hex> (doc ID)"
+        string uid FK "Author users.uid"
+        string userEmail "Nullable; denormalized from users"
+        string gameId FK "Soft ref to games.gameId"
+        string fen "Board FEN at reaction time"
+        string moveSan "Move in SAN notation"
+        string persona "academy | hustler"
+        string lang "en | uk"
+        string coachText "Coach commentary shown"
+        string reaction "helpful | simpler | arrows | harder | confusing"
+        string createdAt "UTC ISO-8601"
+    }
+
+    PULSES {
+        string pulseId PK "pls-<12hex> (doc ID)"
+        string uid FK "Author users.uid"
+        string userEmail "Nullable; denormalized from users"
+        string gameId FK "Soft ref to games.gameId"
+        string rating "too_easy | just_right | brain_fried"
+        string note "Optional 1-line feedback note"
+        string createdAt "UTC ISO-8601"
+    }
+
+    SCORES_5D {
+        int material "0..100"
+        int tactics "0..100"
+        int calculation "0..100"
+        int kingSafety "0..100"
+        int tempo "0..100"
+    }
+
+    CURATED_ETUDES_STATIC {
+        string id PK "etude-1..etude-5 (hardcoded in frontend, not in DB)"
+        int order "1..5"
+        string fen "Canonical starting FEN"
+        string hintMoveUci "Canonical solution UCI move"
+    }
+
+    USERS ||--o{ GAMES : "owns (uid)"
+    USERS ||--o{ FEEDBACK_EVENTS : "submits (uid)"
+    USERS ||--o{ PULSES : "submits (uid)"
+    GAMES ||..o{ FEEDBACK_EVENTS : "contextualizes (soft gameId)"
+    GAMES ||..o{ PULSES : "rated by (soft gameId)"
+    USERS |o--o| SCORES_5D : "embeds latestScores5d"
+    GAMES ||--|| SCORES_5D : "embeds scores5d"
+    CURATED_ETUDES_STATIC |o..o{ GAMES : "static ref (etudeId)"
+```
+
 - `users/{uid}`: `email`, `displayName`, `preferredLang` (`en|uk`), `preferredPersona` (`academy|hustler`), `latestScores5d`, `createdAt`, `lastSeenAt`
 - `games/{gameId}`: `uid`, `mode` (`sparring|etude`), `etudeId`, `level`, `pgn`, `scores5d`, `highlightMove`, `turningPoint`, `createdAt`
 - `feedback_events/{eventId}`: `uid`, `gameId`, `fen`, `moveSan`, `persona`, `lang`, `coachText`, `reaction` (`helpful|simpler|arrows|harder|confusing`), `createdAt`
 - `pulses/{pulseId}`: `uid`, `gameId`, `rating` (`too_easy|just_right|brain_fried`), `note`, `createdAt`
 
 ### FastAPI Endpoints & Payload Contracts
-- `GET /api/health` → `{ "status": "ok", "version": "0.1.13", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev|firebase", "storage": "memory|firestore", "coach": "deterministic|gemini" }, "dependencies": { "fastapi": { "available": true, "version": "..." }, "firebase_admin": { ... }, "google.cloud.firestore": { ... } }, "workspace": "...", "timestamp": "..." }`
+- `GET /api/health` → `{ "status": "ok", "version": "0.1.15", "pythonExecutable": "...", "pythonVersion": "...", "platform": "...", "adapters": { "auth": "dev|firebase", "storage": "memory|firestore", "coach": "deterministic|gemini" }, "dependencies": { "fastapi": { "available": true, "version": "..." }, "firebase_admin": { ... }, "google.cloud.firestore": { ... } }, "workspace": "...", "timestamp": "..." }`
 - `GET /api/auth/config` *(public)* → `{ "authProvider": "dev|firebase", "firebaseConfig": { "apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..." } | null }`
 - `GET /api/me` → `{ "uid": "...", "email": "...", "displayName": "...", "isAdmin": false, "preferredLang": "en", "preferredPersona": "academy", "latestScores5d": { "material": 84, "tactics": 72, "calculation": 61, "kingSafety": 78, "tempo": 68 } | null }`
 - `POST /api/coach/comment`
