@@ -587,7 +587,7 @@ def test_firestore_cost_ceilings_zero_catalog_reads_and_zero_replay_writes() -> 
     # Verify list_module_progress(phase_id=...) uses Composite Index #2 path cleanly
     uid = res.json()["progress"]["uid"]
     p1_records = storage.list_module_progress(uid, phase_id="phase_1")
-    assert {item.module_id for item in p1_records} == {"mg_1_1_1", "mg_1_4_6"}
+    assert {item.module_id for item in p1_records} == {"mg_1_1_1", "mg_1_1_2"}
     assert storage.list_module_progress(uid, phase_id="phase_2") == []
 
 

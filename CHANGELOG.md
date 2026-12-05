@@ -2,6 +2,13 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.4] - 2026-12-05
+
+### Added
+- Built automated curriculum seed & validation pipeline (`scripts/seed_curriculum.py` + `backend/src/jodachess/domain/catalog_validator.py`) with pure-Python FIDE FEN/UCI legality verification, optional CC0 Lichess Open Puzzle DB CSV ingestion (`--lichess-csv`), Node `chess.js` cross-checking (`--check-chessjs`), bilingual EN/UK Cyrillic parity checks, and anti-placeholder/copyright leak scanning (`#36`).
+- Generated and committed all 6 versioned static JSON catalog bundles under `backend/src/jodachess/catalog/v1/` (`0` Firestore catalog reads): `phases.json` (6 phases), `modules.json` (174 modules with canonical 5D `skillWeights` sum=1.0: 48 playable `v0.2.0` + 126 `v0.3.0`), `lessons_p1_p2.json` (48 bilingual concept cards with legal 1-move micro-checks), `exercises_p1.json` (24 Dual-Rule Mini-Games: 14 `standard_8x8` + 10 variant drills), `exercises_p2.json` (104 verified Phase 2 Steps Method guided & unlabeled diagnostic puzzles across ratings `750–1250` with `remedialModuleId` routing), and `badges.json` (32 accredited EN/UK badges across 4 families) (`#36`).
+- Added comprehensive catalog integrity, FIDE legality, CC0 CSV ingestion, and `chess.js` cross-verification tests in `backend/tests/test_curriculum_catalog.py`, completing Feature `#34` (`13 / 13 SP`) (`#36`).
+
 ## [0.2.3] - 2026-12-05
 
 ### Added

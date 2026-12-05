@@ -1,0 +1,3226 @@
+{
+  "schemaVersion": "v1",
+  "catalogRevision": "2026-12-05.v1",
+  "exercises": [
+    {
+      "exerciseId": "ex_st_2_1_1_001",
+      "moduleId": "st_2_1_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "hangingPiece"
+      ],
+      "ratingBand": 760,
+      "prompt": {
+        "en": "Capture the undefended black rook.",
+        "uk": "Заберіть незахищену чорну туру."
+      },
+      "hintText": {
+        "en": "Check what your knight on c4 attacks.",
+        "uk": "Перевірте, на що нападає ваш кінь із c4."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c4e5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_1_002",
+      "moduleId": "st_2_1_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/5b2/8/8/2Q5/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "hangingPiece"
+      ],
+      "ratingBand": 775,
+      "prompt": {
+        "en": "Spot the loose bishop and win it cleanly.",
+        "uk": "Знайдіть незахищеного слона та заберіть його."
+      },
+      "hintText": {
+        "en": "Scan the diagonal from your queen on c3.",
+        "uk": "Перевірте діагональ від вашого ферзя на c3."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c3f6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_1_003",
+      "moduleId": "st_2_1_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/1n6/8/8/1R3PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "hangingPiece"
+      ],
+      "ratingBand": 790,
+      "prompt": {
+        "en": "Win the hanging knight on the b-file.",
+        "uk": "Виграйте незахищеного коня на вертикалі b."
+      },
+      "hintText": {
+        "en": "Your rook controls the open b-file.",
+        "uk": "Ваша тура контролює відкриту вертикаль b."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "b2b5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_1_004",
+      "moduleId": "st_2_1_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/6q1/8/4B3/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "hangingPiece"
+      ],
+      "ratingBand": 800,
+      "prompt": {
+        "en": "Capture the undefended black queen.",
+        "uk": "Заберіть незахищеного чорного ферзя."
+      },
+      "hintText": {
+        "en": "Look along the c1–h6 diagonal.",
+        "uk": "Подивіться вздовж діагоналі c1–h6."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e3g5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_2_001",
+      "moduleId": "st_2_1_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/5Q2/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn1"
+      ],
+      "ratingBand": 765,
+      "prompt": {
+        "en": "Deliver checkmate in one move with your queen.",
+        "uk": "Поставте мат в один хід вашим ферзем."
+      },
+      "hintText": {
+        "en": "Target the unprotected eighth rank.",
+        "uk": "Атакуйте незахищену восьму горизонталь."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "f3a8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_2_002",
+      "moduleId": "st_2_1_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/1B6/5PPP/4Q1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn1"
+      ],
+      "ratingBand": 785,
+      "prompt": {
+        "en": "Deliver an immediate back-rank mate with your queen.",
+        "uk": "Поставте миттєвий мат ферзем по восьмій горизонталі."
+      },
+      "hintText": {
+        "en": "The e8 square is completely undefended.",
+        "uk": "Поле e8 зовсім без захисту."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_2_003",
+      "moduleId": "st_2_1_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn1"
+      ],
+      "ratingBand": 795,
+      "prompt": {
+        "en": "Deliver a classic King-and-Queen checkmate in one.",
+        "uk": "Поставте класичний мат ферзем за підтримки короля."
+      },
+      "hintText": {
+        "en": "Your king defends the g7 square.",
+        "uk": "Ваш король захищає поле g7."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "f7g7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_2_004",
+      "moduleId": "st_2_1_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/4Q3/6K1/8/8/8/8/8 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn1"
+      ],
+      "ratingBand": 805,
+      "prompt": {
+        "en": "Finish the game with a clean mate in one.",
+        "uk": "Завершіть партію чистим матом в один хід."
+      },
+      "hintText": {
+        "en": "Bring the queen directly in front of the king.",
+        "uk": "Поставте ферзя прямо перед королем суперника."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e7g7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_3_001",
+      "moduleId": "st_2_1_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5pbp/6p1/8/3Q4/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defensiveMove"
+      ],
+      "ratingBand": 795,
+      "prompt": {
+        "en": "Your queen is attacked on the long diagonal—move to safety.",
+        "uk": "Ваш ферзь під боєм на довгій діагоналі — відійдіть у безпеку."
+      },
+      "hintText": {
+        "en": "Step off the a1–h8 diagonal onto a safe central square.",
+        "uk": "Зійдіть із діагоналі a1–h8 на безпечне поле."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d4e3"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_3_002",
+      "moduleId": "st_2_1_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/4r3/8/4N3/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defensiveMove"
+      ],
+      "ratingBand": 810,
+      "prompt": {
+        "en": "Rescue your attacked knight onto a safe square.",
+        "uk": "Врятуйте атакованого коня відступом на безпечне поле."
+      },
+      "hintText": {
+        "en": "Jump off the e-file so the rook cannot take it.",
+        "uk": "Зістрибніть із вертикалі e, щоб тура не забрала коня."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e3c4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_3_003",
+      "moduleId": "st_2_1_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/1b6/2N5/1P3PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defensiveMove"
+      ],
+      "ratingBand": 820,
+      "prompt": {
+        "en": "Save your knight from the bishop attack.",
+        "uk": "Врятуйте коня від нападу слона."
+      },
+      "hintText": {
+        "en": "Leap to the active central d5 square.",
+        "uk": "Стрибніть на активне центральне поле d5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c3d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_3_004",
+      "moduleId": "st_2_1_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/3q4/8/3R1PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defensiveMove"
+      ],
+      "ratingBand": 825,
+      "prompt": {
+        "en": "Defend by capturing the undefended attacker.",
+        "uk": "Захистіться, забравши незахищеного нападника."
+      },
+      "hintText": {
+        "en": "Sometimes the best defense is taking the attacking queen.",
+        "uk": "Іноді найкращий захист — забрати атакуючого ферзя."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d2d4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_4_001",
+      "moduleId": "st_2_1_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/2p1p3/3r4/6b1/4N3/3Q1PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "advantage"
+      ],
+      "ratingBand": 820,
+      "prompt": {
+        "en": "Count attackers vs defenders and choose the safe capture.",
+        "uk": "Порахуйте удари й захисти та оберіть безпечне взяття."
+      },
+      "hintText": {
+        "en": "The rook on d5 is guarded twice, but g4 is undefended.",
+        "uk": "Тура на d5 захищена двічі, а слон на g4 — без захисту."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e3g4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_4_002",
+      "moduleId": "st_2_1_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/4pppp/8/3n4/8/2B5/3R1PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "advantage"
+      ],
+      "ratingBand": 835,
+      "prompt": {
+        "en": "Outnumber the defender on d5 and win the knight.",
+        "uk": "Переважайте за кількістю ударів на d5 і виграйте коня."
+      },
+      "hintText": {
+        "en": "Two white pieces attack d5 while only e6 could—wait, e7 does not guard d5!",
+        "uk": "Тура й слон б'ють поле d5 — забирайте безпечно."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d2d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_4_003",
+      "moduleId": "st_2_1_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/3p4/4n3/8/3Q4/4RPPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "advantage"
+      ],
+      "ratingBand": 845,
+      "prompt": {
+        "en": "Avoid the defended trap and activate your queen safely.",
+        "uk": "Уникніть захищеної пастки й активуйте ферзя безпечно."
+      },
+      "hintText": {
+        "en": "Attack e5 with two pieces before capturing.",
+        "uk": "Створіть другий удар по полю e5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d3e4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_4_004",
+      "moduleId": "st_2_1_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/2b1r3/8/2N5/4RPPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "advantage"
+      ],
+      "ratingBand": 850,
+      "prompt": {
+        "en": "Capture the higher-value undefended piece.",
+        "uk": "Заберіть дорожчу незахищену фігуру."
+      },
+      "hintText": {
+        "en": "Compare the rook on e5 against the bishop on c5.",
+        "uk": "Порівняйте туру на e5 зі слоном на c5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e2e5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_5_001",
+      "moduleId": "st_2_1_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/r4ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "backRankMate"
+      ],
+      "ratingBand": 830,
+      "prompt": {
+        "en": "Exploit the pawn cage with a back-rank checkmate.",
+        "uk": "Використайте пішакову клітку для мату по восьмій лінії."
+      },
+      "hintText": {
+        "en": "The black king has no escape square on rank 7.",
+        "uk": "У чорного короля немає поля для відступу на 7-й лінії."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_5_002",
+      "moduleId": "st_2_1_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "2rr2k1/5ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "backRankMate"
+      ],
+      "ratingBand": 855,
+      "prompt": {
+        "en": "Overpower the back-rank defenders with doubled rooks.",
+        "uk": "Зламайте захист восьмої горизонталі здвоєними турами."
+      },
+      "hintText": {
+        "en": "Trade rooks on d8 so your second rook mates on e8.",
+        "uk": "Обміняйте тури на d8, щоб друга тура поставила мат на e8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8",
+          "c8d8",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_5_003",
+      "moduleId": "st_2_1_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "backRankMate"
+      ],
+      "ratingBand": 865,
+      "prompt": {
+        "en": "Sacrifice on d8 to clear the back rank for mate.",
+        "uk": "Пожертвуйте на d8, щоб розчистити восьму лінію для мату."
+      },
+      "hintText": {
+        "en": "Deflect the rook from e8 first.",
+        "uk": "Спочатку відволічіть туру від захисту поля e8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8",
+          "f8d8",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_5_004",
+      "moduleId": "st_2_1_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5p1p/6p1/8/8/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "backRankMate"
+      ],
+      "ratingBand": 840,
+      "prompt": {
+        "en": "Deliver a swift back-rank checkmate with the rook.",
+        "uk": "Поставте швидкий мат турою по восьмій лінії."
+      },
+      "hintText": {
+        "en": "Check if g7 is blocked by Black's own pawns.",
+        "uk": "Перевірте, що поле g7 недоступне чорному королю."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_6_001",
+      "moduleId": "st_2_1_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/2r5/8/2N5/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step1Mix"
+      ],
+      "ratingBand": 855,
+      "prompt": {
+        "en": "Find the strongest move for White.",
+        "uk": "Знайдіть найсильніший хід за білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "c3e4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_1_3"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_6_002",
+      "moduleId": "st_2_1_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/5b2/8/3Q4/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step1Mix"
+      ],
+      "ratingBand": 860,
+      "prompt": {
+        "en": "Find the winning tactic for White.",
+        "uk": "Знайдіть виграшну тактику за білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "d3f5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_1_1"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_6_003",
+      "moduleId": "st_2_1_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/r4ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step1Mix"
+      ],
+      "ratingBand": 865,
+      "prompt": {
+        "en": "Find the decisive move for White.",
+        "uk": "Знайдіть вирішальний хід за білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_1_5"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_6_004",
+      "moduleId": "st_2_1_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "7k/8/5K2/6Q1/8/8/8/8 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step1Mix"
+      ],
+      "ratingBand": 870,
+      "prompt": {
+        "en": "Deliver the winning finish for White.",
+        "uk": "Завершіть позицію перемогою білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "g5g7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_1_2"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_6_005",
+      "moduleId": "st_2_1_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/3n4/8/8/3R1PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step1Mix"
+      ],
+      "ratingBand": 875,
+      "prompt": {
+        "en": "Spot the cleanest material gain.",
+        "uk": "Знайдіть найчистіший виграш матеріалу."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "d2d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_1_1"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_1_6_006",
+      "moduleId": "st_2_1_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/2p5/3r4/5b2/4N3/3Q1PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step1Mix"
+      ],
+      "ratingBand": 880,
+      "prompt": {
+        "en": "Calculate the safe capture accurately.",
+        "uk": "Точно розрахуйте безпечне взяття."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e3d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_1_4"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_1_001",
+      "moduleId": "st_2_2_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r3k3/5pp1/8/3N4/8/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "fork"
+      ],
+      "ratingBand": 885,
+      "prompt": {
+        "en": "Deliver a classic Knight fork hitting King and Rook.",
+        "uk": "Зробіть класичну вилку конем на короля та туру."
+      },
+      "hintText": {
+        "en": "Look for a checking knight jump on the c-file.",
+        "uk": "Шукайте стрибок коня з шахом на вертикаль c."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d5c7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_1_002",
+      "moduleId": "st_2_2_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/8/1r6/4N3/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "fork"
+      ],
+      "ratingBand": 900,
+      "prompt": {
+        "en": "Deliver a knight fork checking the King and winning the Rook.",
+        "uk": "Зробіть вилку конем із шахом королю та виграшем тури."
+      },
+      "hintText": {
+        "en": "Jump to d6 to check e8 and attack b5.",
+        "uk": "Стрибніть на d6, оголошуючи шах королю й атакуючи b5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e4d6",
+          "e8d7",
+          "d6b5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_1_003",
+      "moduleId": "st_2_2_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r3k2r/5ppp/8/8/2Q5/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "fork"
+      ],
+      "ratingBand": 910,
+      "prompt": {
+        "en": "Fork the Black King and the undefended rook.",
+        "uk": "Зробіть ферзеву вилку на короля та незахищену туру."
+      },
+      "hintText": {
+        "en": "Check the king on the e-file while eyeing a8.",
+        "uk": "Дайте шах по вертикалі e, одночасно атакуючи a8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c4e4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_1_004",
+      "moduleId": "st_2_2_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5k2/8/4r3/8/5N2/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "fork"
+      ],
+      "ratingBand": 920,
+      "prompt": {
+        "en": "Capture the rook with check—or fork!",
+        "uk": "Виграйте туру з шахом."
+      },
+      "hintText": {
+        "en": "Your knight jumps directly onto e6 with check.",
+        "uk": "Кінь стрибає на e6 із шахом."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "f4e6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_2_001",
+      "moduleId": "st_2_2_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/4r3/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "pin"
+      ],
+      "ratingBand": 905,
+      "prompt": {
+        "en": "Exploit the pinned rook along the e-file.",
+        "uk": "Використайте зв'язану туру по вертикалі e."
+      },
+      "hintText": {
+        "en": "The rook on e7 is pinned to the king behind it.",
+        "uk": "Тура на e7 зв'язана з королем позаду."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_2_002",
+      "moduleId": "st_2_2_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/3q4/8/1B6/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "pin"
+      ],
+      "ratingBand": 915,
+      "prompt": {
+        "en": "Win the queen pinned on the diagonal.",
+        "uk": "Виграйте ферзя на відкритій діагоналі."
+      },
+      "hintText": {
+        "en": "Your bishop slices right through the a3–f8 diagonal.",
+        "uk": "Ваш слон прострілює діагональ a3–f8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "b4d6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_2_003",
+      "moduleId": "st_2_2_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/4q3/8/2B5/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "pin"
+      ],
+      "ratingBand": 930,
+      "prompt": {
+        "en": "Pin and win the queen in front of the king.",
+        "uk": "Зв'яжіть та виграйте ферзя перед королем."
+      },
+      "hintText": {
+        "en": "Attack the queen along the a2–g8 diagonal.",
+        "uk": "Атакуйте ферзя вздовж діагоналі a2–g8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c4e6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_2_004",
+      "moduleId": "st_2_2_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/4n3/8/8/2B5/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "pin"
+      ],
+      "ratingBand": 940,
+      "prompt": {
+        "en": "Pin the knight or check the king to pile pressure on e7.",
+        "uk": "Дайте шах слоном, посилюючи тиск на зв'язаного коня."
+      },
+      "hintText": {
+        "en": "Keep the knight pinned on e7 while activating the bishop.",
+        "uk": "Залишайте коня під зв'язкою, активуючи слона."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c4b5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_3_001",
+      "moduleId": "st_2_2_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/8/8/8/8/4r3/R5K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "skewer"
+      ],
+      "ratingBand": 930,
+      "prompt": {
+        "en": "Skewer or hunt the king to win material.",
+        "uk": "Використайте лінійний удар для виграшу матеріалу."
+      },
+      "hintText": {
+        "en": "Check along the 8th rank first.",
+        "uk": "Спочатку дайте шах по 8-й горизонталі."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "a1a8",
+          "e8d7",
+          "a8a7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_3_002",
+      "moduleId": "st_2_2_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "7k/8/5q2/8/8/2B5/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "skewer"
+      ],
+      "ratingBand": 940,
+      "prompt": {
+        "en": "Strike along the long diagonal to win the queen.",
+        "uk": "Завдайте удару по довгій діагоналі, виграючи ферзя."
+      },
+      "hintText": {
+        "en": "The queen sits directly in front of the king.",
+        "uk": "Ферзь стоїть прямо перед королем на одній діагоналі."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c3f6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_3_003",
+      "moduleId": "st_2_2_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k2r/8/8/8/8/8/5PPP/R5K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "skewer"
+      ],
+      "ratingBand": 950,
+      "prompt": {
+        "en": "Skewer the King on e8 to win the Rook on h8.",
+        "uk": "Дайте лінійний шах королю на e8, щоб забрати туру на h8."
+      },
+      "hintText": {
+        "en": "Slide the rook to a8 to attack King and Rook in one line.",
+        "uk": "Поставте туру на a8, пронизуючи короля й туру."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "a1a8",
+          "e8d7",
+          "a8h8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_3_004",
+      "moduleId": "st_2_2_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "2k5/8/4q3/8/6B1/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "skewer"
+      ],
+      "ratingBand": 960,
+      "prompt": {
+        "en": "Line up on the c8–h3 diagonal to win the queen.",
+        "uk": "Атакуйте по діагоналі c8–h3, виграючи ферзя."
+      },
+      "hintText": {
+        "en": "Capture with check along the dark squares.",
+        "uk": "Забирайте з шахом по темних полях."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "g4e6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_4_001",
+      "moduleId": "st_2_2_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/4q3/8/4N3/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "discoveredAttack"
+      ],
+      "ratingBand": 955,
+      "prompt": {
+        "en": "Jump the knight with check to unleash a discovered attack on the queen.",
+        "uk": "Стрибніть конем із шахом, відкривши удар тури по ферзю."
+      },
+      "hintText": {
+        "en": "Move the knight with check so the e1 rook eyes e6.",
+        "uk": "Дайте шах конем, відкриваючи вертикаль e для тури."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e4f6",
+          "e8d8",
+          "e1e6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_4_002",
+      "moduleId": "st_2_2_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/2q5/4B3/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "discoveredAttack"
+      ],
+      "ratingBand": 965,
+      "prompt": {
+        "en": "Unleash a discovered check to expose the back rank.",
+        "uk": "Використайте відкритий шах, щоб оголити восьму горизонталь."
+      },
+      "hintText": {
+        "en": "Sacrifice the bishop on h7 with check first.",
+        "uk": "Спочатку пожертвуйте слона на h7 із шахом."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e4h7",
+          "g8h7",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_4_003",
+      "moduleId": "st_2_2_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/2r5/8/4B3/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "discoveredAttack"
+      ],
+      "ratingBand": 975,
+      "prompt": {
+        "en": "Move the bishop off the e-file to deliver a discovered check and win the rook.",
+        "uk": "Відведіть слона з вертикалі e, відкривши шах і забравши туру."
+      },
+      "hintText": {
+        "en": "Your bishop takes on c6 while the rook checks e8.",
+        "uk": "Слон забирає на c6, а тура оголошує шах на e8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e4c6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_4_004",
+      "moduleId": "st_2_2_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/8/1q6/4B3/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "discoveredAttack"
+      ],
+      "ratingBand": 985,
+      "prompt": {
+        "en": "Deliver a double check with the bishop to win the queen.",
+        "uk": "Оголосіть подвійний шах слоном, щоб виграти ферзя."
+      },
+      "hintText": {
+        "en": "Bishop to c6 attacks both King and Queen while uncovering the rook.",
+        "uk": "Хід слоном на c6 дає шах і нападає на ферзя на b5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e4c6",
+          "e8d8",
+          "c6b5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_5_001",
+      "moduleId": "st_2_2_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/3n4/4q3/8/8/3R1PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "capturingDefender"
+      ],
+      "ratingBand": 970,
+      "prompt": {
+        "en": "Capture the undefended queen directly on e5.",
+        "uk": "Заберіть незахищеного ферзя прямо на e5."
+      },
+      "hintText": {
+        "en": "Black's knight on d6 does not defend e5.",
+        "uk": "Чорний кінь на d6 не захищає поле e5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_5_002",
+      "moduleId": "st_2_2_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4r1k1/5ppp/8/3b4/8/8/3R1PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "capturingDefender"
+      ],
+      "ratingBand": 980,
+      "prompt": {
+        "en": "Eliminate the back-rank defender immediately.",
+        "uk": "Негайно усуньте захисника останньої горизонталі."
+      },
+      "hintText": {
+        "en": "Capture the rook on e8 with checkmate.",
+        "uk": "Заберіть туру на e8 із матом."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_5_003",
+      "moduleId": "st_2_2_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5pp1/4n2p/3q4/8/2B5/3Q1PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "capturingDefender"
+      ],
+      "ratingBand": 990,
+      "prompt": {
+        "en": "Capture the undefended queen directly.",
+        "uk": "Заберіть ферзя, коли захисник не дістає до нього."
+      },
+      "hintText": {
+        "en": "Check if the knight on e6 actually guards d5.",
+        "uk": "Перевірте, чи захищає кінь на e6 поле d5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d2d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_5_004",
+      "moduleId": "st_2_2_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/4rppp/5n2/4q3/8/8/4QPPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "capturingDefender"
+      ],
+      "ratingBand": 995,
+      "prompt": {
+        "en": "Trade down on e5 to eliminate the defender and win material.",
+        "uk": "Розміняйтеся на e5, щоб переважати за ударами."
+      },
+      "hintText": {
+        "en": "White has two attackers on e5 while Black's knight does not guard e5.",
+        "uk": "У білих два удари на e5, а чорний кінь не захищає e5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e2e5",
+          "e7e5",
+          "e1e5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_6_001",
+      "moduleId": "st_2_2_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r3k3/5pp1/8/4N3/8/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step2Mix"
+      ],
+      "ratingBand": 980,
+      "prompt": {
+        "en": "Find the best forcing move for White.",
+        "uk": "Знайдіть найкращий форсований хід за білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e5c6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_2_1"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_6_002",
+      "moduleId": "st_2_2_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/4b3/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step2Mix"
+      ],
+      "ratingBand": 990,
+      "prompt": {
+        "en": "Find the winning tactical strike.",
+        "uk": "Знайдіть виграшний тактичний удар."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_2_2"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_6_003",
+      "moduleId": "st_2_2_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k1r1/8/8/8/8/8/5PPP/R5K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step2Mix"
+      ],
+      "ratingBand": 1000,
+      "prompt": {
+        "en": "Find the winning tactical sequence.",
+        "uk": "Знайдіть виграшну тактичну послідовність."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "a1a8",
+          "e8d7",
+          "a8g8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_2_3"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_6_004",
+      "moduleId": "st_2_2_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/3r4/8/4B3/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step2Mix"
+      ],
+      "ratingBand": 1005,
+      "prompt": {
+        "en": "Find the strongest forcing continuation.",
+        "uk": "Знайдіть найсильніше форсоване продовження."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e4d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_2_4"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_6_005",
+      "moduleId": "st_2_2_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5ppp/8/8/8/8/5PPP/4RRK1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step2Mix"
+      ],
+      "ratingBand": 1010,
+      "prompt": {
+        "en": "Find the strongest move on the e-file.",
+        "uk": "Знайдіть найсильніший хід на вертикалі e."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8",
+          "f8e8",
+          "f1e1"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_2_5"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_2_6_006",
+      "moduleId": "st_2_2_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r3k3/6pp/8/3N4/8/8/5PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step2Mix"
+      ],
+      "ratingBand": 1015,
+      "prompt": {
+        "en": "Win material with a clean tactical strike.",
+        "uk": "Виграйте матеріал чистим тактичним ударом."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "d5c7",
+          "e8d7",
+          "c7a8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_2_1"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_1_001",
+      "moduleId": "st_2_3_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn2"
+      ],
+      "ratingBand": 1020,
+      "prompt": {
+        "en": "Force checkmate in 2 by deflecting the back-rank rook.",
+        "uk": "Форсуйте мат у 2 ходи, відволікши туру від восьмої лінії."
+      },
+      "hintText": {
+        "en": "Start with a queen sacrifice on d8.",
+        "uk": "Почніть із жертви ферзя на d8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8",
+          "f8d8",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_1_002",
+      "moduleId": "st_2_3_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5p1p/5Bp1/8/8/8/5PPP/3Q2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn2"
+      ],
+      "ratingBand": 1035,
+      "prompt": {
+        "en": "Use the bishop controlling g7 to deliver checkmate.",
+        "uk": "Використайте слона на f6, що контролює g7, для мату."
+      },
+      "hintText": {
+        "en": "The dark squares around Black's king are sealed.",
+        "uk": "Темні поля навколо чорного короля перекриті."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_1_003",
+      "moduleId": "st_2_3_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5r1k/6pp/7N/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn2"
+      ],
+      "ratingBand": 1045,
+      "prompt": {
+        "en": "Clear the back rank with a forcing knight fork sacrifice.",
+        "uk": "Розчистіть восьму лінію форсованою жертвою коня."
+      },
+      "hintText": {
+        "en": "Knight to f7 forces the rook away from the 8th rank.",
+        "uk": "Кінь на f7 змушує туру залишити восьму горизонталь."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "h6f7",
+          "f8f7",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_1_004",
+      "moduleId": "st_2_3_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r5k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "mateIn2"
+      ],
+      "ratingBand": 1050,
+      "prompt": {
+        "en": "Find the forcing tactic on the a-file and back rank.",
+        "uk": "Знайдіть форсований удар по вертикалі a."
+      },
+      "hintText": {
+        "en": "Attack the rook on a8 while guarding e1.",
+        "uk": "Атакуйте туру на a8 із загрозою мату."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1a1",
+          "a8a1",
+          "e1a1"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_2_001",
+      "moduleId": "st_2_3_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/2q2ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "deflection"
+      ],
+      "ratingBand": 1040,
+      "prompt": {
+        "en": "Deflect the overloaded queen off the eighth rank.",
+        "uk": "Відволічіть перевантаженого ферзя від восьмої лінії."
+      },
+      "hintText": {
+        "en": "Offer the rook on d8 so the second rook mates on e8.",
+        "uk": "Запропонуйте туру на d8, щоб друга тура поставила мат на e8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8",
+          "c7d8",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_2_002",
+      "moduleId": "st_2_3_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "2r3k1/5ppp/8/3q4/8/8/5PPP/2R1Q1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "deflection"
+      ],
+      "ratingBand": 1055,
+      "prompt": {
+        "en": "Deflect the queen from guarding c8.",
+        "uk": "Відволічіть ферзя від захисту поля c8."
+      },
+      "hintText": {
+        "en": "Capture the rook on c8 immediately with check.",
+        "uk": "Заберіть туру на c8 негайно із шахом."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c1c8",
+          "d5d8",
+          "c8d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_2_003",
+      "moduleId": "st_2_3_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4r1k1/3q1ppp/8/8/8/7P/3Q1PP1/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "deflection"
+      ],
+      "ratingBand": 1065,
+      "prompt": {
+        "en": "Win the queen cleanly using your kingside escape square.",
+        "uk": "Виграйте ферзя чисто, використовуючи форточку на h2."
+      },
+      "hintText": {
+        "en": "Your king escapes check on h2, leaving Black's queen lost.",
+        "uk": "Ваш король відходить на h2, і чорний ферзь гине."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d2d7",
+          "e8e1",
+          "g1h2"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_2_004",
+      "moduleId": "st_2_3_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "1r4k1/5ppp/8/8/8/8/1R3PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "deflection"
+      ],
+      "ratingBand": 1070,
+      "prompt": {
+        "en": "Win the rook while threatening instant back-rank mate.",
+        "uk": "Виграйте туру, створюючи загрозу мату."
+      },
+      "hintText": {
+        "en": "Take on b8 cleanly.",
+        "uk": "Забирайте на b8 чисто."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "b2b8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_3_001",
+      "moduleId": "st_2_3_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5k2/5ppp/8/8/8/8/5PPP/3R1NK1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "attraction"
+      ],
+      "ratingBand": 1060,
+      "prompt": {
+        "en": "Drive the king onto an awkward square with a rook check.",
+        "uk": "Заманіть короля на незручне поле шахом турою."
+      },
+      "hintText": {
+        "en": "Start by checking on the 8th rank.",
+        "uk": "Почніть із шаху по восьмій горизонталі."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8",
+          "f8e7",
+          "d8a8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_3_002",
+      "moduleId": "st_2_3_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5p1p/6p1/8/8/5N2/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "attraction"
+      ],
+      "ratingBand": 1070,
+      "prompt": {
+        "en": "Force the king onto g7 to seize the eighth rank.",
+        "uk": "Змусьте короля стати на g7, захопивши восьму горизонталь."
+      },
+      "hintText": {
+        "en": "Deliver the rook check on e8 first.",
+        "uk": "Дайте шах турою на e8 першим ходом."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8",
+          "g8g7",
+          "e8a8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_3_003",
+      "moduleId": "st_2_3_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/8/8/5B2/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "attraction"
+      ],
+      "ratingBand": 1080,
+      "prompt": {
+        "en": "Push the king into the center using rook and bishop.",
+        "uk": "Витісніть короля в центр взаємодією тури та слона."
+      },
+      "hintText": {
+        "en": "Seize the open e-file with check.",
+        "uk": "Захопіть відкриту вертикаль e із шахом."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1e1",
+          "e8d7",
+          "e1d1"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_3_004",
+      "moduleId": "st_2_3_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/3q4/8/5N2/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "attraction"
+      ],
+      "ratingBand": 1085,
+      "prompt": {
+        "en": "Punish the queen stranded on the open d-file.",
+        "uk": "Покарайте ферзя на відкритій вертикалі d."
+      },
+      "hintText": {
+        "en": "Capture directly along the d-file.",
+        "uk": "Забирайте прямо по вертикалі d."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_4_001",
+      "moduleId": "st_2_3_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/8/8/4N3/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "doubleCheck"
+      ],
+      "ratingBand": 1080,
+      "prompt": {
+        "en": "Unleash a double check with the knight and rook.",
+        "uk": "Оголосіть подвійний шах конем та турою."
+      },
+      "hintText": {
+        "en": "Knight to f6 checks while uncovering the e1 rook.",
+        "uk": "Кінь на f6 дає шах і відкриває туру на e1."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e4f6",
+          "e8d8",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_4_002",
+      "moduleId": "st_2_3_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5Npp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "doubleCheck"
+      ],
+      "ratingBand": 1095,
+      "prompt": {
+        "en": "Use a forcing knight check to drive the king to h8, then mate.",
+        "uk": "Заженіть короля на h8 шахом коня, а потім поставте мат."
+      },
+      "hintText": {
+        "en": "Knight to h6 forces Kh8, opening e8.",
+        "uk": "Кінь на h6 змушує короля піти на h8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "f7h6",
+          "g8h8",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_4_003",
+      "moduleId": "st_2_3_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5Npp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "doubleCheck"
+      ],
+      "ratingBand": 1100,
+      "prompt": {
+        "en": "Check on h6 to seize initiative against the cornered king.",
+        "uk": "Дайте шах на h6, захоплюючи ініціативу проти короля в кутку."
+      },
+      "hintText": {
+        "en": "Move the knight to h6 with check first.",
+        "uk": "Почніть із шаху конем на h6."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "f7h6",
+          "g8h8",
+          "e1e7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_4_004",
+      "moduleId": "st_2_3_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r5k1/5ppp/8/8/3N4/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "doubleCheck"
+      ],
+      "ratingBand": 1105,
+      "prompt": {
+        "en": "Activate your knight with tempo against the a8 rook—keep e1 safe.",
+        "uk": "Активуйте коня, готуючи тиск на ферзевому фланзі."
+      },
+      "hintText": {
+        "en": "Jump to c6 to dominate central squares.",
+        "uk": "Стрибніть на c6 для контролю центральних полів."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d4c6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_5_001",
+      "moduleId": "st_2_3_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/p7/P7/1b6/2P2PPP/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "trappedPiece"
+      ],
+      "ratingBand": 1100,
+      "prompt": {
+        "en": "Capture the trapped bishop on b3.",
+        "uk": "Заберіть спійманого слона на b3."
+      },
+      "hintText": {
+        "en": "Your c2 pawn attacks b3 directly.",
+        "uk": "Ваш пішак c2 прямо атакує слона на b3."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c2b3"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_5_002",
+      "moduleId": "st_2_3_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/7p/6P1/7n/5P1P/5RK1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "trappedPiece"
+      ],
+      "ratingBand": 1115,
+      "prompt": {
+        "en": "Trap and chase the offside knight on the rim.",
+        "uk": "Спіймайте й атакуйте коня на краю дошки."
+      },
+      "hintText": {
+        "en": "Step the king to g2 to attack the h3 knight.",
+        "uk": "Підійдіть королем на g2, атакуючи коня на h3."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "g1g2",
+          "h3f4",
+          "g2f3"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_5_003",
+      "moduleId": "st_2_3_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/7b/5PPP/5RK1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "trappedPiece"
+      ],
+      "ratingBand": 1120,
+      "prompt": {
+        "en": "Win the stranded bishop with your pawn.",
+        "uk": "Виграйте заблокованого слона пішаком."
+      },
+      "hintText": {
+        "en": "Capture diagonally with the g2 pawn.",
+        "uk": "Забирайте по діагоналі пішаком g2."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "g2h3"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_5_004",
+      "moduleId": "st_2_3_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/7q/6P1/5P1P/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "trappedPiece"
+      ],
+      "ratingBand": 1125,
+      "prompt": {
+        "en": "Exploit the stray queen by mating on the back rank.",
+        "uk": "Покарайте віддаленого ферзя матом на восьмій лінії."
+      },
+      "hintText": {
+        "en": "The queen on h4 cannot stop Re8#.",
+        "uk": "Ферзь на h4 не встигає захистити поле e8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_6_001",
+      "moduleId": "st_2_3_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4r1k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3aMix"
+      ],
+      "ratingBand": 1115,
+      "prompt": {
+        "en": "Find the decisive tactic for White.",
+        "uk": "Знайдіть вирішальну тактику за білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_3_1"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_6_002",
+      "moduleId": "st_2_3_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/1q3ppp/8/8/8/8/5PPP/2RR2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3aMix"
+      ],
+      "ratingBand": 1125,
+      "prompt": {
+        "en": "Calculate the forcing tactical finish.",
+        "uk": "Розрахуйте форсоване тактичне завершення."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "c1c8",
+          "b7c8",
+          "d1d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_3_2"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_6_003",
+      "moduleId": "st_2_3_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5r1k/6pp/8/6N1/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3aMix"
+      ],
+      "ratingBand": 1130,
+      "prompt": {
+        "en": "Find the strongest tactical move.",
+        "uk": "Знайдіть найсильніший тактичний хід."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "g5f7",
+          "f8f7",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_3_4"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_6_004",
+      "moduleId": "st_2_3_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/7b/6P1/5P1P/6K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3aMix"
+      ],
+      "ratingBand": 1135,
+      "prompt": {
+        "en": "Spot the cleanest way to win material.",
+        "uk": "Знайдіть найчистіший спосіб виграти матеріал."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "g3h4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_3_5"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_6_005",
+      "moduleId": "st_2_3_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4k3/8/8/3N4/8/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3aMix"
+      ],
+      "ratingBand": 1140,
+      "prompt": {
+        "en": "Find the forcing sequence with initiative.",
+        "uk": "Знайдіть форсовану серію ходів з ініціативою."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "d5c7",
+          "e8e7",
+          "d1d7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_3_3"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_3_6_006",
+      "moduleId": "st_2_3_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5Npp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3aMix"
+      ],
+      "ratingBand": 1145,
+      "prompt": {
+        "en": "Deliver the forcing multi-move tactic.",
+        "uk": "Проведіть форсовану багатоходову тактику."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "f7h6",
+          "g8h8",
+          "d1d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_3_1"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_1_001",
+      "moduleId": "st_2_4_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/2B5/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "clearance"
+      ],
+      "ratingBand": 1140,
+      "prompt": {
+        "en": "Strike directly along the cleared d-file to deliver mate.",
+        "uk": "Завдайте вирішального удару по вільній вертикалі d."
+      },
+      "hintText": {
+        "en": "Your queen mates immediately on d8.",
+        "uk": "Ваш ферзь ставить негайний мат на d8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_1_002",
+      "moduleId": "st_2_4_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5ppp/8/8/4B3/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "clearance"
+      ],
+      "ratingBand": 1155,
+      "prompt": {
+        "en": "Clear the e-file with a tempo bishop strike on h7.",
+        "uk": "Звільніть вертикаль e темповим ударом слона на h7."
+      },
+      "hintText": {
+        "en": "Play Bxh7+ to open the e-file for your rook.",
+        "uk": "Зіграйте Сxh7+, щоб відкрити вертикаль e для тури."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e4h7",
+          "g8h7",
+          "e1e7"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_1_003",
+      "moduleId": "st_2_4_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/3N4/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "clearance"
+      ],
+      "ratingBand": 1160,
+      "prompt": {
+        "en": "Clear the d-file with your knight to threaten mate on d8.",
+        "uk": "Звільніть вертикаль d конем, створюючи загрозу мату на d8."
+      },
+      "hintText": {
+        "en": "Step the knight off d4 toward the kingside.",
+        "uk": "Відведіть коня з d4 у бік королівського флангу."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d4f5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_1_004",
+      "moduleId": "st_2_4_1",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4r1k1/5ppp/8/8/8/2B5/5PPP/4RRK1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "clearance"
+      ],
+      "ratingBand": 1165,
+      "prompt": {
+        "en": "Use your X-ray rook battery to win on e8.",
+        "uk": "Використайте рентген-батарею тур для перемоги на e8."
+      },
+      "hintText": {
+        "en": "Capture the rook on e8 with checkmate.",
+        "uk": "Заберіть туру на e8 із матом."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_2_001",
+      "moduleId": "st_2_4_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r3k2r/5ppp/8/8/3q4/8/5PPP/3Q1RK1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "intermezzo"
+      ],
+      "ratingBand": 1165,
+      "prompt": {
+        "en": "Capture the undefended queen immediately.",
+        "uk": "Негайно заберіть незахищеного ферзя."
+      },
+      "hintText": {
+        "en": "Your queen on d1 controls the entire d-file.",
+        "uk": "Ваш ферзь на d1 контролює всю вертикаль d."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_2_002",
+      "moduleId": "st_2_4_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/3r4/2B5/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "intermezzo"
+      ],
+      "ratingBand": 1175,
+      "prompt": {
+        "en": "Use the bishop to capture on d5 cleanly before anything else.",
+        "uk": "Заберіть туру на d5 слоном чисто й без втрат."
+      },
+      "hintText": {
+        "en": "Your bishop and rook both eye d5.",
+        "uk": "І слон, і тура контролюють поле d5."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c4d5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_2_003",
+      "moduleId": "st_2_4_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4r1k1/5ppp/8/3n4/8/2B5/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "intermezzo"
+      ],
+      "ratingBand": 1180,
+      "prompt": {
+        "en": "Insert the forcing checkmate on e8 instead of taking the knight.",
+        "uk": "Зіграйте проміжний мат на e8 замість взяття коня."
+      },
+      "hintText": {
+        "en": "Always check forcing back-rank moves before minor captures.",
+        "uk": "Завжди перевіряйте форсовані шахи перед дрібними взяттями."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_2_004",
+      "moduleId": "st_2_4_2",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/r4ppp/8/3n4/8/8/3Q1PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "intermezzo"
+      ],
+      "ratingBand": 1185,
+      "prompt": {
+        "en": "Skip the knight on d5 and deliver instant back-rank mate.",
+        "uk": "Ігноруйте коня на d5 та поставте миттєвий мат по 8-й лінії."
+      },
+      "hintText": {
+        "en": "Re8 is checkmate right now.",
+        "uk": "Хід Тe8 — миттєвий мат."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_3_001",
+      "moduleId": "st_2_4_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4r1k1/5ppp/8/8/3N4/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "interference"
+      ],
+      "ratingBand": 1185,
+      "prompt": {
+        "en": "Improve your knight toward the enemy king safely.",
+        "uk": "Покращіть позицію коня в бік ворожого короля."
+      },
+      "hintText": {
+        "en": "Bring the knight to f5 to control e7 and g7.",
+        "uk": "Переведіть коня на f5 для контролю e7 і g7."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d4f5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_3_002",
+      "moduleId": "st_2_4_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "3r2k1/5ppp/4q3/8/8/8/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "interference"
+      ],
+      "ratingBand": 1195,
+      "prompt": {
+        "en": "Cut off the defenders on the eighth rank to force mate.",
+        "uk": "Розірвіть взаємодію захисників на восьмій лінії для мату."
+      },
+      "hintText": {
+        "en": "Capture on d8 first, forcing the queen to block on e8.",
+        "uk": "Спочатку заберіть на d8, змушуючи ферзя перекрити e8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d8",
+          "e6e8",
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_3_003",
+      "moduleId": "st_2_4_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5ppp/3q4/8/8/4B3/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "interference"
+      ],
+      "ratingBand": 1200,
+      "prompt": {
+        "en": "Exploit the undefended queen directly on the d-file.",
+        "uk": "Заберіть незахищеного ферзя прямо по вертикалі d."
+      },
+      "hintText": {
+        "en": "Black's rook on f8 does not protect d6.",
+        "uk": "Чорна тура на f8 не захищає поле d6."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "d1d6"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_3_004",
+      "moduleId": "st_2_4_3",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "2r3k1/5ppp/8/2b5/8/2B5/5PPP/2R3K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "interference"
+      ],
+      "ratingBand": 1205,
+      "prompt": {
+        "en": "Pin the bishop along the c-file to win material.",
+        "uk": "Зв'яжіть слона по вертикалі c, виграючи матеріал."
+      },
+      "hintText": {
+        "en": "Attack c5 with the bishop while the rook pins it to c8.",
+        "uk": "Атакуйте c5 слоном, поки тура зв'язує його з турою на c8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "c3d4"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_4_001",
+      "moduleId": "st_2_4_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "8/4P1k1/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "promotion"
+      ],
+      "ratingBand": 1200,
+      "prompt": {
+        "en": "Promote your passed pawn to a Queen immediately.",
+        "uk": "Негайно проведіть прохідного пішака у ферзі."
+      },
+      "hintText": {
+        "en": "Your rook on e1 supports promotion on e8.",
+        "uk": "Ваша тура на e1 підтримує перетворення на e8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e7e8q"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_4_002",
+      "moduleId": "st_2_4_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "3r4/4P1k1/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "promotion"
+      ],
+      "ratingBand": 1210,
+      "prompt": {
+        "en": "Capture the rook and promote to a Queen on d8.",
+        "uk": "Заберіть туру з перетворенням у ферзя на d8."
+      },
+      "hintText": {
+        "en": "Promote diagonally by capturing on d8.",
+        "uk": "Проведіть пішака взяттям на d8."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e7d8q"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_4_003",
+      "moduleId": "st_2_4_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "7k/5P2/6K1/8/8/8/8/8 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "promotion"
+      ],
+      "ratingBand": 1215,
+      "prompt": {
+        "en": "Promote on f8 to deliver immediate checkmate.",
+        "uk": "Проведіть пішака на f8 із негайним матом."
+      },
+      "hintText": {
+        "en": "Choose a Queen on f8 for instant checkmate.",
+        "uk": "Оберіть ферзя на f8 для миттєвого мату."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "f7f8q"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_4_004",
+      "moduleId": "st_2_4_4",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "8/P5k1/8/8/8/8/5PPP/R5K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "promotion"
+      ],
+      "ratingBand": 1220,
+      "prompt": {
+        "en": "Cash in your a7 passed pawn with rook backing.",
+        "uk": "Реалізуйте прохідного пішака на a7 за підтримки тури."
+      },
+      "hintText": {
+        "en": "Push a7 to a8 and promote to a Queen.",
+        "uk": "Посуньте a7 на a8 і перетворіть у ферзя."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "a7a8q"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_5_001",
+      "moduleId": "st_2_4_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/8/5PPP/r3R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defense"
+      ],
+      "ratingBand": 1220,
+      "prompt": {
+        "en": "Eliminate the back-rank threat by capturing the invading rook.",
+        "uk": "Усуньте загрозу по першій лінії, забравши туру суперника."
+      },
+      "hintText": {
+        "en": "The black rook on a1 is completely undefended.",
+        "uk": "Чорна тура на a1 зовсім без захисту."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1a1"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_5_002",
+      "moduleId": "st_2_4_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/6P1/5P1P/3rR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defense"
+      ],
+      "ratingBand": 1225,
+      "prompt": {
+        "en": "Defend your king and win the rook on d1.",
+        "uk": "Захистіть короля та виграйте туру на d1."
+      },
+      "hintText": {
+        "en": "Your king defends d1—capture with the rook.",
+        "uk": "Ваш король прикриває першу лінію — бийте турою."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1d1"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_5_003",
+      "moduleId": "st_2_4_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/5q2/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defense"
+      ],
+      "ratingBand": 1230,
+      "prompt": {
+        "en": "Neutralize the mating threat by taking the queen.",
+        "uk": "Нейтралізуйте загрозу мату, забравши ферзя пішаком."
+      },
+      "hintText": {
+        "en": "The g2 pawn safely captures on f3.",
+        "uk": "Пішак g2 безпечно забирає ферзя на f3."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "g2f3"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_5_004",
+      "moduleId": "st_2_4_5",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_GUIDED",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/4r3/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "defense"
+      ],
+      "ratingBand": 1235,
+      "prompt": {
+        "en": "Capture the intruding rook to keep full control.",
+        "uk": "Заберіть ворожу туру, зберігаючи повний контроль."
+      },
+      "hintText": {
+        "en": "Your rook on e1 wins the undefended e3 rook.",
+        "uk": "Ваша тура на e1 забирає незахищену туру на e3."
+      },
+      "timeLimitSec": 60,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e3"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": null
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_6_001",
+      "moduleId": "st_2_4_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "8/3P2k1/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3bGate"
+      ],
+      "ratingBand": 1220,
+      "prompt": {
+        "en": "Find the winning move for White.",
+        "uk": "Знайдіть виграшний хід за білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "d7d8q"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_4_4"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_6_002",
+      "moduleId": "st_2_4_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "5rk1/5ppp/8/8/8/2B5/5PPP/4R1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3bGate"
+      ],
+      "ratingBand": 1225,
+      "prompt": {
+        "en": "Find the strongest continuation for White.",
+        "uk": "Знайдіть найсильніше продовження за білих."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8",
+          "f8e8",
+          "c3e5"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_4_1"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_6_003",
+      "moduleId": "st_2_4_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "4r1k1/5ppp/8/2n5/8/8/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3bGate"
+      ],
+      "ratingBand": 1230,
+      "prompt": {
+        "en": "Find the decisive move without hints.",
+        "uk": "Знайдіть вирішальний хід без підказок."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_4_2"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_6_004",
+      "moduleId": "st_2_4_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "2r3k1/5ppp/3q4/8/8/8/5PPP/2QR2K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3bGate"
+      ],
+      "ratingBand": 1235,
+      "prompt": {
+        "en": "Calculate the winning tactical sequence.",
+        "uk": "Розрахуйте виграшну тактичну послідовність."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "c1c8",
+          "d6f8",
+          "d1d8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_4_3"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_6_005",
+      "moduleId": "st_2_4_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "6k1/5ppp/8/8/8/5r2/5PPP/3QR1K1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3bGate"
+      ],
+      "ratingBand": 1240,
+      "prompt": {
+        "en": "Find the winning counter-strike.",
+        "uk": "Знайдіть виграшний контрудар."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "e1e8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_4_5"
+      }
+    },
+    {
+      "exerciseId": "ex_st_2_4_6_006",
+      "moduleId": "st_2_4_6",
+      "phaseId": "phase_2",
+      "mode": "PUZZLE_DIAGNOSTIC",
+      "source": "jodachess_original",
+      "sourcePuzzleId": null,
+      "fen": "r3k2r/5ppp/8/3N4/8/8/5PPP/5RK1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "step3bGate"
+      ],
+      "ratingBand": 1245,
+      "prompt": {
+        "en": "Find the decisive tactical finish.",
+        "uk": "Знайдіть вирішальний тактичний удар."
+      },
+      "hintText": null,
+      "timeLimitSec": 45,
+      "solutionTree": {
+        "uciMoves": [
+          "d5c7",
+          "e8d7",
+          "c7a8"
+        ],
+        "altWinningMoves": [],
+        "maxPoints": 10,
+        "remedialModuleId": "st_2_2_1"
+      }
+    }
+  ]
+}

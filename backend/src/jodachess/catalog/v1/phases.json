@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "v1",
+  "catalogRevision": "2026-12-05.v1",
+  "phases": [
+    {
+      "phaseId": "phase_1",
+      "order": 1,
+      "pedagogySystem": "MINIGAMES",
+      "title": {
+        "en": "Phase 1: Mini-Games",
+        "uk": "Етап 1: Міні-ігри"
+      },
+      "summary": {
+        "en": "Eliminate board blindness with stripped boards, basic mates, and safe play.",
+        "uk": "Усуньте сліпоту на дошці через міні-ігри, базові мати та безпечну гру."
+      },
+      "targetEloBand": {
+        "min": 0,
+        "max": 800
+      },
+      "playableInRelease": "v0.2.0",
+      "unlockGate": {
+        "ruleType": "none",
+        "requiredModuleId": null,
+        "minScore100": null,
+        "minAccuracyPct": null,
+        "consecutiveClears": null,
+        "maxHintsAllowed": null,
+        "timeLimitSec": null,
+        "cooldownDaysOnPartial": null,
+        "starRubric": {
+          "oneStarMin": 60,
+          "twoStarMin": 75,
+          "threeStarMin": 90
+        }
+      }
+    },
+    {
+      "phaseId": "phase_2",
+      "order": 2,
+      "pedagogySystem": "STEPS",
+      "title": {
+        "en": "Phase 2: Steps Method",
+        "uk": "Етап 2: Метод Кроків"
+      },
+      "summary": {
+        "en": "Master 1–3 move tactical motifs via guided pools and unlabeled diagnostic mixes.",
+        "uk": "Опануйте 1–3-ходові тактичні мотиви у керованих та діагностичних міксах."
+      },
+      "targetEloBand": {
+        "min": 800,
+        "max": 1200
+      },
+      "playableInRelease": "v0.2.0",
+      "unlockGate": {
+        "ruleType": "consecutive_clears",
+        "requiredModuleId": "mg_1_4_6",
+        "minScore100": null,
+        "minAccuracyPct": null,
+        "consecutiveClears": 3,
+        "maxHintsAllowed": null,
+        "timeLimitSec": null,
+        "cooldownDaysOnPartial": null,
+        "starRubric": {
+          "oneStarMin": 60,
+          "twoStarMin": 75,
+          "threeStarMin": 90
+        }
+      }
+    },
+    {
+      "phaseId": "phase_3",
+      "order": 3,
+      "pedagogySystem": "ENDGAMES",
+      "title": {
+        "en": "Phase 3: Endgames",
+        "uk": "Етап 3: Ендшпілі"
+      },
+      "summary": {
+        "en": "Convert winning endgames, opposition, Lucena, and Philidor cleanly (v0.3.0).",
+        "uk": "Впевнено реалізуйте ендшпілі, опозицію, Луцену та Філідора (v0.3.0)."
+      },
+      "targetEloBand": {
+        "min": 1150,
+        "max": 1350
+      },
+      "playableInRelease": "v0.3.0",
+      "unlockGate": {
+        "ruleType": "diagnostic_accuracy",
+        "requiredModuleId": "st_2_4_6",
+        "minScore100": null,
+        "minAccuracyPct": 80.0,
+        "consecutiveClears": null,
+        "maxHintsAllowed": 0,
+        "timeLimitSec": null,
+        "cooldownDaysOnPartial": null,
+        "starRubric": {
+          "oneStarMin": 60,
+          "twoStarMin": 75,
+          "threeStarMin": 90
+        }
+      }
+    },
+    {
+      "phaseId": "phase_4",
+      "order": 4,
+      "pedagogySystem": "IMBALANCES",
+      "title": {
+        "en": "Phase 4: Imbalances",
+        "uk": "Етап 4: Дисбаланси"
+      },
+      "summary": {
+        "en": "Build concrete middlegame plans using the 7 imbalances framework (v0.3.0).",
+        "uk": "Будуйте конкретні плани в міттельшпілі за системою 7 дисбалансів (v0.3.0)."
+      },
+      "targetEloBand": {
+        "min": 1300,
+        "max": 1550
+      },
+      "playableInRelease": "v0.3.0",
+      "unlockGate": {
+        "ruleType": "consecutive_clears",
+        "requiredModuleId": "eg_3_4_6",
+        "minScore100": null,
+        "minAccuracyPct": null,
+        "consecutiveClears": 3,
+        "maxHintsAllowed": null,
+        "timeLimitSec": null,
+        "cooldownDaysOnPartial": null,
+        "starRubric": {
+          "oneStarMin": 60,
+          "twoStarMin": 75,
+          "threeStarMin": 90
+        }
+      }
+    },
+    {
+      "phaseId": "phase_5",
+      "order": 5,
+      "pedagogySystem": "WOODPECKER",
+      "title": {
+        "en": "Phase 5: Woodpecker",
+        "uk": "Етап 5: Метод Вудпекера"
+      },
+      "summary": {
+        "en": "Automate tactical intuition across 7 compressed calculation cycles (v0.3.0).",
+        "uk": "Автоматизуйте тактичну інтуїцію за 7 стислих циклів розрахунку (v0.3.0)."
+      },
+      "targetEloBand": {
+        "min": 1500,
+        "max": 1750
+      },
+      "playableInRelease": "v0.3.0",
+      "unlockGate": {
+        "ruleType": "diagnostic_accuracy",
+        "requiredModuleId": "im_4_4_6",
+        "minScore100": null,
+        "minAccuracyPct": 80.0,
+        "consecutiveClears": null,
+        "maxHintsAllowed": null,
+        "timeLimitSec": null,
+        "cooldownDaysOnPartial": null,
+        "starRubric": {
+          "oneStarMin": 60,
+          "twoStarMin": 75,
+          "threeStarMin": 90
+        }
+      }
+    },
+    {
+      "phaseId": "phase_6",
+      "order": 6,
+      "pedagogySystem": "YUSUPOV",
+      "title": {
+        "en": "Phase 6: Mastery School Exams",
+        "uk": "Етап 6: Іспити школи майстерності"
+      },
+      "summary": {
+        "en": "Deep calculation, prophylaxis, and 24-point exam mastery across 54 pillars (v0.3.0).",
+        "uk": "Глибокий розрахунок, профілактика та 24-бальні іспити на 54 модулях (v0.3.0)."
+      },
+      "targetEloBand": {
+        "min": 1700,
+        "max": 2200
+      },
+      "playableInRelease": "v0.3.0",
+      "unlockGate": {
+        "ruleType": "woodpecker_sprint",
+        "requiredModuleId": "wp_5_4_6",
+        "minScore100": null,
+        "minAccuracyPct": 85.0,
+        "consecutiveClears": null,
+        "maxHintsAllowed": null,
+        "timeLimitSec": null,
+        "cooldownDaysOnPartial": null,
+        "starRubric": {
+          "oneStarMin": 60,
+          "twoStarMin": 75,
+          "threeStarMin": 90
+        }
+      }
+    }
+  ]
+}

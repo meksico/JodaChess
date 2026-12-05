@@ -1,0 +1,621 @@
+"""Pure-Python FIDE FEN/UCI legality and static catalog integrity validator (#36)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from jodachess.domain.catalog_schemas import (
+    Phase1ExerciseSpec,
+    Phase2ExerciseSpec,
+)
+from jodachess.domain.curriculum_catalog import (
+    CurriculumCatalog,
+    load_curriculum_catalog_from_dir,
+)
+
+_CYRILLIC_RE: re.Pattern[str] = re.compile(r"[\u0400-\u04FF]")
+_UCI_RE: re.Pattern[str] = re.compile(r"^([a-h])([1-8])([a-h])([1-8])([qrbn])?$")
+_FORBIDDEN_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("placeholder marker", re.compile(r"\b(TODO|TBD|FIXME|Lorem ipsum|placeholder)\b", re.I)),
+    ("copyright notice", re.compile(r"All rights reserved|©\s*19|©\s*20", re.I)),
+)
+_VALID_PIECES: frozenset[str] = frozenset("PNBRQKpnbrqk")
+
+
+class _MiniChessBoard:
+    """Minimal pure-Python FIDE chess board for deterministic FEN & UCI legality checks."""
+
+    def __init__(
+        self,
+        grid: list[list[str | None]],
+        turn: str,
+        castling: str,
+        ep_square: tuple[int, int] | None,
+    ) -> None:
+        self.grid = grid
+        self.turn = turn
+        self.castling = castling
+        self.ep_square = ep_square
+
+    @classmethod
+    def from_fen(cls, fen: str, *, require_both_kings: bool = True) -> _MiniChessBoard:
+        """Parse and validate a standard 8x8 FEN string."""
+        parts = fen.strip().split()
+        if len(parts) < 4 or len(parts) > 6:
+            raise ValueError(f"FEN must have 4-6 space-separated fields: '{fen}'")
+        board_part, turn, castling, ep_str = parts[:4]
+        ranks = board_part.split("/")
+        if len(ranks) != 8:
+            raise ValueError(f"FEN must contain 8 ranks (got {len(ranks)}): '{fen}'")
+
+        grid: list[list[str | None]] = []
+        white_kings = 0
+        black_kings = 0
+        for rank_idx, rank_str in enumerate(ranks):
+            row: list[str | None] = []
+            for ch in rank_str:
+                if ch.isdigit():
+                    count = int(ch)
+                    if count < 1 or count > 8:
+                        raise ValueError(f"Invalid empty-square count '{ch}' in FEN '{fen}'")
+                    row.extend([None] * count)
+                elif ch in _VALID_PIECES:
+                    if ch in {"P", "p"} and rank_idx in {0, 7}:
+                        raise ValueError(f"Pawn cannot reside on rank 1 or 8 in FEN '{fen}'")
+                    if ch == "K":
+                        white_kings += 1
+                    elif ch == "k":
+                        black_kings += 1
+                    row.append(ch)
+                else:
+                    raise ValueError(f"Invalid piece char '{ch}' in FEN '{fen}'")
+            if len(row) != 8:
+                raise ValueError(
+                    f"FEN rank {8 - rank_idx} has {len(row)} files instead of 8: '{fen}'"
+                )
+            grid.append(row)
+
+        if turn not in {"w", "b"}:
+            raise ValueError(f"Invalid side to move '{turn}' in FEN '{fen}'")
+        if require_both_kings and (white_kings != 1 or black_kings != 1):
+            raise ValueError(
+                f"Standard FEN must have 1 White and 1 Black king "
+                f"(got W={white_kings}, B={black_kings}): '{fen}'"
+            )
+        if castling != "-" and any(ch not in "KQkq" for ch in castling):
+            raise ValueError(f"Invalid castling rights '{castling}' in FEN '{fen}'")
+
+        ep_square: tuple[int, int] | None = None
+        if ep_str != "-":
+            if len(ep_str) != 2 or ep_str[0] not in "abcdefgh" or ep_str[1] not in "36":
+                raise ValueError(f"Invalid en passant square '{ep_str}' in FEN '{fen}'")
+            ep_square = (8 - int(ep_str[1]), ord(ep_str[0]) - ord("a"))
+
+        board = cls(grid=grid, turn=turn, castling=castling, ep_square=ep_square)
+        if require_both_kings:
+            opponent = "b" if turn == "w" else "w"
+            if board.is_in_check(opponent):
+                raise ValueError(
+                    f"Illegal FEN: non-moving side '{opponent}' king is already in check: '{fen}'"
+                )
+        return board
+
+    def clone(self) -> _MiniChessBoard:
+        """Create a deep copy of the board state."""
+        return _MiniChessBoard(
+            grid=[list(row) for row in self.grid],
+            turn=self.turn,
+            castling=self.castling,
+            ep_square=self.ep_square,
+        )
+
+    @staticmethod
+    def _piece_color(piece: str) -> str:
+        """Return 'w' for uppercase pieces and 'b' for lowercase pieces."""
+        return "w" if piece.isupper() else "b"
+
+    def find_king(self, color: str) -> tuple[int, int] | None:
+        """Locate the (row, col) of the king for color."""
+        target = "K" if color == "w" else "k"
+        for r in range(8):
+            for c in range(8):
+                if self.grid[r][c] == target:
+                    return (r, c)
+        return None
+
+    def is_square_attacked(self, row: int, col: int, by_color: str) -> bool:
+        """Return True when (row, col) is attacked by any piece of by_color."""
+        # Pawn attacks
+        pawn_char = "P" if by_color == "w" else "p"
+        pawn_row = row + 1 if by_color == "w" else row - 1
+        if 0 <= pawn_row < 8:
+            for dc in (-1, 1):
+                nc = col + dc
+                if 0 <= nc < 8 and self.grid[pawn_row][nc] == pawn_char:
+                    return True
+
+        # Knight attacks
+        knight_char = "N" if by_color == "w" else "n"
+        for dr, dc in (
+            (-2, -1),
+            (-2, 1),
+            (-1, -2),
+            (-1, 2),
+            (1, -2),
+            (1, 2),
+            (2, -1),
+            (2, 1),
+        ):
+            nr, nc = row + dr, col + dc
+            if 0 <= nr < 8 and 0 <= nc < 8 and self.grid[nr][nc] == knight_char:
+                return True
+
+        # King attacks
+        king_char = "K" if by_color == "w" else "k"
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                if dr == 0 and dc == 0:
+                    continue
+                nr, nc = row + dr, col + dc
+                if 0 <= nr < 8 and 0 <= nc < 8 and self.grid[nr][nc] == king_char:
+                    return True
+
+        # Orthogonal sliders (Rook / Queen)
+        ortho_attackers = {"R", "Q"} if by_color == "w" else {"r", "q"}
+        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            nr, nc = row + dr, col + dc
+            while 0 <= nr < 8 and 0 <= nc < 8:
+                occupant = self.grid[nr][nc]
+                if occupant is not None:
+                    if occupant in ortho_attackers:
+                        return True
+                    break
+                nr += dr
+                nc += dc
+
+        # Diagonal sliders (Bishop / Queen)
+        diag_attackers = {"B", "Q"} if by_color == "w" else {"b", "q"}
+        for dr, dc in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+            nr, nc = row + dr, col + dc
+            while 0 <= nr < 8 and 0 <= nc < 8:
+                occupant = self.grid[nr][nc]
+                if occupant is not None:
+                    if occupant in diag_attackers:
+                        return True
+                    break
+                nr += dr
+                nc += dc
+
+        return False
+
+    def is_in_check(self, color: str) -> bool:
+        """Return True if color's king is currently under attack."""
+        king_pos = self.find_king(color)
+        if king_pos is None:
+            return False
+        attacker = "b" if color == "w" else "w"
+        return self.is_square_attacked(king_pos[0], king_pos[1], attacker)
+
+    def _is_path_clear(self, r1: int, c1: int, r2: int, c2: int) -> bool:
+        """Check that all strictly intermediate squares on a straight/diagonal ray are empty."""
+        dr = 0 if r2 == r1 else (1 if r2 > r1 else -1)
+        dc = 0 if c2 == c1 else (1 if c2 > c1 else -1)
+        r, c = r1 + dr, c1 + dc
+        while (r, c) != (r2, c2):
+            if self.grid[r][c] is not None:
+                return False
+            r += dr
+            c += dc
+        return True
+
+    def push_uci(self, uci: str) -> None:
+        """Validate and apply a single FIDE-legal UCI move on the board."""
+        match = _UCI_RE.match(uci)
+        if match is None:
+            raise ValueError(f"Malformed UCI move '{uci}'")
+        f1, r1_s, f2, r2_s, promo = match.groups()
+        r1, c1 = 8 - int(r1_s), ord(f1) - ord("a")
+        r2, c2 = 8 - int(r2_s), ord(f2) - ord("a")
+
+        piece = self.grid[r1][c1]
+        if piece is None:
+            raise ValueError(f"UCI '{uci}': no piece on origin square {f1}{r1_s}")
+        if self._piece_color(piece) != self.turn:
+            raise ValueError(
+                f"UCI '{uci}': piece '{piece}' does not belong to side '{self.turn}'"
+            )
+        target = self.grid[r2][c2]
+        if target is not None and self._piece_color(target) == self.turn:
+            raise ValueError(f"UCI '{uci}': cannot capture own piece '{target}' on {f2}{r2_s}")
+
+        kind = piece.lower()
+        dr = r2 - r1
+        dc = c2 - c1
+        is_ep_capture = False
+        is_castle = False
+        new_ep: tuple[int, int] | None = None
+
+        if kind == "p":
+            step = -1 if self.turn == "w" else 1
+            start_row = 6 if self.turn == "w" else 1
+            promo_row = 0 if self.turn == "w" else 7
+            if dc == 0 and dr == step and target is None:
+                pass
+            elif (
+                dc == 0
+                and dr == 2 * step
+                and r1 == start_row
+                and target is None
+                and self.grid[r1 + step][c1] is None
+            ):
+                new_ep = (r1 + step, c1)
+            elif abs(dc) == 1 and dr == step and target is not None:
+                pass
+            elif abs(dc) == 1 and dr == step and target is None and self.ep_square == (r2, c2):
+                is_ep_capture = True
+            else:
+                raise ValueError(f"UCI '{uci}': illegal pawn move")
+            if r2 == promo_row and promo is None:
+                raise ValueError(f"UCI '{uci}': pawn promotion requires promotion piece")
+            if r2 != promo_row and promo is not None:
+                raise ValueError(f"UCI '{uci}': unexpected promotion char '{promo}'")
+        else:
+            if promo is not None:
+                raise ValueError(f"UCI '{uci}': non-pawn move cannot specify promotion")
+            if kind == "n":
+                if (abs(dr), abs(dc)) not in {(1, 2), (2, 1)}:
+                    raise ValueError(f"UCI '{uci}': illegal knight move")
+            elif kind == "b":
+                if abs(dr) != abs(dc) or dr == 0 or not self._is_path_clear(r1, c1, r2, c2):
+                    raise ValueError(f"UCI '{uci}': illegal bishop move")
+            elif kind == "r":
+                if (dr != 0 and dc != 0) or (dr == 0 and dc == 0):
+                    raise ValueError(f"UCI '{uci}': illegal rook move")
+                if not self._is_path_clear(r1, c1, r2, c2):
+                    raise ValueError(f"UCI '{uci}': blocked rook path")
+            elif kind == "q":
+                valid_ray = (dr == 0 or dc == 0 or abs(dr) == abs(dc)) and (dr != 0 or dc != 0)
+                if not valid_ray or not self._is_path_clear(r1, c1, r2, c2):
+                    raise ValueError(f"UCI '{uci}': illegal queen move")
+            elif kind == "k":
+                if abs(dr) <= 1 and abs(dc) <= 1 and (dr != 0 or dc != 0):
+                    pass
+                elif dr == 0 and abs(dc) == 2 and r1 in {0, 7} and c1 == 4:
+                    opp = "b" if self.turn == "w" else "w"
+                    right = (
+                        ("K" if dc > 0 else "Q")
+                        if self.turn == "w"
+                        else ("k" if dc > 0 else "q")
+                    )
+                    rook_col = 7 if dc > 0 else 0
+                    mid_col = 5 if dc > 0 else 3
+                    if right not in self.castling:
+                        raise ValueError(f"UCI '{uci}': castling right '{right}' unavailable")
+                    if not self._is_path_clear(r1, c1, r1, rook_col):
+                        raise ValueError(f"UCI '{uci}': castling squares occupied")
+                    if (
+                        self.is_square_attacked(r1, c1, opp)
+                        or self.is_square_attacked(r1, mid_col, opp)
+                        or self.is_square_attacked(r1, c2, opp)
+                    ):
+                        raise ValueError(f"UCI '{uci}': cannot castle through or out of check")
+                    is_castle = True
+                else:
+                    raise ValueError(f"UCI '{uci}': illegal king move")
+
+        # Apply move on a trial clone to verify king safety
+        trial = self.clone()
+        placed = (
+            (promo.upper() if self.turn == "w" else promo.lower())
+            if promo is not None
+            else piece
+        )
+        trial.grid[r1][c1] = None
+        trial.grid[r2][c2] = placed
+        if is_ep_capture:
+            trial.grid[r1][c2] = None
+        if is_castle:
+            rook_from = 7 if dc > 0 else 0
+            rook_to = 5 if dc > 0 else 3
+            trial.grid[r1][rook_to] = trial.grid[r1][rook_from]
+            trial.grid[r1][rook_from] = None
+
+        if trial.is_in_check(self.turn):
+            raise ValueError(f"UCI '{uci}': move leaves own king in check")
+
+        # Commit move & update castling/ep/turn
+        self.grid = trial.grid
+        self.ep_square = new_ep
+        if kind == "k":
+            drop = "KQ" if self.turn == "w" else "kq"
+            self.castling = "".join(ch for ch in self.castling if ch not in drop) or "-"
+        elif kind == "r":
+            if (r1, c1) == (7, 0):
+                self.castling = self.castling.replace("Q", "") or "-"
+            elif (r1, c1) == (7, 7):
+                self.castling = self.castling.replace("K", "") or "-"
+            elif (r1, c1) == (0, 0):
+                self.castling = self.castling.replace("q", "") or "-"
+            elif (r1, c1) == (0, 7):
+                self.castling = self.castling.replace("k", "") or "-"
+        self.turn = "b" if self.turn == "w" else "w"
+
+
+def validate_standard_fen_and_uci_line(
+    fen: str,
+    uci_moves: list[str],
+    *,
+    alt_first_moves: list[str] | None = None,
+    expected_player_color: str | None = None,
+    require_both_kings: bool = True,
+) -> None:
+    """Validate a standard 8x8 FEN and every ply of its UCI solution line."""
+    board = _MiniChessBoard.from_fen(fen, require_both_kings=require_both_kings)
+    if expected_player_color is not None and board.turn != expected_player_color:
+        raise ValueError(
+            f"FEN turn '{board.turn}' does not match playerColor '{expected_player_color}'"
+        )
+    if alt_first_moves:
+        for alt in alt_first_moves:
+            alt_board = board.clone()
+            alt_board.push_uci(alt)
+    for ply_idx, uci in enumerate(uci_moves, start=1):
+        try:
+            board.push_uci(uci)
+        except ValueError as exc:
+            raise ValueError(f"Ply {ply_idx} ({uci}) failed: {exc}") from exc
+
+
+def _validate_variant_fen_structure(fen: str, exercise: Phase1ExerciseSpec) -> None:
+    """Validate non-standard Phase 1 board setup (kingless, gem maze, 6x6, 4x8)."""
+    board = _MiniChessBoard.from_fen(fen, require_both_kings=False)
+    cfg = exercise.sandbox_config
+    piece_squares: set[str] = set()
+    for r in range(8):
+        for c in range(8):
+            if board.grid[r][c] is not None:
+                piece_squares.add(f"{chr(ord('a') + c)}{8 - r}")
+    if not piece_squares:
+        raise ValueError(f"Variant exercise '{exercise.exercise_id}' has an empty board")
+
+    gem_set = set(cfg.gem_squares)
+    mine_set = set(cfg.mine_squares)
+    overlap = gem_set & mine_set
+    if overlap:
+        raise ValueError(
+            f"Exercise '{exercise.exercise_id}' has overlapping gem/mine squares: {sorted(overlap)}"
+        )
+    if cfg.win_condition == "collect_gems" and not gem_set:
+        raise ValueError(
+            f"Exercise '{exercise.exercise_id}' uses winCondition='collect_gems' without gemSquares"
+        )
+
+
+def _check_bilingual_and_clean(
+    label: str,
+    en_text: str,
+    uk_text: str,
+    errors: list[str],
+) -> None:
+    """Verify EN/UK parity (Ukrainian Cyrillic present) and zero placeholder/copyright leaks."""
+    if not _CYRILLIC_RE.search(uk_text):
+        errors.append(f"{label}: 'uk' translation missing Ukrainian Cyrillic text")
+    if en_text.strip() == uk_text.strip():
+        errors.append(f"{label}: 'uk' text duplicates 'en' verbatim")
+    for text_lang, content in (("en", en_text), ("uk", uk_text)):
+        for pattern_label, regex in _FORBIDDEN_LEAK_PATTERNS:
+            if regex.search(content):
+                errors.append(
+                    f"{label} ({text_lang}): detected forbidden {pattern_label}"
+                )
+
+
+def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
+    """Run exhaustive #36 integrity, bilingual, FEN/UCI legality, and IP hygiene checks."""
+    errors: list[str] = []
+
+    if len(catalog.phases) != 6:
+        errors.append(f"Expected exactly 6 phases, found {len(catalog.phases)}")
+    if len(catalog.modules) != 174:
+        errors.append(f"Expected exactly 174 modules, found {len(catalog.modules)}")
+
+    playable_modules = [m for m in catalog.modules if m.playable_in_release == "v0.2.0"]
+    deferred_modules = [m for m in catalog.modules if m.playable_in_release == "v0.3.0"]
+    if len(playable_modules) != 48:
+        errors.append(f"Expected 48 playable v0.2.0 modules, found {len(playable_modules)}")
+    if len(deferred_modules) != 126:
+        errors.append(f"Expected 126 v0.3.0 modules, found {len(deferred_modules)}")
+
+    expected_phase_counts = {
+        "phase_1": 24,
+        "phase_2": 24,
+        "phase_3": 24,
+        "phase_4": 24,
+        "phase_5": 24,
+        "phase_6": 54,
+    }
+    for pid, expected_count in expected_phase_counts.items():
+        actual_count = len(catalog.modules_by_phase.get(pid, ()))
+        if actual_count != expected_count:
+            errors.append(
+                f"Phase '{pid}': expected {expected_count} modules, found {actual_count}"
+            )
+
+    for phase in catalog.phases:
+        _check_bilingual_and_clean(
+            f"phase:{phase.phase_id}.title",
+            phase.title.en,
+            phase.title.uk,
+            errors,
+        )
+        _check_bilingual_and_clean(
+            f"phase:{phase.phase_id}.summary",
+            phase.summary.en,
+            phase.summary.uk,
+            errors,
+        )
+
+    for mod in catalog.modules:
+        _check_bilingual_and_clean(
+            f"module:{mod.module_id}.title",
+            mod.title.en,
+            mod.title.uk,
+            errors,
+        )
+        _check_bilingual_and_clean(
+            f"module:{mod.module_id}.objective",
+            mod.objective.en,
+            mod.objective.uk,
+            errors,
+        )
+        weights = mod.skill_weights
+        w_sum = (
+            weights.material
+            + weights.tactics
+            + weights.calculation
+            + weights.king_safety
+            + weights.tempo
+        )
+        if abs(w_sum - 1.0) > 0.001:
+            errors.append(f"module:{mod.module_id}: skillWeights sum {w_sum:.4f} != 1.0")
+        if mod.playable_in_release == "v0.2.0":
+            mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
+            mod_exercises = catalog.exercises_by_module.get(mod.module_id, ())
+            if not mod_lessons:
+                errors.append(f"module:{mod.module_id}: missing bilingual LessonBlock")
+            if len(mod_exercises) < mod.session_draw_count:
+                errors.append(
+                    f"module:{mod.module_id}: exercise count {len(mod_exercises)} "
+                    f"< sessionDrawCount {mod.session_draw_count}"
+                )
+
+    for lesson in catalog.lessons:
+        _check_bilingual_and_clean(
+            f"lesson:{lesson.lesson_id}.title",
+            lesson.title.en,
+            lesson.title.uk,
+            errors,
+        )
+        _check_bilingual_and_clean(
+            f"lesson:{lesson.lesson_id}.bodyMarkdown",
+            lesson.body_markdown.en,
+            lesson.body_markdown.uk,
+            errors,
+        )
+        try:
+            mc = lesson.micro_check
+            if mc is not None:
+                _check_bilingual_and_clean(
+                    f"lesson:{lesson.lesson_id}.microCheck.prompt",
+                    mc.prompt.en,
+                    mc.prompt.uk,
+                    errors,
+                )
+                _check_bilingual_and_clean(
+                    f"lesson:{lesson.lesson_id}.microCheck.successNote",
+                    mc.success_note.en,
+                    mc.success_note.uk,
+                    errors,
+                )
+                _check_bilingual_and_clean(
+                    f"lesson:{lesson.lesson_id}.microCheck.hintNote",
+                    mc.hint_note.en,
+                    mc.hint_note.uk,
+                    errors,
+                )
+                for uci in mc.valid_uci_moves:
+                    validate_standard_fen_and_uci_line(
+                        lesson.board_state.initial_fen,
+                        [uci],
+                        require_both_kings=False,
+                    )
+            else:
+                _MiniChessBoard.from_fen(
+                    lesson.board_state.initial_fen,
+                    require_both_kings=False,
+                )
+        except ValueError as exc:
+            errors.append(f"lesson:{lesson.lesson_id}: {exc}")
+
+    p1_count = 0
+    p2_fens_by_module: dict[str, set[str]] = {}
+    for ex in catalog.exercises:
+        _check_bilingual_and_clean(
+            f"exercise:{ex.exercise_id}.prompt",
+            ex.prompt.en,
+            ex.prompt.uk,
+            errors,
+        )
+        if isinstance(ex, Phase1ExerciseSpec):
+            p1_count += 1
+            try:
+                if ex.sandbox_config.engine_type == "standard_8x8":
+                    _MiniChessBoard.from_fen(ex.fen, require_both_kings=True)
+                else:
+                    _validate_variant_fen_structure(ex.fen, ex)
+            except ValueError as exc:
+                errors.append(f"exercise:{ex.exercise_id}: {exc}")
+        elif isinstance(ex, Phase2ExerciseSpec):
+            if not (750 <= ex.rating_band <= 1250):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: Phase 2 ratingBand {ex.rating_band} "
+                    "outside 750..1250"
+                )
+            if ex.hint_text is not None:
+                _check_bilingual_and_clean(
+                    f"exercise:{ex.exercise_id}.hintText",
+                    ex.hint_text.en,
+                    ex.hint_text.uk,
+                    errors,
+                )
+            mod_fens = p2_fens_by_module.setdefault(ex.module_id, set())
+            if ex.fen in mod_fens:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: duplicate FEN inside module '{ex.module_id}'"
+                )
+            mod_fens.add(ex.fen)
+            try:
+                validate_standard_fen_and_uci_line(
+                    ex.fen,
+                    ex.solution_tree.uci_moves,
+                    alt_first_moves=ex.solution_tree.alt_winning_moves,
+                    expected_player_color=ex.player_color,
+                    require_both_kings=True,
+                )
+            except ValueError as exc:
+                errors.append(f"exercise:{ex.exercise_id}: {exc}")
+
+    if p1_count != 24:
+        errors.append(f"Expected exactly 24 Phase 1 exercises, found {p1_count}")
+
+    if len(catalog.badges) != 32:
+        errors.append(f"Expected exactly 32 badges, found {len(catalog.badges)}")
+    family_counts: dict[str, int] = {}
+    for badge in catalog.badges:
+        family_counts[badge.family] = family_counts.get(badge.family, 0) + 1
+        _check_bilingual_and_clean(
+            f"badge:{badge.badge_id}.title",
+            badge.title.en,
+            badge.title.uk,
+            errors,
+        )
+        _check_bilingual_and_clean(
+            f"badge:{badge.badge_id}.description",
+            badge.description.en,
+            badge.description.uk,
+            errors,
+        )
+    for fam in ("PHASE_GATE", "COGNITIVE_SKILL", "CONTINUITY_PROCESS", "STREAK_CADENCE"):
+        if family_counts.get(fam, 0) != 8:
+            errors.append(
+                f"Badge family '{fam}': expected 8 badges, found {family_counts.get(fam, 0)}"
+            )
+
+    return errors
+
+
+def validate_catalog_directory(catalog_dir: Path) -> tuple[CurriculumCatalog, list[str]]:
+    """Load all 6 static JSON files from catalog_dir and run full #36 validation."""
+    catalog = load_curriculum_catalog_from_dir(catalog_dir)
+    return catalog, validate_catalog(catalog)

@@ -1,0 +1,2262 @@
+{
+  "schemaVersion": "v1",
+  "catalogRevision": "2026-12-05.v1",
+  "lessons": [
+    {
+      "lessonId": "les_mg_1_1_1_a",
+      "moduleId": "mg_1_1_1",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Pawn Breakthrough",
+        "uk": "Прорив пішаків"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Promote a pawn safely while guarding every advance.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Проведіть пішака у ферзі, контролюючи безпеку кожного ходу.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/ppp5/8/8/8/8/PPP5/4K3 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "b2",
+          "b4"
+        ],
+        "arrows": [
+          {
+            "from": "b2",
+            "to": "b4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from b2 to b4.",
+          "uk": "Зіграйте ключовий навчальний хід із b2 на b4."
+        },
+        "validUciMoves": [
+          "b2b4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from b2 to b4.",
+          "uk": "Слідуйте зеленій стрілці з b2 на b4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_1_2_a",
+      "moduleId": "mg_1_1_2",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "8v8 Kingless Pawn Race",
+        "uk": "Пішакові перегони 8 на 8"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Race eight pawns across the board with no kings and promote first.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Проведіть одного з восьми пішаків першим у грі без королів.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/pppppppp/8/8/8/8/PPPPPPPP/8 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e2",
+          "e4"
+        ],
+        "arrows": [
+          {
+            "from": "e2",
+            "to": "e4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from e2 to e4.",
+          "uk": "Зіграйте ключовий навчальний хід із e2 на e4."
+        },
+        "validUciMoves": [
+          "e2e4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from e2 to e4.",
+          "uk": "Слідуйте зеленій стрілці з e2 на e4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_1_3_a",
+      "moduleId": "mg_1_1_3",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Rook Gem Maze",
+        "uk": "Лабіринт самоцвітів для тури"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Navigate your Rook along ranks and files to collect every gem safely.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Проведіть туру горизонталями й вертикалями, зібравши самоцвіти без мін.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/8/8/8/8/8/R7 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "a1",
+          "a8"
+        ],
+        "arrows": [
+          {
+            "from": "a1",
+            "to": "a8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from a1 to a8.",
+          "uk": "Зіграйте ключовий навчальний хід із a1 на a8."
+        },
+        "validUciMoves": [
+          "a1a8"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from a1 to a8.",
+          "uk": "Слідуйте зеленій стрілці з a1 на a8."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_1_4_a",
+      "moduleId": "mg_1_1_4",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Stop the Advancing Pawns",
+        "uk": "Зупиніть наступ пішаків"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Intercept scripted advancing pawns before any reaches the first rank.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Перехопіть пішаків, що наступають, поки жоден не дійшов до 1-ї лінії.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/p1p1p1p1/8/8/8/8/8/3R4 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d7"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d7",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from d1 to d7.",
+          "uk": "Зіграйте ключовий навчальний хід із d1 на d7."
+        },
+        "validUciMoves": [
+          "d1d7"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from d1 to d7.",
+          "uk": "Слідуйте зеленій стрілці з d1 на d7."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_1_5_a",
+      "moduleId": "mg_1_1_5",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Bishop Diagonal Sweep",
+        "uk": "Діагональний прорив слонів"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Coordinate two Bishops to capture undefended pawns without hanging.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Скоординуйте пару слонів для безпечного збору незахищених пішаків.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/1p2p1p1/8/8/8/8/8/2B1KB2 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "f1",
+          "b5"
+        ],
+        "arrows": [
+          {
+            "from": "f1",
+            "to": "b5",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from f1 to b5.",
+          "uk": "Зіграйте ключовий навчальний хід із f1 на b5."
+        },
+        "validUciMoves": [
+          "f1b5"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from f1 to b5.",
+          "uk": "Слідуйте зеленій стрілці з f1 на b5."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_1_6_a",
+      "moduleId": "mg_1_1_6",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Knight L-Jump Harvest",
+        "uk": "Стрибки коня по полю"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Use Knight L-jumps to pick off pawns and keep your Knight safe.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Використовуйте L-стрибки коня для безпечних взяттів пішаків.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/2p2p2/4p3/8/8/8/8/1N2K1N1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "b1",
+          "c3"
+        ],
+        "arrows": [
+          {
+            "from": "b1",
+            "to": "c3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from b1 to c3.",
+          "uk": "Зіграйте ключовий навчальний хід із b1 на c3."
+        },
+        "validUciMoves": [
+          "b1c3"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from b1 to c3.",
+          "uk": "Слідуйте зеленій стрілці з b1 на c3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_2_1_a",
+      "moduleId": "mg_1_2_1",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Ladder Mate (Two Rooks)",
+        "uk": "Лінійний мат двома турами"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Push the lone King to the edge rank by rank without stalemate.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Відтісніть самотнього короля на край дошки без пату.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/8/4k3/8/8/8/R3K2R w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "a1",
+          "a4"
+        ],
+        "arrows": [
+          {
+            "from": "a1",
+            "to": "a4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from a1 to a4.",
+          "uk": "Зіграйте ключовий навчальний хід із a1 на a4."
+        },
+        "validUciMoves": [
+          "a1a4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from a1 to a4.",
+          "uk": "Слідуйте зеленій стрілці з a1 на a4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_2_2_a",
+      "moduleId": "mg_1_2_2",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Queen Box Mate",
+        "uk": "Мат ферзем методом коробки"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Shrink the enemy King box with Queen and King while avoiding stalemate.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Звужуйте коробку для короля ферзем і королем, уникаючи пату.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/8/4k3/8/8/8/3QK3 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d3"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from d1 to d3.",
+          "uk": "Зіграйте ключовий навчальний хід із d1 на d3."
+        },
+        "validUciMoves": [
+          "d1d3"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from d1 to d3.",
+          "uk": "Слідуйте зеленій стрілці з d1 на d3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_2_3_a",
+      "moduleId": "mg_1_2_3",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Single Rook Box Mate",
+        "uk": "Мат однією турою"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Use King opposition and Rook waiting moves to force edge checkmate.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Поєднуйте опозицію короля і вичікувальні ходи тури для мату.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "a1",
+          "a4"
+        ],
+        "arrows": [
+          {
+            "from": "a1",
+            "to": "a4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from a1 to a4.",
+          "uk": "Зіграйте ключовий навчальний хід із a1 на a4."
+        },
+        "validUciMoves": [
+          "a1a4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from a1 to a4.",
+          "uk": "Слідуйте зеленій стрілці з a1 на a4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_2_4_a",
+      "moduleId": "mg_1_2_4",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Queen Mate vs Cornered King",
+        "uk": "Мат ферзем без пату в кутку"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Finish a cornered King cleanly in under 8 moves with zero stalemate.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Поставте чистий мат королю в кутку за 8 ходів без пату.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "7k/8/4Q3/8/8/8/8/4K3 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "f2"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "f2",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from e1 to f2.",
+          "uk": "Зіграйте ключовий навчальний хід із e1 на f2."
+        },
+        "validUciMoves": [
+          "e1f2"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from e1 to f2.",
+          "uk": "Слідуйте зеленій стрілці з e1 на f2."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_2_5_a",
+      "moduleId": "mg_1_2_5",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Two Bishops Corner Mate",
+        "uk": "Мат двома слонами"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Drive the lone King into a corner with diagonal barriers and your King.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Заженіть короля в кут діагональними бар'єрами пари слонів.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "e2"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "e2",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from e1 to e2.",
+          "uk": "Зіграйте ключовий навчальний хід із e1 на e2."
+        },
+        "validUciMoves": [
+          "e1e2"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from e1 to e2.",
+          "uk": "Слідуйте зеленій стрілці з e1 на e2."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_2_6_a",
+      "moduleId": "mg_1_2_6",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Speed Mate Gauntlet",
+        "uk": "Швидкісний матовий гантлет"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Deliver Queen and Rook checkmate in 10 moves or fewer against Lv4.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Поставте мат ферзем і турою за 10 ходів або менше проти Lv4.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/8/4k3/8/8/8/R2QK3 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "a1",
+          "a5"
+        ],
+        "arrows": [
+          {
+            "from": "a1",
+            "to": "a5",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from a1 to a5.",
+          "uk": "Зіграйте ключовий навчальний хід із a1 на a5."
+        },
+        "validUciMoves": [
+          "a1a5"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from a1 to a5.",
+          "uk": "Слідуйте зеленій стрілці з a1 на a5."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_3_1_a",
+      "moduleId": "mg_1_3_1",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Rook vs Four Pawns",
+        "uk": "Тура проти чотирьох пішаків"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Stop all four enemy pawns and keep your Rook completely safe.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Зупиніть чотирьох пішаків суперника, не втративши туру.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/2pppp2/8/8/8/8/8/R3K3 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "a1",
+          "a7"
+        ],
+        "arrows": [
+          {
+            "from": "a1",
+            "to": "a7",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from a1 to a7.",
+          "uk": "Зіграйте ключовий навчальний хід із a1 на a7."
+        },
+        "validUciMoves": [
+          "a1a7"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from a1 to a7.",
+          "uk": "Слідуйте зеленій стрілці з a1 на a7."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_3_2_a",
+      "moduleId": "mg_1_3_2",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Queen vs Eight Pawns",
+        "uk": "Ферзь проти восьми пішаків"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Capture all eight advancing pawns before any promotes on rank 1.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Заберіть усі вісім пішаків, перш ніж бодай один дійде до 1-ї лінії.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/pppppppp/8/8/8/8/8/3Q4 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d4"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from d1 to d4.",
+          "uk": "Зіграйте ключовий навчальний хід із d1 на d4."
+        },
+        "validUciMoves": [
+          "d1d4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from d1 to d4.",
+          "uk": "Слідуйте зеленій стрілці з d1 на d4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_3_3_a",
+      "moduleId": "mg_1_3_3",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Two Rooks vs Eight Pawns",
+        "uk": "Дві тури проти восьми пішаків"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Coordinate both Rooks to break the pawn chain and eliminate all pawns.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Скоординуйте дві тури, щоб зруйнувати пішаковий ланцюг суперника.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/pppppppp/8/8/8/8/8/R6R w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "a1",
+          "a6"
+        ],
+        "arrows": [
+          {
+            "from": "a1",
+            "to": "a6",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from a1 to a6.",
+          "uk": "Зіграйте ключовий навчальний хід із a1 на a6."
+        },
+        "validUciMoves": [
+          "a1a6"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from a1 to a6.",
+          "uk": "Слідуйте зеленій стрілці з a1 на a6."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_3_4_a",
+      "moduleId": "mg_1_3_4",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Minor Pieces vs Queen Guard",
+        "uk": "Легкі фігури проти ферзя"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Defend your pieces mutually and neutralize the opponent's Queen.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Захищайте легкі фігури взаємно та стримуйте ферзя суперника.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "3qk3/5ppp/8/8/8/8/5PPP/1NB1KB1N w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "b1",
+          "c3"
+        ],
+        "arrows": [
+          {
+            "from": "b1",
+            "to": "c3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from b1 to c3.",
+          "uk": "Зіграйте ключовий навчальний хід із b1 на c3."
+        },
+        "validUciMoves": [
+          "b1c3"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from b1 to c3.",
+          "uk": "Слідуйте зеленій стрілці з b1 на c3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_3_5_a",
+      "moduleId": "mg_1_3_5",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Rook & Minor Piece Coordination",
+        "uk": "Взаємодія тури та легкої фігури"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Convert a Rook + Bishop advantage cleanly without hanging pieces.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Реалізуйте перевагу тури та слона чисто, без жодного зівка.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/5ppp/8/8/8/8/5PPP/R3KB2 w Q - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "f1",
+          "b5"
+        ],
+        "arrows": [
+          {
+            "from": "f1",
+            "to": "b5",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from f1 to b5.",
+          "uk": "Зіграйте ключовий навчальний хід із f1 на b5."
+        },
+        "validUciMoves": [
+          "f1b5"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from f1 to b5.",
+          "uk": "Слідуйте зеленій стрілці з f1 на b5."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_3_6_a",
+      "moduleId": "mg_1_3_6",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Full Material Conversion",
+        "uk": "Реалізація матеріальної переваги"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Convert an extra Rook against Lv6 with zero undefended blunders.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Реалізуйте зайву туру проти Lv6 без жодної незахищеної фігури.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "r3k3/ppp2ppp/2n5/8/8/2N5/PPP2PPP/R3K2R w KQq - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "g1"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "g1",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from e1 to g1.",
+          "uk": "Зіграйте ключовий навчальний хід із e1 на g1."
+        },
+        "validUciMoves": [
+          "e1g1"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from e1 to g1.",
+          "uk": "Слідуйте зеленій стрілці з e1 на g1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_4_1_a",
+      "moduleId": "mg_1_4_1",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "6x6 Los Alamos Micro-Chess",
+        "uk": "Мікро-шахи 6 на 6"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Play a clean 6x6 game (no Bishops) focusing on safe captures.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Зіграйте партію 6 на 6 без слонів, зосереджуючись на безпечних взяттях.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/1rnqkr2/1pppppp1/8/8/1PPPPPP1/1RNQKR2 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d2",
+          "d3"
+        ],
+        "arrows": [
+          {
+            "from": "d2",
+            "to": "d3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from d2 to d3.",
+          "uk": "Зіграйте ключовий навчальний хід із d2 на d3."
+        },
+        "validUciMoves": [
+          "d2d3"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from d2 to d3.",
+          "uk": "Слідуйте зеленій стрілці з d2 на d3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_4_2_a",
+      "moduleId": "mg_1_4_2",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "6x6 Tactical Skirmish",
+        "uk": "Тактична сутичка 6 на 6"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Win material safely on a compact 6x6 battlefield with zero hangs.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Виграйте матеріал на компактній дошці 6 на 6 без жодного зівка.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/1rbqkr2/1pppppp1/8/8/1PPPPPP1/1RBQKR2 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e2",
+          "e3"
+        ],
+        "arrows": [
+          {
+            "from": "e2",
+            "to": "e3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from e2 to e3.",
+          "uk": "Зіграйте ключовий навчальний хід із e2 на e3."
+        },
+        "validUciMoves": [
+          "e2e3"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from e2 to e3.",
+          "uk": "Слідуйте зеленій стрілці з e2 на e3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_4_3_a",
+      "moduleId": "mg_1_4_3",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Half-Board Kingside Tabiya",
+        "uk": "Півдошки: королівський фланг"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Fight across files e–h only, protecting your castled King cleanly.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Грайте лише на вертикалях e–h, надійно захищаючи короля.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "4kbnr/4pppp/8/8/8/8/4PPPP/4KBNR w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e2",
+          "e4"
+        ],
+        "arrows": [
+          {
+            "from": "e2",
+            "to": "e4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from e2 to e4.",
+          "uk": "Зіграйте ключовий навчальний хід із e2 на e4."
+        },
+        "validUciMoves": [
+          "e2e4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from e2 to e4.",
+          "uk": "Слідуйте зеленій стрілці з e2 на e4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_4_4_a",
+      "moduleId": "mg_1_4_4",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Half-Board Queenside Break",
+        "uk": "Півдошки: ферзевий фланг"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Coordinate Queen, Rook, and minor pieces on files a–d safely.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Координуйте ферзя, туру та легкі фігури на вертикалях a–d.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "rnbk4/pppp4/8/8/8/8/PPPP4/RNBK4 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d2",
+          "d4"
+        ],
+        "arrows": [
+          {
+            "from": "d2",
+            "to": "d4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from d2 to d4.",
+          "uk": "Зіграйте ключовий навчальний хід із d2 на d4."
+        },
+        "validUciMoves": [
+          "d2d4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from d2 to d4.",
+          "uk": "Слідуйте зеленій стрілці з d2 на d4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_4_5_a",
+      "moduleId": "mg_1_4_5",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "6x6 Zero-Hang Gauntlet",
+        "uk": "Гантлет 6 на 6 без зівків"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Survive and win on 6x6 against Lv4 without leaving pieces undefended.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Переможіть Lv4 на дошці 6 на 6, не залишаючи фігур під боєм.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "8/8/1rnqkr2/1pppppp1/8/8/1PPPPPP1/1RNQKR2 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "c2",
+          "c3"
+        ],
+        "arrows": [
+          {
+            "from": "c2",
+            "to": "c3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from c2 to c3.",
+          "uk": "Зіграйте ключовий навчальний хід із c2 на c3."
+        },
+        "validUciMoves": [
+          "c2c3"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from c2 to c3.",
+          "uk": "Слідуйте зеленій стрілці з c2 на c3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_mg_1_4_6_a",
+      "moduleId": "mg_1_4_6",
+      "phaseId": "phase_1",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Phase 1 Exit Gate: Zero-Hang Boss",
+        "uk": "Іспит Етапу 1: Партія без зівків"
+      },
+      "bodyMarkdown": {
+        "en": "**Goal:** Clear 3 consecutive full 8x8 games vs Lv3 with zero 1-move hangs.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.",
+        "uk": "**Мета:** Пройдіть 3 повні партії 8 на 8 поспіль проти Lv3 без жодного зівка.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника."
+      },
+      "boardState": {
+        "initialFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e2",
+          "e4"
+        ],
+        "arrows": [
+          {
+            "from": "e2",
+            "to": "e4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Play the key starter move from e2 to e4.",
+          "uk": "Зіграйте ключовий навчальний хід із e2 на e4."
+        },
+        "validUciMoves": [
+          "e2e4"
+        ],
+        "successNote": {
+          "en": "Exact move! You are ready to launch the drill.",
+          "uk": "Точний хід! Можна переходити до практичної вправи."
+        },
+        "hintNote": {
+          "en": "Follow the green arrow from e2 to e4.",
+          "uk": "Слідуйте зеленій стрілці з e2 на e4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_1_1_a",
+      "moduleId": "st_2_1_1",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Hanging Pieces & Free Captures",
+        "uk": "Незахищені фігури та вільні взяття"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Spot and safely capture undefended opponent pieces.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Помічайте та безпечно забирайте незахищені фігури суперника.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "c4",
+          "e5"
+        ],
+        "arrows": [
+          {
+            "from": "c4",
+            "to": "e5",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (c4 -> e5).",
+          "uk": "Розминка: виконайте виграшний хід (c4 -> e5)."
+        },
+        "validUciMoves": [
+          "c4e5"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on c4.",
+          "uk": "Уважно подивіться на фігуру на полі c4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_1_2_a",
+      "moduleId": "st_2_1_2",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Mate in 1: Queen & Rook Patterns",
+        "uk": "Мат в 1 хід: ферзь і тура"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Deliver immediate one-move checkmates cleanly.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Ставте негайний мат в один хід без помилок.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/8/8/8/5Q2/5PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "f3",
+          "a8"
+        ],
+        "arrows": [
+          {
+            "from": "f3",
+            "to": "a8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (f3 -> a8).",
+          "uk": "Розминка: виконайте виграшний хід (f3 -> a8)."
+        },
+        "validUciMoves": [
+          "f3a8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on f3.",
+          "uk": "Уважно подивіться на фігуру на полі f3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_1_3_a",
+      "moduleId": "st_2_1_3",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Defending Attacked Pieces",
+        "uk": "Захист атакованих фігур"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Save threatened pieces by retreating, blocking, or counter-defending.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Рятуйте атаковані фігури відступом, перекриттям або захистом.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5pbp/6p1/8/3Q4/8/5PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d4",
+          "e3"
+        ],
+        "arrows": [
+          {
+            "from": "d4",
+            "to": "e3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d4 -> e3).",
+          "uk": "Розминка: виконайте виграшний хід (d4 -> e3)."
+        },
+        "validUciMoves": [
+          "d4e3"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d4.",
+          "uk": "Уважно подивіться на фігуру на полі d4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_1_4_a",
+      "moduleId": "st_2_1_4",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Counting Attackers & Safe Trades",
+        "uk": "Підрахунок ударів та вигідні розміни"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Win material by counting attackers versus defenders accurately.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Вигравайте матеріал, точно рахуючи нападників і захисників.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/2p1p3/3r4/6b1/4N3/3Q1PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e3",
+          "g4"
+        ],
+        "arrows": [
+          {
+            "from": "e3",
+            "to": "g4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e3 -> g4).",
+          "uk": "Розминка: виконайте виграшний хід (e3 -> g4)."
+        },
+        "validUciMoves": [
+          "e3g4"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e3.",
+          "uk": "Уважно подивіться на фігуру на полі e3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_1_5_a",
+      "moduleId": "st_2_1_5",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Back-Rank & Corner Checkmates",
+        "uk": "Мат по останній горизонталі"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Punish trapped kings along the back rank and corner cages.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Карайте заблокованого короля матом на останній горизонталі.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/r4ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "e8"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "e8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e1 -> e8).",
+          "uk": "Розминка: виконайте виграшний хід (e1 -> e8)."
+        },
+        "validUciMoves": [
+          "e1e8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e1.",
+          "uk": "Уважно подивіться на фігуру на полі e1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_1_6_a",
+      "moduleId": "st_2_1_6",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Step 1 Unlabeled Diagnostic Mix",
+        "uk": "Діагностичний мікс Кроку 1"
+      },
+      "bodyMarkdown": {
+        "en": "**Diagnostic Briefing:** Solve unlabeled Step 1 tactics with zero hints at 80%+ accuracy.\n\nTheme labels and hints are disabled in this test. Check checks, captures, and threats on every position.",
+        "uk": "**Інструктаж до діагностики:** Розв'яжіть мікс задач Кроку 1 без підказок із точністю 80%+.\n\nПідказки та назви тем вимкнені. Перевіряйте шахи, взяття й загрози в кожній позиції."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/8/2r5/8/2N5/5PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "c3",
+          "e4"
+        ],
+        "arrows": [
+          {
+            "from": "c3",
+            "to": "e4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (c3 -> e4).",
+          "uk": "Розминка: виконайте виграшний хід (c3 -> e4)."
+        },
+        "validUciMoves": [
+          "c3e4"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on c3.",
+          "uk": "Уважно подивіться на фігуру на полі c3."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_2_1_a",
+      "moduleId": "st_2_2_1",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Knight & Queen Forks",
+        "uk": "Вилки конем та ферзем"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Attack two valuable targets simultaneously to win material.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Атакуйте дві цінні цілі одночасно, виграючи матеріал.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "r3k3/5pp1/8/3N4/8/8/5PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d5",
+          "c7"
+        ],
+        "arrows": [
+          {
+            "from": "d5",
+            "to": "c7",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d5 -> c7).",
+          "uk": "Розминка: виконайте виграшний хід (d5 -> c7)."
+        },
+        "validUciMoves": [
+          "d5c7"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d5.",
+          "uk": "Уважно подивіться на фігуру на полі d5."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_2_2_a",
+      "moduleId": "st_2_2_2",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Absolute & Relative Pins",
+        "uk": "Абсолютні та відносні зв'язки"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Immobilize enemy pieces against their King or Queen.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Знерухомлюйте фігури суперника проти короля або ферзя.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/4r3/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "e7"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "e7",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e1 -> e7).",
+          "uk": "Розминка: виконайте виграшний хід (e1 -> e7)."
+        },
+        "validUciMoves": [
+          "e1e7"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e1.",
+          "uk": "Уважно подивіться на фігуру на полі e1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_2_3_a",
+      "moduleId": "st_2_2_3",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Skewers & Line Attacks",
+        "uk": "Лінійні удари (шампур)"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Force a high-value piece off a line to win the piece behind it.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Змусьте ціннішу фігуру відійти, щоб забрати фігуру позаду.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/8/8/8/8/8/4r3/R5K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "a1",
+          "a8"
+        ],
+        "arrows": [
+          {
+            "from": "a1",
+            "to": "a8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (a1 -> a8).",
+          "uk": "Розминка: виконайте виграшний хід (a1 -> a8)."
+        },
+        "validUciMoves": [
+          "a1a8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on a1.",
+          "uk": "Уважно подивіться на фігуру на полі a1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_2_4_a",
+      "moduleId": "st_2_2_4",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Discovered Attacks & Checks",
+        "uk": "Відкритий напад і відкритий шах"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Unleash a hidden slider behind a moving piece with tempo.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Відкрийте прихований удар далекобійної фігури з темпом.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/8/4q3/8/4N3/8/5PPP/4R1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e4",
+          "f6"
+        ],
+        "arrows": [
+          {
+            "from": "e4",
+            "to": "f6",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e4 -> f6).",
+          "uk": "Розминка: виконайте виграшний хід (e4 -> f6)."
+        },
+        "validUciMoves": [
+          "e4f6"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e4.",
+          "uk": "Уважно подивіться на фігуру на полі e4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_2_5_a",
+      "moduleId": "st_2_2_5",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Removing the Defender",
+        "uk": "Усунення захисника"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Eliminate or drive away the piece guarding a key target.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Знищте або відверніть фігуру, що захищає ключову ціль.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/3n4/4q3/8/8/3R1PPP/4R1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "e5"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "e5",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e1 -> e5).",
+          "uk": "Розминка: виконайте виграшний хід (e1 -> e5)."
+        },
+        "validUciMoves": [
+          "e1e5"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e1.",
+          "uk": "Уважно подивіться на фігуру на полі e1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_2_6_a",
+      "moduleId": "st_2_2_6",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Step 2 Unlabeled Diagnostic Mix",
+        "uk": "Діагностичний мікс Кроку 2"
+      },
+      "bodyMarkdown": {
+        "en": "**Diagnostic Briefing:** Solve unlabeled Step 2 motifs with zero hints at 80%+ accuracy.\n\nTheme labels and hints are disabled in this test. Check checks, captures, and threats on every position.",
+        "uk": "**Інструктаж до діагностики:** Розв'яжіть мікс мотивів Кроку 2 без підказок із точністю 80%+.\n\nПідказки та назви тем вимкнені. Перевіряйте шахи, взяття й загрози в кожній позиції."
+      },
+      "boardState": {
+        "initialFen": "r3k3/5pp1/8/4N3/8/8/5PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e5",
+          "c6"
+        ],
+        "arrows": [
+          {
+            "from": "e5",
+            "to": "c6",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e5 -> c6).",
+          "uk": "Розминка: виконайте виграшний хід (e5 -> c6)."
+        },
+        "validUciMoves": [
+          "e5c6"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e5.",
+          "uk": "Уважно подивіться на фігуру на полі e5."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_3_1_a",
+      "moduleId": "st_2_3_1",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Forcing Mate in 2 Patterns",
+        "uk": "Форсований мат у 2 ходи"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Calculate two-move mating nets using checks and quiet moves.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Розраховуйте двоходові матові сітки з шахами та тихими ходами.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "5rk1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d8"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d1 -> d8).",
+          "uk": "Розминка: виконайте виграшний хід (d1 -> d8)."
+        },
+        "validUciMoves": [
+          "d1d8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d1.",
+          "uk": "Уважно подивіться на фігуру на полі d1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_3_2_a",
+      "moduleId": "st_2_3_2",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Deflection & Overloading",
+        "uk": "Відволікання та перевантаження"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Overload a defender doing two jobs and break its duty.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Перевантажте захисника, що виконує два завдання одночасно.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/2q2ppp/8/8/8/8/5PPP/3RR1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d8"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d1 -> d8).",
+          "uk": "Розминка: виконайте виграшний хід (d1 -> d8)."
+        },
+        "validUciMoves": [
+          "d1d8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d1.",
+          "uk": "Уважно подивіться на фігуру на полі d1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_3_3_a",
+      "moduleId": "st_2_3_3",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Decoy & King Attraction",
+        "uk": "Заманювання короля та фігур"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Lure the enemy King or Queen onto a fatal tactical square.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Заманіть ворожого короля або ферзя на вразливе поле.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "5k2/5ppp/8/8/8/8/5PPP/3R1NK1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d8"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d1 -> d8).",
+          "uk": "Розминка: виконайте виграшний хід (d1 -> d8)."
+        },
+        "validUciMoves": [
+          "d1d8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d1.",
+          "uk": "Уважно подивіться на фігуру на полі d1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_3_4_a",
+      "moduleId": "st_2_3_4",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Double Checks & Smothered Motifs",
+        "uk": "Подвійний шах і спертий мат"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Exploit unstoppable double checks and tight king cages.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Використовуйте невідворотний подвійний шах та тісну клітку короля.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "4k3/8/8/8/4N3/8/5PPP/4R1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e4",
+          "f6"
+        ],
+        "arrows": [
+          {
+            "from": "e4",
+            "to": "f6",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e4 -> f6).",
+          "uk": "Розминка: виконайте виграшний хід (e4 -> f6)."
+        },
+        "validUciMoves": [
+          "e4f6"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e4.",
+          "uk": "Уважно подивіться на фігуру на полі e4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_3_5_a",
+      "moduleId": "st_2_3_5",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Trapped Pieces",
+        "uk": "Спіймана фігура"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Cut off every retreat square to trap an overextended piece.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Відріжте всі поля відступу, щоб зловити ворожу фігуру.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/8/p7/P7/1b6/2P2PPP/6K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "c2",
+          "b3"
+        ],
+        "arrows": [
+          {
+            "from": "c2",
+            "to": "b3",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (c2 -> b3).",
+          "uk": "Розминка: виконайте виграшний хід (c2 -> b3)."
+        },
+        "validUciMoves": [
+          "c2b3"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on c2.",
+          "uk": "Уважно подивіться на фігуру на полі c2."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_3_6_a",
+      "moduleId": "st_2_3_6",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Step 3A Unlabeled Diagnostic Mix",
+        "uk": "Діагностичний мікс Кроку 3A"
+      },
+      "bodyMarkdown": {
+        "en": "**Diagnostic Briefing:** Solve unlabeled multi-move Step 3A puzzles with zero hints.\n\nTheme labels and hints are disabled in this test. Check checks, captures, and threats on every position.",
+        "uk": "**Інструктаж до діагностики:** Розв'яжіть мікс багатоходових задач Кроку 3A без підказок.\n\nПідказки та назви тем вимкнені. Перевіряйте шахи, взяття й загрози в кожній позиції."
+      },
+      "boardState": {
+        "initialFen": "4r1k1/5ppp/8/8/8/8/5PPP/3QR1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "e8"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "e8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e1 -> e8).",
+          "uk": "Розминка: виконайте виграшний хід (e1 -> e8)."
+        },
+        "validUciMoves": [
+          "e1e8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e1.",
+          "uk": "Уважно подивіться на фігуру на полі e1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_4_1_a",
+      "moduleId": "st_2_4_1",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "X-Ray & Clearance Sacrifices",
+        "uk": "Рентген та звільнення лінії"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Clear a square or line with tempo for a decisive strike.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Звільніть поле або лінію з темпом для вирішального удару.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/8/8/8/2B5/5PPP/3QR1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d8"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d1 -> d8).",
+          "uk": "Розминка: виконайте виграшний хід (d1 -> d8)."
+        },
+        "validUciMoves": [
+          "d1d8"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d1.",
+          "uk": "Уважно подивіться на фігуру на полі d1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_4_2_a",
+      "moduleId": "st_2_4_2",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "In-Between Move (Zwischenzug)",
+        "uk": "Проміжний хід (Цвішенцуг)"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Insert a forcing check or threat before recapturing.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Вставте форсований шах або загрозу перед зворотним взяттям.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "r3k2r/5ppp/8/8/3q4/8/5PPP/3Q1RK1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d1",
+          "d4"
+        ],
+        "arrows": [
+          {
+            "from": "d1",
+            "to": "d4",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d1 -> d4).",
+          "uk": "Розминка: виконайте виграшний хід (d1 -> d4)."
+        },
+        "validUciMoves": [
+          "d1d4"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d1.",
+          "uk": "Уважно подивіться на фігуру на полі d1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_4_3_a",
+      "moduleId": "st_2_4_3",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Interference & Blocking Lines",
+        "uk": "Перекриття ліній захисту"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Interrupt the communication between two enemy defenders.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Перекрийте зв'язок між двома фігурами захисту суперника.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "4r1k1/5ppp/8/8/3N4/8/5PPP/3R2K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d4",
+          "f5"
+        ],
+        "arrows": [
+          {
+            "from": "d4",
+            "to": "f5",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d4 -> f5).",
+          "uk": "Розминка: виконайте виграшний хід (d4 -> f5)."
+        },
+        "validUciMoves": [
+          "d4f5"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d4.",
+          "uk": "Уважно подивіться на фігуру на полі d4."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_4_4_a",
+      "moduleId": "st_2_4_4",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Passed Pawn Promotion Tactics",
+        "uk": "Тактика проведення пішака"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Force pawn promotion through tactical clearances and checks.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Форсуйте перетворення пішака через тактичні удари й шахи.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "8/4P1k1/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e7",
+          "e8"
+        ],
+        "arrows": [
+          {
+            "from": "e7",
+            "to": "e8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e7 -> e8).",
+          "uk": "Розминка: виконайте виграшний хід (e7 -> e8)."
+        },
+        "validUciMoves": [
+          "e7e8q"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e7.",
+          "uk": "Уважно подивіться на фігуру на полі e7."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_4_5_a",
+      "moduleId": "st_2_4_5",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Defensive Resources & Counter-Strike",
+        "uk": "Ресурси захисту та контратака"
+      },
+      "bodyMarkdown": {
+        "en": "**Core Motif:** Neutralize an opponent's threat with a precise defensive tactic.\n\nScan forcing moves first: **Checks -> Captures -> Threats**, and verify your opponent's best reply before moving.",
+        "uk": "**Ключовий мотив:** Нейтралізуйте загрозу суперника точним захисним контрударом.\n\nПеревіряйте форсовані ходи в порядку: **Шахи -> Взяття -> Загрози**, і рахуйте найкращу відповідь суперника."
+      },
+      "boardState": {
+        "initialFen": "6k1/5ppp/8/8/8/8/5PPP/r3R1K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "e1",
+          "a1"
+        ],
+        "arrows": [
+          {
+            "from": "e1",
+            "to": "a1",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (e1 -> a1).",
+          "uk": "Розминка: виконайте виграшний хід (e1 -> a1)."
+        },
+        "validUciMoves": [
+          "e1a1"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on e1.",
+          "uk": "Уважно подивіться на фігуру на полі e1."
+        }
+      }
+    },
+    {
+      "lessonId": "les_st_2_4_6_a",
+      "moduleId": "st_2_4_6",
+      "phaseId": "phase_2",
+      "order": 1,
+      "contentType": "CONCEPT_CARD",
+      "title": {
+        "en": "Phase 2 Exit Gate: Step 3B Mix",
+        "uk": "Іспит Етапу 2: Мікс Кроку 3B"
+      },
+      "bodyMarkdown": {
+        "en": "**Diagnostic Briefing:** Score 80%+ on unlabeled Step 3B diagnostic puzzles with zero hints.\n\nTheme labels and hints are disabled in this test. Check checks, captures, and threats on every position.",
+        "uk": "**Інструктаж до діагностики:** Наберіть 80%+ у фінальному міксі Кроку 3B без підказок.\n\nПідказки та назви тем вимкнені. Перевіряйте шахи, взяття й загрози в кожній позиції."
+      },
+      "boardState": {
+        "initialFen": "8/3P2k1/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+        "pgnLine": "",
+        "highlights": [
+          "d7",
+          "d8"
+        ],
+        "arrows": [
+          {
+            "from": "d7",
+            "to": "d8",
+            "color": "green"
+          }
+        ]
+      },
+      "microCheck": {
+        "prompt": {
+          "en": "Warm-up check: execute the winning move (d7 -> d8).",
+          "uk": "Розминка: виконайте виграшний хід (d7 -> d8)."
+        },
+        "validUciMoves": [
+          "d7d8q"
+        ],
+        "successNote": {
+          "en": "Sharp eye! Start the puzzle session now.",
+          "uk": "Чудове бачення! Починайте серію задач."
+        },
+        "hintNote": {
+          "en": "Look closely at the piece on d7.",
+          "uk": "Уважно подивіться на фігуру на полі d7."
+        }
+      }
+    }
+  ]
+}

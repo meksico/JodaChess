@@ -1,0 +1,807 @@
+{
+  "schemaVersion": "v1",
+  "catalogRevision": "2026-12-05.v1",
+  "exercises": [
+    {
+      "exerciseId": "ex_mg_1_1_1_01",
+      "moduleId": "mg_1_1_1",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "4k3/ppp5/8/8/8/8/PPP5/4K3 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "promotion"
+      ],
+      "ratingBand": 512,
+      "prompt": {
+        "en": "Promote a pawn safely while guarding every advance.",
+        "uk": "Проведіть пішака у ферзі, контролюючи безпеку кожного ходу."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 1,
+        "winCondition": "promotion",
+        "parMoves": 10,
+        "maxMovesLimit": 24,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_1_2_01",
+      "moduleId": "mg_1_1_2",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/pppppppp/8/8/8/8/PPPPPPPP/8 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "kingless_pawns",
+        "promotion"
+      ],
+      "ratingBand": 524,
+      "prompt": {
+        "en": "Race eight pawns across the board with no kings and promote first.",
+        "uk": "Проведіть одного з восьми пішаків першим у грі без королів."
+      },
+      "sandboxConfig": {
+        "engineType": "kingless_pawns",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 1,
+        "winCondition": "promotion",
+        "parMoves": 12,
+        "maxMovesLimit": 30,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_1_3_01",
+      "moduleId": "mg_1_1_3",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/8/8/8/8/8/R7 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "rook_gem_maze",
+        "collect_gems"
+      ],
+      "ratingBand": 536,
+      "prompt": {
+        "en": "Navigate your Rook along ranks and files to collect every gem safely.",
+        "uk": "Проведіть туру горизонталями й вертикалями, зібравши самоцвіти без мін."
+      },
+      "sandboxConfig": {
+        "engineType": "rook_gem_maze",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 1,
+        "winCondition": "collect_gems",
+        "parMoves": 6,
+        "maxMovesLimit": 10,
+        "boardMask": [],
+        "gemSquares": [
+          "a8",
+          "h8",
+          "h3",
+          "c3"
+        ],
+        "mineSquares": [
+          "d8",
+          "a4",
+          "h5"
+        ],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_1_4_01",
+      "moduleId": "mg_1_1_4",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/p1p1p1p1/8/8/8/8/8/3R4 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "advancing_pawns",
+        "eliminate_all"
+      ],
+      "ratingBand": 548,
+      "prompt": {
+        "en": "Intercept scripted advancing pawns before any reaches the first rank.",
+        "uk": "Перехопіть пішаків, що наступають, поки жоден не дійшов до 1-ї лінії."
+      },
+      "sandboxConfig": {
+        "engineType": "advancing_pawns",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 1,
+        "winCondition": "eliminate_all",
+        "parMoves": 10,
+        "maxMovesLimit": 18,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": [
+          "a7a6",
+          "c7c6",
+          "e7e6",
+          "g7g6"
+        ]
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_1_5_01",
+      "moduleId": "mg_1_1_5",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "4k3/1p2p1p1/8/8/8/8/8/2B1KB2 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "eliminate_all"
+      ],
+      "ratingBand": 560,
+      "prompt": {
+        "en": "Coordinate two Bishops to capture undefended pawns without hanging.",
+        "uk": "Скоординуйте пару слонів для безпечного збору незахищених пішаків."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 1,
+        "winCondition": "eliminate_all",
+        "parMoves": 10,
+        "maxMovesLimit": 24,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_1_6_01",
+      "moduleId": "mg_1_1_6",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "4k3/2p2p2/4p3/8/8/8/8/1N2K1N1 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "eliminate_all"
+      ],
+      "ratingBand": 572,
+      "prompt": {
+        "en": "Use Knight L-jumps to pick off pawns and keep your Knight safe.",
+        "uk": "Використовуйте L-стрибки коня для безпечних взяттів пішаків."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 2,
+        "winCondition": "eliminate_all",
+        "parMoves": 12,
+        "maxMovesLimit": 26,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_2_1_01",
+      "moduleId": "mg_1_2_1",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/8/4k3/8/8/8/R3K2R w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "checkmate"
+      ],
+      "ratingBand": 584,
+      "prompt": {
+        "en": "Push the lone King to the edge rank by rank without stalemate.",
+        "uk": "Відтісніть самотнього короля на край дошки без пату."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 4,
+        "winCondition": "checkmate",
+        "parMoves": 8,
+        "maxMovesLimit": 15,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_2_2_01",
+      "moduleId": "mg_1_2_2",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/8/4k3/8/8/8/3QK3 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "checkmate"
+      ],
+      "ratingBand": 596,
+      "prompt": {
+        "en": "Shrink the enemy King box with Queen and King while avoiding stalemate.",
+        "uk": "Звужуйте коробку для короля ферзем і королем, уникаючи пату."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 3,
+        "winCondition": "checkmate",
+        "parMoves": 10,
+        "maxMovesLimit": 15,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_2_3_01",
+      "moduleId": "mg_1_2_3",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/8/4k3/8/8/8/R3K3 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "checkmate"
+      ],
+      "ratingBand": 608,
+      "prompt": {
+        "en": "Use King opposition and Rook waiting moves to force edge checkmate.",
+        "uk": "Поєднуйте опозицію короля і вичікувальні ходи тури для мату."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 5,
+        "winCondition": "checkmate",
+        "parMoves": 14,
+        "maxMovesLimit": 22,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_2_4_01",
+      "moduleId": "mg_1_2_4",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "7k/8/4Q3/8/8/8/8/4K3 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "checkmate"
+      ],
+      "ratingBand": 620,
+      "prompt": {
+        "en": "Finish a cornered King cleanly in under 8 moves with zero stalemate.",
+        "uk": "Поставте чистий мат королю в кутку за 8 ходів без пату."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 5,
+        "winCondition": "checkmate",
+        "parMoves": 6,
+        "maxMovesLimit": 12,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_2_5_01",
+      "moduleId": "mg_1_2_5",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "checkmate"
+      ],
+      "ratingBand": 632,
+      "prompt": {
+        "en": "Drive the lone King into a corner with diagonal barriers and your King.",
+        "uk": "Заженіть короля в кут діагональними бар'єрами пари слонів."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 6,
+        "winCondition": "checkmate",
+        "parMoves": 16,
+        "maxMovesLimit": 28,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_2_6_01",
+      "moduleId": "mg_1_2_6",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/8/4k3/8/8/8/R2QK3 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "checkmate"
+      ],
+      "ratingBand": 644,
+      "prompt": {
+        "en": "Deliver Queen and Rook checkmate in 10 moves or fewer against Lv4.",
+        "uk": "Поставте мат ферзем і турою за 10 ходів або менше проти Lv4."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 4,
+        "winCondition": "checkmate",
+        "parMoves": 7,
+        "maxMovesLimit": 12,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_3_1_01",
+      "moduleId": "mg_1_3_1",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "4k3/2pppp2/8/8/8/8/8/R3K3 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "checkmate"
+      ],
+      "ratingBand": 656,
+      "prompt": {
+        "en": "Stop all four enemy pawns and keep your Rook completely safe.",
+        "uk": "Зупиніть чотирьох пішаків суперника, не втративши туру."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 2,
+        "winCondition": "checkmate",
+        "parMoves": 16,
+        "maxMovesLimit": 35,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_3_2_01",
+      "moduleId": "mg_1_3_2",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/pppppppp/8/8/8/8/8/3Q4 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "queen_vs_pawns",
+        "eliminate_all"
+      ],
+      "ratingBand": 668,
+      "prompt": {
+        "en": "Capture all eight advancing pawns before any promotes on rank 1.",
+        "uk": "Заберіть усі вісім пішаків, перш ніж бодай один дійде до 1-ї лінії."
+      },
+      "sandboxConfig": {
+        "engineType": "queen_vs_pawns",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 2,
+        "winCondition": "eliminate_all",
+        "parMoves": 14,
+        "maxMovesLimit": 26,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_3_3_01",
+      "moduleId": "mg_1_3_3",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/pppppppp/8/8/8/8/8/R6R w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "rooks_vs_pawns",
+        "eliminate_all"
+      ],
+      "ratingBand": 680,
+      "prompt": {
+        "en": "Coordinate both Rooks to break the pawn chain and eliminate all pawns.",
+        "uk": "Скоординуйте дві тури, щоб зруйнувати пішаковий ланцюг суперника."
+      },
+      "sandboxConfig": {
+        "engineType": "rooks_vs_pawns",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 2,
+        "winCondition": "eliminate_all",
+        "parMoves": 14,
+        "maxMovesLimit": 28,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_3_4_01",
+      "moduleId": "mg_1_3_4",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "3qk3/5ppp/8/8/8/8/5PPP/1NB1KB1N w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "zero_hang_win"
+      ],
+      "ratingBand": 692,
+      "prompt": {
+        "en": "Defend your pieces mutually and neutralize the opponent's Queen.",
+        "uk": "Захищайте легкі фігури взаємно та стримуйте ферзя суперника."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 4,
+        "winCondition": "zero_hang_win",
+        "parMoves": 18,
+        "maxMovesLimit": 35,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_3_5_01",
+      "moduleId": "mg_1_3_5",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "4k3/5ppp/8/8/8/8/5PPP/R3KB2 w Q - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "zero_hang_win"
+      ],
+      "ratingBand": 704,
+      "prompt": {
+        "en": "Convert a Rook + Bishop advantage cleanly without hanging pieces.",
+        "uk": "Реалізуйте перевагу тури та слона чисто, без жодного зівка."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 4,
+        "winCondition": "zero_hang_win",
+        "parMoves": 18,
+        "maxMovesLimit": 35,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_3_6_01",
+      "moduleId": "mg_1_3_6",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "r3k3/ppp2ppp/2n5/8/8/2N5/PPP2PPP/R3K2R w KQq - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "zero_hang_win"
+      ],
+      "ratingBand": 716,
+      "prompt": {
+        "en": "Convert an extra Rook against Lv6 with zero undefended blunders.",
+        "uk": "Реалізуйте зайву туру проти Lv6 без жодної незахищеної фігури."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 6,
+        "winCondition": "zero_hang_win",
+        "parMoves": 20,
+        "maxMovesLimit": 40,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_4_1_01",
+      "moduleId": "mg_1_4_1",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/1rnqkr2/1pppppp1/8/8/1PPPPPP1/1RNQKR2 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "micro_6x6",
+        "checkmate"
+      ],
+      "ratingBand": 728,
+      "prompt": {
+        "en": "Play a clean 6x6 game (no Bishops) focusing on safe captures.",
+        "uk": "Зіграйте партію 6 на 6 без слонів, зосереджуючись на безпечних взяттях."
+      },
+      "sandboxConfig": {
+        "engineType": "micro_6x6",
+        "boardDimensions": {
+          "files": 6,
+          "ranks": 6
+        },
+        "botLevel": 2,
+        "winCondition": "checkmate",
+        "parMoves": 16,
+        "maxMovesLimit": 35,
+        "boardMask": [
+          "a",
+          "h"
+        ],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_4_2_01",
+      "moduleId": "mg_1_4_2",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/1rbqkr2/1pppppp1/8/8/1PPPPPP1/1RBQKR2 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "micro_6x6",
+        "zero_hang_win"
+      ],
+      "ratingBand": 740,
+      "prompt": {
+        "en": "Win material safely on a compact 6x6 battlefield with zero hangs.",
+        "uk": "Виграйте матеріал на компактній дошці 6 на 6 без жодного зівка."
+      },
+      "sandboxConfig": {
+        "engineType": "micro_6x6",
+        "boardDimensions": {
+          "files": 6,
+          "ranks": 6
+        },
+        "botLevel": 3,
+        "winCondition": "zero_hang_win",
+        "parMoves": 18,
+        "maxMovesLimit": 36,
+        "boardMask": [
+          "a",
+          "h"
+        ],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_4_3_01",
+      "moduleId": "mg_1_4_3",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "4kbnr/4pppp/8/8/8/8/4PPPP/4KBNR w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "half_board_4x8",
+        "zero_hang_win"
+      ],
+      "ratingBand": 752,
+      "prompt": {
+        "en": "Fight across files e–h only, protecting your castled King cleanly.",
+        "uk": "Грайте лише на вертикалях e–h, надійно захищаючи короля."
+      },
+      "sandboxConfig": {
+        "engineType": "half_board_4x8",
+        "boardDimensions": {
+          "files": 4,
+          "ranks": 8
+        },
+        "botLevel": 2,
+        "winCondition": "zero_hang_win",
+        "parMoves": 16,
+        "maxMovesLimit": 35,
+        "boardMask": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_4_4_01",
+      "moduleId": "mg_1_4_4",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "rnbk4/pppp4/8/8/8/8/PPPP4/RNBK4 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "half_board_4x8",
+        "zero_hang_win"
+      ],
+      "ratingBand": 764,
+      "prompt": {
+        "en": "Coordinate Queen, Rook, and minor pieces on files a–d safely.",
+        "uk": "Координуйте ферзя, туру та легкі фігури на вертикалях a–d."
+      },
+      "sandboxConfig": {
+        "engineType": "half_board_4x8",
+        "boardDimensions": {
+          "files": 4,
+          "ranks": 8
+        },
+        "botLevel": 3,
+        "winCondition": "zero_hang_win",
+        "parMoves": 16,
+        "maxMovesLimit": 35,
+        "boardMask": [
+          "e",
+          "f",
+          "g",
+          "h"
+        ],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_4_5_01",
+      "moduleId": "mg_1_4_5",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "8/8/1rnqkr2/1pppppp1/8/8/1PPPPPP1/1RNQKR2 w - - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "micro_6x6",
+        "zero_hang_win"
+      ],
+      "ratingBand": 776,
+      "prompt": {
+        "en": "Survive and win on 6x6 against Lv4 without leaving pieces undefended.",
+        "uk": "Переможіть Lv4 на дошці 6 на 6, не залишаючи фігур під боєм."
+      },
+      "sandboxConfig": {
+        "engineType": "micro_6x6",
+        "boardDimensions": {
+          "files": 6,
+          "ranks": 6
+        },
+        "botLevel": 4,
+        "winCondition": "zero_hang_win",
+        "parMoves": 18,
+        "maxMovesLimit": 38,
+        "boardMask": [
+          "a",
+          "h"
+        ],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    },
+    {
+      "exerciseId": "ex_mg_1_4_6_01",
+      "moduleId": "mg_1_4_6",
+      "phaseId": "phase_1",
+      "mode": "SANDBOX_DRILL",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "playerColor": "w",
+      "themeTags": [
+        "standard_8x8",
+        "zero_hang_win"
+      ],
+      "ratingBand": 788,
+      "prompt": {
+        "en": "Clear 3 consecutive full 8x8 games vs Lv3 with zero 1-move hangs.",
+        "uk": "Пройдіть 3 повні партії 8 на 8 поспіль проти Lv3 без жодного зівка."
+      },
+      "sandboxConfig": {
+        "engineType": "standard_8x8",
+        "boardDimensions": {
+          "files": 8,
+          "ranks": 8
+        },
+        "botLevel": 3,
+        "winCondition": "zero_hang_win",
+        "parMoves": 25,
+        "maxMovesLimit": 45,
+        "boardMask": [],
+        "gemSquares": [],
+        "mineSquares": [],
+        "scriptedOpponentMoves": []
+      }
+    }
+  ]
+}
