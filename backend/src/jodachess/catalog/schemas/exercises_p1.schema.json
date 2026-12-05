@@ -1,0 +1,250 @@
+{
+  "$defs": {
+    "BoardDimensions": {
+      "description": "Board grid dimensions for Phase 1 standard and variant mini-games.",
+      "properties": {
+        "files": {
+          "maximum": 8,
+          "minimum": 4,
+          "title": "Files",
+          "type": "integer"
+        },
+        "ranks": {
+          "maximum": 8,
+          "minimum": 4,
+          "title": "Ranks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "ranks"
+      ],
+      "title": "BoardDimensions",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "Phase1ExerciseSpec": {
+      "description": "Single Phase 1 Mini-Game drill inside exercises_p1.json.",
+      "properties": {
+        "exerciseId": {
+          "minLength": 3,
+          "title": "Exerciseid",
+          "type": "string"
+        },
+        "fen": {
+          "minLength": 5,
+          "title": "Fen",
+          "type": "string"
+        },
+        "mode": {
+          "const": "SANDBOX_DRILL",
+          "default": "SANDBOX_DRILL",
+          "title": "Mode",
+          "type": "string"
+        },
+        "moduleId": {
+          "minLength": 3,
+          "title": "Moduleid",
+          "type": "string"
+        },
+        "phaseId": {
+          "const": "phase_1",
+          "default": "phase_1",
+          "title": "Phaseid",
+          "type": "string"
+        },
+        "playerColor": {
+          "default": "w",
+          "enum": [
+            "w",
+            "b"
+          ],
+          "title": "Playercolor",
+          "type": "string"
+        },
+        "prompt": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "ratingBand": {
+          "default": 600,
+          "maximum": 2600,
+          "minimum": 400,
+          "title": "Ratingband",
+          "type": "integer"
+        },
+        "sandboxConfig": {
+          "$ref": "#/$defs/SandboxConfig"
+        },
+        "themeTags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Themetags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "exerciseId",
+        "moduleId",
+        "fen",
+        "prompt",
+        "sandboxConfig"
+      ],
+      "title": "Phase1ExerciseSpec",
+      "type": "object"
+    },
+    "SandboxConfig": {
+      "description": "Dual-rule Phase 1 Mini-Game drill configuration.",
+      "properties": {
+        "boardDimensions": {
+          "$ref": "#/$defs/BoardDimensions"
+        },
+        "boardMask": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Boardmask",
+          "type": "array"
+        },
+        "botLevel": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Botlevel",
+          "type": "integer"
+        },
+        "engineType": {
+          "enum": [
+            "standard_8x8",
+            "kingless_pawns",
+            "rook_gem_maze",
+            "advancing_pawns",
+            "queen_vs_pawns",
+            "rooks_vs_pawns",
+            "micro_6x6",
+            "half_board_4x8"
+          ],
+          "title": "Enginetype",
+          "type": "string"
+        },
+        "gemSquares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gemsquares",
+          "type": "array"
+        },
+        "maxMovesLimit": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxmoveslimit"
+        },
+        "mineSquares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Minesquares",
+          "type": "array"
+        },
+        "parMoves": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parmoves"
+        },
+        "scriptedOpponentMoves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scriptedopponentmoves",
+          "type": "array"
+        },
+        "winCondition": {
+          "enum": [
+            "checkmate",
+            "promotion",
+            "collect_gems",
+            "eliminate_all",
+            "survive_moves",
+            "zero_hang_win"
+          ],
+          "title": "Wincondition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engineType",
+        "boardDimensions",
+        "botLevel",
+        "winCondition"
+      ],
+      "title": "SandboxConfig",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/exercises_p1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/exercises_p1.json.",
+  "properties": {
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "exercises": {
+      "items": {
+        "$ref": "#/$defs/Phase1ExerciseSpec"
+      },
+      "minItems": 1,
+      "title": "Exercises",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "exercises"
+  ],
+  "title": "ExercisesPhase1CatalogFile",
+  "type": "object"
+}

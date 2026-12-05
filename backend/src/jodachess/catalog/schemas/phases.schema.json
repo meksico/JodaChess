@@ -1,0 +1,283 @@
+{
+  "$defs": {
+    "CurriculumPhaseSpec": {
+      "description": "Single curriculum phase entry inside phases.json.",
+      "properties": {
+        "order": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Order",
+          "type": "integer"
+        },
+        "pedagogySystem": {
+          "enum": [
+            "MINIGAMES",
+            "STEPS",
+            "ENDGAMES",
+            "IMBALANCES",
+            "WOODPECKER",
+            "YUSUPOV"
+          ],
+          "title": "Pedagogysystem",
+          "type": "string"
+        },
+        "phaseId": {
+          "title": "Phaseid",
+          "type": "string"
+        },
+        "playableInRelease": {
+          "enum": [
+            "v0.2.0",
+            "v0.3.0"
+          ],
+          "title": "Playableinrelease",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "targetEloBand": {
+          "$ref": "#/$defs/EloBand"
+        },
+        "title": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "unlockGate": {
+          "$ref": "#/$defs/GateRule"
+        }
+      },
+      "required": [
+        "phaseId",
+        "order",
+        "pedagogySystem",
+        "title",
+        "summary",
+        "targetEloBand",
+        "playableInRelease",
+        "unlockGate"
+      ],
+      "title": "CurriculumPhaseSpec",
+      "type": "object"
+    },
+    "EloBand": {
+      "description": "Target Elo rating band for a curriculum phase.",
+      "properties": {
+        "max": {
+          "maximum": 3000,
+          "minimum": 0,
+          "title": "Max",
+          "type": "integer"
+        },
+        "min": {
+          "maximum": 3000,
+          "minimum": 0,
+          "title": "Min",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "EloBand",
+      "type": "object"
+    },
+    "GateRule": {
+      "description": "Phase unlock or module exit gate specification.",
+      "properties": {
+        "consecutiveClears": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consecutiveclears"
+        },
+        "cooldownDaysOnPartial": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cooldowndaysonpartial"
+        },
+        "maxHintsAllowed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxhintsallowed"
+        },
+        "minAccuracyPct": {
+          "anyOf": [
+            {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minaccuracypct"
+        },
+        "minScore100": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minscore100"
+        },
+        "requiredModuleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requiredmoduleid"
+        },
+        "ruleType": {
+          "enum": [
+            "none",
+            "min_score",
+            "consecutive_clears",
+            "diagnostic_accuracy",
+            "exam_points",
+            "woodpecker_sprint"
+          ],
+          "title": "Ruletype",
+          "type": "string"
+        },
+        "starRubric": {
+          "$ref": "#/$defs/StarRubric"
+        },
+        "timeLimitSec": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timelimitsec"
+        }
+      },
+      "required": [
+        "ruleType"
+      ],
+      "title": "GateRule",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "StarRubric": {
+      "description": "100-point to 0..3-star mastery thresholds.",
+      "properties": {
+        "oneStarMin": {
+          "default": 60,
+          "maximum": 98,
+          "minimum": 1,
+          "title": "Onestarmin",
+          "type": "integer"
+        },
+        "threeStarMin": {
+          "default": 90,
+          "maximum": 100,
+          "minimum": 3,
+          "title": "Threestarmin",
+          "type": "integer"
+        },
+        "twoStarMin": {
+          "default": 75,
+          "maximum": 99,
+          "minimum": 2,
+          "title": "Twostarmin",
+          "type": "integer"
+        }
+      },
+      "title": "StarRubric",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/phases.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/phases.json.",
+  "properties": {
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "phases": {
+      "items": {
+        "$ref": "#/$defs/CurriculumPhaseSpec"
+      },
+      "maxItems": 6,
+      "minItems": 1,
+      "title": "Phases",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "phases"
+  ],
+  "title": "PhasesCatalogFile",
+  "type": "object"
+}

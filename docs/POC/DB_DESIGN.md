@@ -1,5 +1,8 @@
 # Database Design — JodaChess (`v0.1.15` POC Baseline)
 
+> [!NOTE]
+> This document archives the historical **`v0.1.15` POC 4-collection baseline**. For the active **`v0.2.0` MVP 1** database design (8 user-state Firestore collections + `system_counters` + Static JSON Catalog v1 + 6 composite indexes), see [../MVP 1/DB_DESIGN.md](../MVP%201/DB_DESIGN.md).
+
 - **Version:** `v0.1.15` (POC Baseline)
 - **Production Engine:** Google Cloud Firestore Native Mode (`database="(default)"`, region `europe-west1`)
 - **Local / Test Parity:** `InMemoryStorageAdapter` (`STORAGE_PROVIDER=memory`) implementing the same `StoragePort` contract
@@ -117,9 +120,10 @@ erDiagram
 
 ## Source Cross-Links
 
-- Firestore Persistence Adapter: [firestore_storage.py](../backend/src/jodachess/adapters/firestore_storage.py)
-- Canonical Domain Schemas: [models.py](../backend/src/jodachess/domain/models.py)
-- Admin Aggregation & Joins: [feedback_analytics.py](../backend/src/jodachess/domain/feedback_analytics.py)
-- Auth & Route Handlers: [app.py](../backend/src/jodachess/presentation/app.py)
-- Hardcoded Curated Etudes: [etudes.ts](../frontend/src/domain/etudes.ts)
-- System Architecture Overview: [ARCHITECTURE.md](../ARCHITECTURE.md)
+- Active `v0.2.0` MVP 1 DB Design: [../MVP 1/DB_DESIGN.md](../MVP%201/DB_DESIGN.md)
+- Firestore Persistence Adapter: [firestore_storage.py](../../backend/src/jodachess/adapters/firestore_storage.py)
+- Canonical Domain Schemas: [models.py](../../backend/src/jodachess/domain/models.py)
+- Admin Aggregation & Joins: [feedback_analytics.py](../../backend/src/jodachess/domain/feedback_analytics.py)
+- Auth & Route Handlers: [app.py](../../backend/src/jodachess/presentation/app.py)
+- Hardcoded Curated Etudes: [etudes.ts](../../frontend/src/domain/etudes.ts)
+- System Architecture Overview: [ARCHITECTURE.md](../../ARCHITECTURE.md)

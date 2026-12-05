@@ -1,0 +1,134 @@
+{
+  "$defs": {
+    "AchievementDefinitionSpec": {
+      "description": "Single accredited achievement badge inside badges.json.",
+      "properties": {
+        "badgeId": {
+          "title": "Badgeid",
+          "type": "string"
+        },
+        "criteriaCode": {
+          "minLength": 3,
+          "title": "Criteriacode",
+          "type": "string"
+        },
+        "description": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "family": {
+          "enum": [
+            "PHASE_GATE",
+            "COGNITIVE_SKILL",
+            "CONTINUITY_PROCESS",
+            "STREAK_CADENCE"
+          ],
+          "title": "Family",
+          "type": "string"
+        },
+        "iconKey": {
+          "minLength": 2,
+          "title": "Iconkey",
+          "type": "string"
+        },
+        "order": {
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Order",
+          "type": "integer"
+        },
+        "playableInRelease": {
+          "enum": [
+            "v0.2.0",
+            "v0.3.0"
+          ],
+          "title": "Playableinrelease",
+          "type": "string"
+        },
+        "targetThreshold": {
+          "exclusiveMinimum": 0.0,
+          "title": "Targetthreshold",
+          "type": "number"
+        },
+        "tierRank": {
+          "enum": [
+            "BRONZE",
+            "SILVER",
+            "GOLD",
+            "MASTER"
+          ],
+          "title": "Tierrank",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/LocalizedText"
+        }
+      },
+      "required": [
+        "badgeId",
+        "family",
+        "tierRank",
+        "order",
+        "title",
+        "description",
+        "criteriaCode",
+        "targetThreshold",
+        "playableInRelease",
+        "iconKey"
+      ],
+      "title": "AchievementDefinitionSpec",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/badges.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/badges.json.",
+  "properties": {
+    "badges": {
+      "items": {
+        "$ref": "#/$defs/AchievementDefinitionSpec"
+      },
+      "maxItems": 32,
+      "minItems": 1,
+      "title": "Badges",
+      "type": "array"
+    },
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "badges"
+  ],
+  "title": "BadgesCatalogFile",
+  "type": "object"
+}

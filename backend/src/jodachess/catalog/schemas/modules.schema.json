@@ -1,0 +1,356 @@
+{
+  "$defs": {
+    "GateRule": {
+      "description": "Phase unlock or module exit gate specification.",
+      "properties": {
+        "consecutiveClears": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consecutiveclears"
+        },
+        "cooldownDaysOnPartial": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cooldowndaysonpartial"
+        },
+        "maxHintsAllowed": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxhintsallowed"
+        },
+        "minAccuracyPct": {
+          "anyOf": [
+            {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minaccuracypct"
+        },
+        "minScore100": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minscore100"
+        },
+        "requiredModuleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requiredmoduleid"
+        },
+        "ruleType": {
+          "enum": [
+            "none",
+            "min_score",
+            "consecutive_clears",
+            "diagnostic_accuracy",
+            "exam_points",
+            "woodpecker_sprint"
+          ],
+          "title": "Ruletype",
+          "type": "string"
+        },
+        "starRubric": {
+          "$ref": "#/$defs/StarRubric"
+        },
+        "timeLimitSec": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timelimitsec"
+        }
+      },
+      "required": [
+        "ruleType"
+      ],
+      "title": "GateRule",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "ModuleSpec": {
+      "description": "Single curriculum module entry inside modules.json.",
+      "properties": {
+        "code": {
+          "minLength": 3,
+          "title": "Code",
+          "type": "string"
+        },
+        "exitGate": {
+          "$ref": "#/$defs/GateRule"
+        },
+        "hintsEnabled": {
+          "default": true,
+          "title": "Hintsenabled",
+          "type": "boolean"
+        },
+        "isDiagnosticMix": {
+          "default": false,
+          "title": "Isdiagnosticmix",
+          "type": "boolean"
+        },
+        "moduleId": {
+          "minLength": 3,
+          "title": "Moduleid",
+          "type": "string"
+        },
+        "objective": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "order": {
+          "minimum": 1,
+          "title": "Order",
+          "type": "integer"
+        },
+        "phaseId": {
+          "title": "Phaseid",
+          "type": "string"
+        },
+        "playableInRelease": {
+          "enum": [
+            "v0.2.0",
+            "v0.3.0"
+          ],
+          "title": "Playableinrelease",
+          "type": "string"
+        },
+        "poolSize": {
+          "minimum": 1,
+          "title": "Poolsize",
+          "type": "integer"
+        },
+        "primaryMode": {
+          "enum": [
+            "SANDBOX_DRILL",
+            "PUZZLE_GUIDED",
+            "PUZZLE_DIAGNOSTIC",
+            "WOODPECKER_ITEM",
+            "IMBALANCE_TAGGER",
+            "LESSON_EXAM"
+          ],
+          "title": "Primarymode",
+          "type": "string"
+        },
+        "sessionDrawCount": {
+          "minimum": 1,
+          "title": "Sessiondrawcount",
+          "type": "integer"
+        },
+        "skillWeights": {
+          "$ref": "#/$defs/SkillWeights5D"
+        },
+        "subTier": {
+          "enum": [
+            "Intro",
+            "Core",
+            "Mastery",
+            "Gate",
+            "Orange",
+            "Blue",
+            "Green"
+          ],
+          "title": "Subtier",
+          "type": "string"
+        },
+        "tierCode": {
+          "minLength": 3,
+          "title": "Tiercode",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/LocalizedText"
+        }
+      },
+      "required": [
+        "moduleId",
+        "code",
+        "phaseId",
+        "tierCode",
+        "order",
+        "title",
+        "objective",
+        "subTier",
+        "playableInRelease",
+        "primaryMode",
+        "sessionDrawCount",
+        "poolSize",
+        "skillWeights",
+        "exitGate"
+      ],
+      "title": "ModuleSpec",
+      "type": "object"
+    },
+    "SkillWeights5D": {
+      "description": "Canonical 5D cognitive skill weights summing to 1.00.",
+      "properties": {
+        "calculation": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Calculation",
+          "type": "number"
+        },
+        "kingSafety": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Kingsafety",
+          "type": "number"
+        },
+        "material": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Material",
+          "type": "number"
+        },
+        "tactics": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Tactics",
+          "type": "number"
+        },
+        "tempo": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Tempo",
+          "type": "number"
+        }
+      },
+      "required": [
+        "material",
+        "tactics",
+        "calculation",
+        "kingSafety",
+        "tempo"
+      ],
+      "title": "SkillWeights5D",
+      "type": "object"
+    },
+    "StarRubric": {
+      "description": "100-point to 0..3-star mastery thresholds.",
+      "properties": {
+        "oneStarMin": {
+          "default": 60,
+          "maximum": 98,
+          "minimum": 1,
+          "title": "Onestarmin",
+          "type": "integer"
+        },
+        "threeStarMin": {
+          "default": 90,
+          "maximum": 100,
+          "minimum": 3,
+          "title": "Threestarmin",
+          "type": "integer"
+        },
+        "twoStarMin": {
+          "default": 75,
+          "maximum": 99,
+          "minimum": 2,
+          "title": "Twostarmin",
+          "type": "integer"
+        }
+      },
+      "title": "StarRubric",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/modules.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/modules.json.",
+  "properties": {
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/ModuleSpec"
+      },
+      "minItems": 1,
+      "title": "Modules",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "modules"
+  ],
+  "title": "ModulesCatalogFile",
+  "type": "object"
+}

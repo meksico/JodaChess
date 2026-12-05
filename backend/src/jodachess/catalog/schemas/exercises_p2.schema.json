@@ -1,0 +1,219 @@
+{
+  "$defs": {
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "Phase2ExerciseSpec": {
+      "description": "Single Phase 2 Steps Method puzzle inside exercises_p2.json.",
+      "properties": {
+        "exerciseId": {
+          "minLength": 3,
+          "title": "Exerciseid",
+          "type": "string"
+        },
+        "fen": {
+          "minLength": 10,
+          "title": "Fen",
+          "type": "string"
+        },
+        "hintText": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mode": {
+          "enum": [
+            "PUZZLE_GUIDED",
+            "PUZZLE_DIAGNOSTIC"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "moduleId": {
+          "minLength": 3,
+          "title": "Moduleid",
+          "type": "string"
+        },
+        "phaseId": {
+          "const": "phase_2",
+          "default": "phase_2",
+          "title": "Phaseid",
+          "type": "string"
+        },
+        "playerColor": {
+          "enum": [
+            "w",
+            "b"
+          ],
+          "title": "Playercolor",
+          "type": "string"
+        },
+        "prompt": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "ratingBand": {
+          "maximum": 2600,
+          "minimum": 600,
+          "title": "Ratingband",
+          "type": "integer"
+        },
+        "solutionTree": {
+          "$ref": "#/$defs/PuzzleSolutionTree"
+        },
+        "source": {
+          "default": "lichess_cc0",
+          "enum": [
+            "lichess_cc0",
+            "jodachess_original"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "sourcePuzzleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcepuzzleid"
+        },
+        "themeTags": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Themetags",
+          "type": "array"
+        },
+        "timeLimitSec": {
+          "anyOf": [
+            {
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timelimitsec"
+        }
+      },
+      "required": [
+        "exerciseId",
+        "moduleId",
+        "mode",
+        "fen",
+        "playerColor",
+        "themeTags",
+        "ratingBand",
+        "prompt",
+        "solutionTree"
+      ],
+      "title": "Phase2ExerciseSpec",
+      "type": "object"
+    },
+    "PuzzleSolutionTree": {
+      "description": "Multi-ply UCI solution tree for Phase 2 Steps Method puzzles.",
+      "properties": {
+        "altWinningMoves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Altwinningmoves",
+          "type": "array"
+        },
+        "maxPoints": {
+          "default": 10,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Maxpoints",
+          "type": "integer"
+        },
+        "remedialModuleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remedialmoduleid"
+        },
+        "uciMoves": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ucimoves",
+          "type": "array"
+        }
+      },
+      "required": [
+        "uciMoves"
+      ],
+      "title": "PuzzleSolutionTree",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/exercises_p2.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/exercises_p2.json.",
+  "properties": {
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "exercises": {
+      "items": {
+        "$ref": "#/$defs/Phase2ExerciseSpec"
+      },
+      "minItems": 1,
+      "title": "Exercises",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "exercises"
+  ],
+  "title": "ExercisesPhase2CatalogFile",
+  "type": "object"
+}

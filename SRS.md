@@ -1,8 +1,8 @@
 # Software Requirements Specification (SRS) — JodaChess
 
-**Version:** 0.1.15
-**Status:** Approved POC Baseline
-**Target Release:** v0.1.0 (POC)
+**Version:** 0.2.0
+**Status:** Active MVP 1 Baseline
+**Target Release:** v0.2.0 (MVP 1)
 **Repository:** `meksico/JodaChess`
 
 ---
@@ -185,6 +185,7 @@ See [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.
 | `0.1.14` | 2026-12-01 | Eugene + Antigravity | Bugfix `#26`: Deduplicated `@firebase/app`, `@firebase/auth`, `@firebase/component`, and `@firebase/util` in `frontend/vite.config.ts` (`resolve.dedupe`) to eliminate split `@firebase/app` component registries (`Component auth has not been registered yet`), hardened `FirebaseAuthClient` & `RuntimeAuthAdapter` with timeout + error recovery (`initError` in `AuthState`) so `SignInView` never stalls on `Restoring your Google session…`, gated `/api/me` on `authInitialized` in `App.tsx` to eliminate spurious cold-load `401` errors, and added regression unit tests (`REQ-INFRA-002`, `REQ-DIAG-001`). |
 | `0.1.15` | 2026-12-01 | Eugene + Antigravity | Switched default Gemini coach model from retired `gemini-2.5-flash` (`HTTP 404`) to pinned `gemini-3.5-flash-lite` across backend config (`config.py`, `gemini_coach.py`), `.env.example`, `scripts/deploy_cloud_run.sh`, `docs/DEPLOY.md`, and live Cloud Run `jodachess-poc` (`REQ-COACH-001`, `REQ-INFRA-001`). |
 | `0.1.15` *(v0.2.0 Spec)* | 2026-12-05 | Eugene + Antigravity | Reviewed [jodachess_next_phase_db_architecture_handoff.md](docs/MVP%201/jodachess_next_phase_db_architecture_handoff.md) and all 8 curriculum spreadsheet tabs; authored [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.md); ratified `v0.2.0` (MVP 1) requirements (`REQ-USER-*`, `REQ-GAME-001`, `REQ-CURR-*`, `REQ-GAM-*`, `REQ-ADMIN-001`, `REQ-UX-008`, `REQ-NFR-001..005`), `v0.3.0` Phase D scope, and GitHub Milestone `v0.2.0` (`#27`–`#46`). |
+| `0.2.0` | 2026-12-05 | Eugene + Antigravity | Story `#29`: Authored `v0.2.0` Database Design ([docs/MVP 1/DB_DESIGN.md](docs/MVP%201/DB_DESIGN.md)) and updated [ARCHITECTURE.md](ARCHITECTURE.md) for the 8 user-state Firestore collections + `system_counters` + Static JSON Catalog v1 topology; created [firestore.indexes.json](firestore.indexes.json) defining all 6 composite indexes; implemented typed Pydantic contract specs (`backend/src/jodachess/domain/catalog_schemas.py`), deterministic schema exporter (`scripts/export_catalog_schemas.py`), 6 draft-2020-12 JSON Schemas (`backend/src/jodachess/catalog/schemas/*.schema.json`), and contract tests (`backend/tests/test_v020_contracts.py`) (`REQ-USER-001`, `REQ-CURR-001`, `REQ-NFR-001`, `REQ-NFR-003`, `REQ-NFR-005`). |
 
 ---
 

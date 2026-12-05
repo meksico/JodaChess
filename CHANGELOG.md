@@ -2,6 +2,13 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-05
+
+### Added
+- Authored `v0.2.0` MVP 1 Database Design ([docs/MVP 1/DB_DESIGN.md](docs/MVP%201/DB_DESIGN.md)) and updated [ARCHITECTURE.md](ARCHITECTURE.md) to reflect the ratified 8 user-state Firestore collections (`users`, `games`, `feedback_events`, `pulses`, `user_module_progress`, `user_exercise_states`, `user_streak_states`, `user_achievements`) + `system_counters/admin_feedback` + Static JSON Catalog v1 (`0` Firestore catalog reads) (`#29`).
+- Created [firestore.indexes.json](firestore.indexes.json) defining all 6 required Firestore composite indexes across `games`, `user_module_progress`, `user_exercise_states`, `feedback_events`, and `pulses` (`#29`).
+- Implemented Pydantic v2 contract schemas (`backend/src/jodachess/domain/catalog_schemas.py`) and exported 6 draft-2020-12 JSON Schema files (`backend/src/jodachess/catalog/schemas/*.schema.json` via `scripts/export_catalog_schemas.py`) covering `phases.json`, `modules.json`, `lessons_p1_p2.json`, `exercises_p1.json`, `exercises_p2.json`, and `badges.json`, with full contract verification in `backend/tests/test_v020_contracts.py` (`#29`).
+
 ## [0.1.15] - 2026-12-01
 
 ### Changed
