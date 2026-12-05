@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from jodachess.adapters import (
     DeterministicCoachAdapter,
@@ -11,10 +11,11 @@ from jodachess.adapters import (
     FirestoreStorageAdapter,
     GeminiFlashCoachAdapter,
     InMemoryStorageAdapter,
+    StaticJsonCatalogAdapter,
 )
 from jodachess.config import Settings
 from jodachess.domain.exceptions import AdapterConfigurationError
-from jodachess.ports import AuthPort, CoachPort, StoragePort
+from jodachess.ports import AuthPort, CatalogPort, CoachPort, StoragePort
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class AppContainer:
     auth: AuthPort
     storage: StoragePort
     coach: CoachPort
+    catalog: CatalogPort = field(default_factory=StaticJsonCatalogAdapter)
 
 
 def _build_auth_adapter(settings: Settings) -> AuthPort:
@@ -76,6 +78,11 @@ def _build_coach_adapter(settings: Settings) -> CoachPort:
     )
 
 
+def _build_catalog_adapter(settings: Settings) -> CatalogPort:
+    """Instantiate the static JSON CatalogPort adapter (0 Firestore reads)."""
+    return StaticJsonCatalogAdapter(catalog_dir=settings.catalog_dir)
+
+
 def build_container(settings: Settings) -> AppContainer:
     """Build and validate the full hexagonal AppContainer from Settings."""
     return AppContainer(
@@ -83,4 +90,5 @@ def build_container(settings: Settings) -> AppContainer:
         auth=_build_auth_adapter(settings),
         storage=_build_storage_adapter(settings),
         coach=_build_coach_adapter(settings),
+        catalog=_build_catalog_adapter(settings),
     )

@@ -29,6 +29,8 @@ from jodachess.domain.models import (
     GameSessionCreateRequest,
     GameSessionResponse,
     PulseRecord,
+    UserExerciseState,
+    UserModuleProgress,
     UserProfile,
     UserProfilePatchRequest,
 )
@@ -46,6 +48,8 @@ class InMemoryStorageAdapter:
         self._events: list[FeedbackEvent] = []
         self._pulses: list[PulseRecord] = []
         self._admin_counters: AdminFeedbackCounters = AdminFeedbackCounters()
+        self._module_progress: dict[str, UserModuleProgress] = {}
+        self._exercise_states: dict[str, UserExerciseState] = {}
 
     def get_user(self, uid: str) -> UserProfile | None:
         """Fetch an existing user profile by uid without mutating state."""
@@ -321,3 +325,86 @@ class InMemoryStorageAdapter:
             limit=resolved_limit,
             from_date=resolved_from_date,
         )
+
+    def get_module_progress(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> UserModuleProgress | None:
+        """Fetch user_module_progress/{uid}__{moduleId} from in-memory store."""
+        doc_id = f"{uid}__{module_id}"
+        with self._lock:
+            record = self._module_progress.get(doc_id)
+            return record.model_copy(deep=True) if record is not None else None
+
+    def list_module_progress(
+        self,
+        uid: str,
+        *,
+        phase_id: str | None = None,
+    ) -> list[UserModuleProgress]:
+        """List module progress entries for uid (optionally filtered by phaseId)."""
+        with self._lock:
+            items = [
+                item.model_copy(deep=True)
+                for item in self._module_progress.values()
+                if item.uid == uid and (phase_id is None or item.phase_id == phase_id)
+            ]
+        items.sort(key=lambda item: item.module_id)
+        items.sort(key=lambda item: item.updated_at, reverse=True)
+        return items
+
+    def upsert_module_progress(
+        self,
+        progress: UserModuleProgress,
+    ) -> UserModuleProgress:
+        """Upsert user_module_progress/{uid}__{moduleId}."""
+        doc_id = f"{progress.uid}__{progress.module_id}"
+        stored = progress.model_copy(deep=True)
+        with self._lock:
+            self._module_progress[doc_id] = stored
+        return stored.model_copy(deep=True)
+
+    def get_exercise_state(
+        self,
+        uid: str,
+        exercise_id: str,
+    ) -> UserExerciseState | None:
+        """Fetch user_exercise_states/{uid}__{exerciseId} from in-memory store."""
+        doc_id = f"{uid}__{exercise_id}"
+        with self._lock:
+            record = self._exercise_states.get(doc_id)
+            return record.model_copy(deep=True) if record is not None else None
+
+    def list_mistake_vault(
+        self,
+        uid: str,
+        *,
+        limit: int = 50,
+        module_id: str | None = None,
+    ) -> list[UserExerciseState]:
+        """List active Mistake Vault items ordered by nextReviewAt ASC."""
+        bounded_limit = max(1, min(100, limit))
+        with self._lock:
+            items = [
+                item.model_copy(deep=True)
+                for item in self._exercise_states.values()
+                if (
+                    item.uid == uid
+                    and item.in_mistake_vault
+                    and (module_id is None or item.module_id == module_id)
+                )
+            ]
+        items.sort(key=lambda item: (item.next_review_at or "", item.exercise_id))
+        return items[:bounded_limit]
+
+    def upsert_exercise_state(
+        self,
+        state: UserExerciseState,
+    ) -> UserExerciseState:
+        """Upsert user_exercise_states/{uid}__{exerciseId}."""
+        doc_id = f"{state.uid}__{state.exercise_id}"
+        stored = state.model_copy(deep=True)
+        with self._lock:
+            self._exercise_states[doc_id] = stored
+        return stored.model_copy(deep=True)

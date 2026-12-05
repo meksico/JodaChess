@@ -26,8 +26,13 @@ from jodachess.adapters.gemini_coach import (
     HttpxGeminiTransport,
 )
 from jodachess.adapters.memory_storage import InMemoryStorageAdapter
+from jodachess.adapters.static_catalog import (
+    DEFAULT_STATIC_CATALOG_DIR,
+    StaticJsonCatalogAdapter,
+)
 
 __all__ = [
+    "DEFAULT_STATIC_CATALOG_DIR",
     "DeterministicCoachAdapter",
     "DevAuthAdapter",
     "FirebaseAdminTokenVerifier",
@@ -45,5 +50,6 @@ __all__ = [
     "GeminiTransportError",
     "HttpxGeminiTransport",
     "InMemoryStorageAdapter",
+    "StaticJsonCatalogAdapter",
     "build_firestore_client",
 ]

@@ -16,6 +16,12 @@ from jodachess.diagnostics import (
     configure_logging,
     utc_now_iso,
 )
+from jodachess.domain.curriculum_catalog import (
+    CurriculumModuleDetailResponse,
+    CurriculumPhasesResponse,
+    MistakeVaultItem,
+    MistakeVaultResponse,
+)
 from jodachess.domain.exceptions import (
     AdapterConfigurationError,
     AuthError,
@@ -34,6 +40,8 @@ from jodachess.domain.models import (
     AuthConfigResponse,
     CoachCommentRequest,
     CoachCommentResponse,
+    CurriculumSessionCreateRequest,
+    CurriculumSessionResponse,
     ErrorResponse,
     FeedbackPulseRequest,
     FeedbackPulseResponse,
@@ -48,6 +56,13 @@ from jodachess.domain.models import (
     HealthResponse,
     UserProfile,
     UserProfilePatchRequest,
+)
+from jodachess.domain.progression_gate import (
+    build_curriculum_phases_response,
+    draw_module_exercises,
+    find_vault_lookup_candidates,
+    plan_curriculum_session,
+    resolve_effective_module_progress,
 )
 from jodachess.presentation.dependencies import AppContainer, build_container
 
@@ -432,6 +447,168 @@ def _register_api_routes(app: FastAPI) -> None:
             cursor=cursor,
             from_date=from_date,
         )
+
+    @app.get(
+        "/api/curriculum/phases",
+        response_model=CurriculumPhasesResponse,
+        response_model_by_alias=True,
+        tags=["curriculum"],
+    )
+    def get_curriculum_phases(
+        response: Response,
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+        phase_id: Annotated[str | None, Query(alias="phaseId")] = None,
+    ) -> CurriculumPhasesResponse:
+        """Return static curriculum phases/modules hydrated with user progress (0 catalog reads)."""
+        catalog = container.catalog.get_catalog()
+        stored_progress = container.storage.list_module_progress(user.uid)
+        result = build_curriculum_phases_response(
+            user.uid,
+            catalog,
+            stored_progress,
+            phase_id_filter=phase_id,
+        )
+        response.headers["X-Catalog-ETag"] = catalog.etag
+        response.headers["Cache-Control"] = "private, no-cache"
+        return result
+
+    @app.get(
+        "/api/curriculum/modules/{module_id}",
+        response_model=CurriculumModuleDetailResponse,
+        response_model_by_alias=True,
+        tags=["curriculum"],
+    )
+    def get_curriculum_module(
+        module_id: str,
+        response: Response,
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+        draw_count: Annotated[
+            int | None,
+            Query(alias="drawCount", ge=1, le=100),
+        ] = None,
+    ) -> CurriculumModuleDetailResponse:
+        """Return module metadata, bilingual lessons, drawn exercises, and user progress."""
+        catalog = container.catalog.get_catalog()
+        module = catalog.modules_by_id.get(module_id)
+        if module is None:
+            raise NotFoundError(f"Curriculum module '{module_id}' was not found.")
+        phase = catalog.phases_by_id[module.phase_id]
+        stored_progress = container.storage.list_module_progress(user.uid)
+        progress_by_module = {item.module_id: item for item in stored_progress}
+        effective_progress = resolve_effective_module_progress(
+            user.uid,
+            module,
+            catalog,
+            progress_by_module,
+        )
+        vault_states = container.storage.list_mistake_vault(
+            user.uid,
+            limit=max(10, draw_count or module.session_draw_count),
+            module_id=module_id,
+        )
+        drawn_exercises, vault_ids = draw_module_exercises(
+            module,
+            catalog,
+            vault_states,
+            draw_count=draw_count,
+        )
+        response.headers["X-Catalog-ETag"] = catalog.etag
+        response.headers["Cache-Control"] = "private, no-cache"
+        return CurriculumModuleDetailResponse(
+            catalog_revision=catalog.catalog_revision,
+            phase=phase,
+            module=module,
+            progress=effective_progress,
+            lessons=list(catalog.lessons_by_module.get(module_id, ())),
+            exercises=drawn_exercises,
+            mistake_vault_exercise_ids=vault_ids,
+        )
+
+    @app.get(
+        "/api/curriculum/mistake-vault",
+        response_model=MistakeVaultResponse,
+        response_model_by_alias=True,
+        tags=["curriculum"],
+    )
+    def get_mistake_vault(
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+        limit: Annotated[int, Query(ge=1, le=100)] = 25,
+        module_id: Annotated[str | None, Query(alias="moduleId")] = None,
+    ) -> MistakeVaultResponse:
+        """Return the player's active Mistake Vault re-drill queue enriched from catalog."""
+        catalog = container.catalog.get_catalog()
+        states = container.storage.list_mistake_vault(
+            user.uid,
+            limit=limit,
+            module_id=module_id,
+        )
+        items: list[MistakeVaultItem] = []
+        for state in states:
+            exercise = catalog.exercises_by_id.get(state.exercise_id)
+            mod = catalog.modules_by_id.get(state.module_id)
+            items.append(
+                MistakeVaultItem(
+                    state=state,
+                    exercise=exercise,
+                    module_title=mod.title if mod is not None else None,
+                )
+            )
+        return MistakeVaultResponse(total=len(items), limit=limit, items=items)
+
+    @app.post(
+        "/api/curriculum/sessions",
+        response_model=CurriculumSessionResponse,
+        response_model_by_alias=True,
+        tags=["curriculum"],
+    )
+    def post_curriculum_session(
+        payload: CurriculumSessionCreateRequest,
+        user: Annotated[UserProfile, Depends(_get_user_for_write)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> CurriculumSessionResponse:
+        """Idempotently score a curriculum session and update progress & Mistake Vault."""
+        catalog = container.catalog.get_catalog()
+        stored_progress = container.storage.list_module_progress(user.uid)
+        is_replay = any(
+            item.module_id == payload.module_id
+            and item.last_session_id == payload.session_id
+            for item in stored_progress
+        )
+        existing_vault = (
+            []
+            if is_replay
+            else container.storage.list_mistake_vault(
+                user.uid,
+                limit=100,
+                module_id=payload.module_id,
+            )
+        )
+        if not is_replay:
+            loaded_ids = {item.exercise_id for item in existing_vault}
+            for ex_id in find_vault_lookup_candidates(
+                payload.attempts,
+                catalog,
+                loaded_ids,
+            ):
+                historical = container.storage.get_exercise_state(user.uid, ex_id)
+                if historical is not None:
+                    existing_vault.append(historical)
+        plan = plan_curriculum_session(
+            uid=user.uid,
+            request=payload,
+            catalog=catalog,
+            stored_progress=stored_progress,
+            existing_vault_states=existing_vault,
+            now_iso=utc_now_iso(),
+        )
+        for progress_doc in plan.progress_writes:
+            container.storage.upsert_module_progress(progress_doc)
+        for exercise_doc in plan.exercise_writes:
+            container.storage.upsert_exercise_state(exercise_doc)
+        return plan.response
 
 
 def _resolve_static_media_type(path: Path) -> str | None:

@@ -2,6 +2,15 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.3] - 2026-12-05
+
+### Added
+- Implemented curriculum domain models (`CurriculumPhase`, `Module`, `LessonBlock`, `ExerciseItem`, `UserModuleProgress`, `UserExerciseState`, `CurriculumExerciseAttempt`, `CurriculumSessionCreateRequest`, `CurriculumSessionResponse`, `CurriculumPhasesResponse`, `CurriculumModuleDetailResponse`, `MistakeVaultResponse`) with mandatory bilingual `{ en, uk }` text and canonical 5D `skillWeights` summing to `1.0` (`domain/models.py`, `domain/curriculum_catalog.py`) (`#35`).
+- Added hexagonal `CatalogPort` (`ports/catalog.py`) and `StaticJsonCatalogAdapter` (`adapters/static_catalog.py`) loading all 6 static JSON catalog bundles once at startup with cross-file referential integrity validation, deterministic `X-Catalog-ETag`, optional `CATALOG_DIR` override (`config.py`), and bilingual bootstrap fallback prior to `#36` seeding (`0` Firestore catalog reads, `REQ-CURR-001`, `REQ-NFR-001`) (`#35`).
+- Implemented pure deterministic scoring, progression gate, and Mistake Vault engine (`domain/progression_gate.py`) supporting the 100-pt / `0–3★` rubric, all 6 `GateRule` types (`none`, `min_score`, `consecutive_clears`, `diagnostic_accuracy` with zero-hint lockout & remedial links, `exam_points` cooldown, `woodpecker_sprint`), zero-write read-path unlock hydration, spaced-repetition Mistake Vault write-gating (persisting `user_exercise_states` ONLY for missed/slow/flagged/in-vault items), and `lastSessionId` idempotency (`0` duplicate writes on replay) (`#35`).
+- Extended `StoragePort` (`get_module_progress`, `list_module_progress`, `upsert_module_progress`, `get_exercise_state`, `list_mistake_vault`, `upsert_exercise_state`) with 100% parity across `InMemoryStorageAdapter` and `FirestoreStorageAdapter` backed by Composite Indexes #2 and #3 (`#35`).
+- Registered `GET /api/curriculum/phases`, `GET /api/curriculum/modules/{moduleId}`, `GET /api/curriculum/mistake-vault`, and idempotent `POST /api/curriculum/sessions` in `presentation/app.py`, verified with end-to-end adapter parity and Firestore cost-ceiling tests in `backend/tests/test_curriculum_api.py` (`#35`).
+
 ## [0.2.2] - 2026-12-05
 
 ### Added

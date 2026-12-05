@@ -18,12 +18,15 @@ DEFAULT_ACTIVE_MODULE_ID: str = "mg_1_1_1"
 _PHASE_ID_RE: re.Pattern[str] = re.compile(r"^phase_[1-6]$")
 _MODULE_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$")
 _GAME_ID_RE: re.Pattern[str] = re.compile(r"^game-[0-9a-f]{12}$")
+_SESSION_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{5,95}$")
+_EXERCISE_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,95}$")
 
 LangCode = Literal["en", "uk"]
 PersonaType = Literal["academy", "hustler"]
 UserRole = Literal["user", "admin"]
 GameMode = Literal["sparring", "etude", "rapid_training", "sandbox"]
 GameResult = Literal["win", "loss", "draw"]
+ModuleProgressStatus = Literal["locked", "unlocked", "in_progress", "cooldown", "mastered"]
 CoachActor = Literal["player", "ai"]
 CoachTrigger = Literal[
     "ai_move",
@@ -172,6 +175,24 @@ def _validate_server_game_id(value: str) -> str:
         raise ValueError(
             f"Invalid gameId '{value}'; expected server-issued 'game-<12hex>'."
         )
+    return cleaned
+
+
+def _validate_session_id(value: str) -> str:
+    """Validate idempotent curriculum session identifier (#35, REQ-CURR-003)."""
+    cleaned = value.strip()
+    if not _SESSION_ID_RE.match(cleaned):
+        raise ValueError(
+            f"Invalid sessionId '{value}'; expected 6-96 safe identifier characters."
+        )
+    return cleaned
+
+
+def _validate_exercise_id(value: str) -> str:
+    """Validate curriculum exercise identifier."""
+    cleaned = value.strip()
+    if not _EXERCISE_ID_RE.match(cleaned):
+        raise ValueError(f"Invalid exerciseId '{value}'.")
     return cleaned
 
 
@@ -653,3 +674,150 @@ class AdminFeedbackResponse(_CamelModel):
     next_cursor: str | None = Field(default=None, alias="nextCursor")
     limit: int = Field(default=25, ge=1, le=100)
     from_date: str | None = Field(default=None, alias="fromDate")
+
+
+class UserModuleProgress(_CamelModel):
+    """Per-user curriculum module mastery, streak, and idempotency state (#35, REQ-CURR-003)."""
+
+    uid: str
+    module_id: str = Field(alias="moduleId")
+    phase_id: str = Field(alias="phaseId")
+    status: ModuleProgressStatus = "locked"
+    best_score_100: int = Field(default=0, ge=0, le=100, alias="bestScore100")
+    stars: int = Field(default=0, ge=0, le=3)
+    current_streak: int = Field(default=0, ge=0, alias="currentStreak")
+    best_streak: int = Field(default=0, ge=0, alias="bestStreak")
+    attempts_count: int = Field(default=0, ge=0, alias="attemptsCount")
+    last_session_id: str | None = Field(default=None, alias="lastSessionId")
+    cooldown_until: str | None = Field(default=None, alias="cooldownUntil")
+    completed_at: str | None = Field(default=None, alias="completedAt")
+    updated_at: str = Field(default="", alias="updatedAt")
+
+    @field_validator("phase_id")
+    @classmethod
+    def _check_phase_id(cls, value: str) -> str:
+        """Enforce canonical phase_1..phase_6 identifier."""
+        return _validate_phase_id(value)
+
+    @field_validator("module_id")
+    @classmethod
+    def _check_module_id(cls, value: str) -> str:
+        """Enforce valid module identifier."""
+        return _validate_module_id(value)
+
+
+class UserExerciseState(_CamelModel):
+    """Per-user Mistake Vault exercise record written only when missed/slow/flagged (#35)."""
+
+    uid: str
+    exercise_id: str = Field(alias="exerciseId")
+    module_id: str = Field(alias="moduleId")
+    attempts_count: int = Field(default=0, ge=0, alias="attemptsCount")
+    solved_count: int = Field(default=0, ge=0, alias="solvedCount")
+    blunder_count: int = Field(default=0, ge=0, alias="blunderCount")
+    avg_solve_time_ms: int = Field(default=0, ge=0, alias="avgSolveTimeMs")
+    streak_count: int = Field(default=0, ge=0, alias="streakCount")
+    in_mistake_vault: bool = Field(default=False, alias="inMistakeVault")
+    last_attempt_at: str = Field(default="", alias="lastAttemptAt")
+    next_review_at: str | None = Field(default=None, alias="nextReviewAt")
+
+    @field_validator("exercise_id")
+    @classmethod
+    def _check_exercise_id(cls, value: str) -> str:
+        """Enforce valid exercise identifier."""
+        return _validate_exercise_id(value)
+
+    @field_validator("module_id")
+    @classmethod
+    def _check_module_id(cls, value: str) -> str:
+        """Enforce valid module identifier."""
+        return _validate_module_id(value)
+
+
+class CurriculumExerciseAttempt(_CamelModel):
+    """Single exercise outcome submitted inside POST /api/curriculum/sessions (#35)."""
+
+    exercise_id: str = Field(alias="exerciseId")
+    solved: bool
+    mistakes_count: int = Field(default=0, ge=0, alias="mistakesCount")
+    hints_used: int = Field(default=0, ge=0, alias="hintsUsed")
+    solve_time_ms: int = Field(default=0, ge=0, alias="solveTimeMs")
+    timed_out: bool = Field(default=False, alias="timedOut")
+    blundered: bool = Field(default=False, alias="blundered")
+    flagged_for_vault: bool = Field(default=False, alias="flaggedForVault")
+    points_earned: int | None = Field(default=None, ge=0, le=100, alias="pointsEarned")
+    max_points: int | None = Field(default=None, ge=1, le=100, alias="maxPoints")
+    moves_played: int | None = Field(default=None, ge=0, alias="movesPlayed")
+    par_moves: int | None = Field(default=None, ge=1, alias="parMoves")
+
+    @field_validator("exercise_id")
+    @classmethod
+    def _check_exercise_id(cls, value: str) -> str:
+        """Enforce valid exercise identifier."""
+        return _validate_exercise_id(value)
+
+    @model_validator(mode="after")
+    def _check_points_bounds(self) -> CurriculumExerciseAttempt:
+        """Ensure pointsEarned does not exceed maxPoints when both are provided."""
+        if (
+            self.points_earned is not None
+            and self.max_points is not None
+            and self.points_earned > self.max_points
+        ):
+            raise ValueError("pointsEarned cannot exceed maxPoints.")
+        return self
+
+
+class CurriculumSessionCreateRequest(_CamelModel):
+    """Idempotent curriculum session submission payload for POST /api/curriculum/sessions."""
+
+    session_id: str = Field(alias="sessionId")
+    module_id: str = Field(alias="moduleId")
+    attempts: list[CurriculumExerciseAttempt] = Field(min_length=1)
+    duration_sec: int = Field(default=0, ge=0, le=28800, alias="durationSec")
+    hints_used: int | None = Field(default=None, ge=0, alias="hintsUsed")
+    completed_lesson: bool = Field(default=False, alias="completedLesson")
+
+    @field_validator("session_id")
+    @classmethod
+    def _check_session_id(cls, value: str) -> str:
+        """Validate sessionId format used for idempotent deduplication."""
+        return _validate_session_id(value)
+
+    @field_validator("module_id")
+    @classmethod
+    def _check_module_id(cls, value: str) -> str:
+        """Validate target moduleId."""
+        return _validate_module_id(value)
+
+
+class CurriculumSessionResponse(_CamelModel):
+    """Evaluated curriculum session result with stars, gate status, and vault updates."""
+
+    session_id: str = Field(alias="sessionId")
+    module_id: str = Field(alias="moduleId")
+    phase_id: str = Field(alias="phaseId")
+    idempotent_replay: bool = Field(default=False, alias="idempotentReplay")
+    score_100: int = Field(ge=0, le=100, alias="score100")
+    stars: int = Field(ge=0, le=3)
+    accuracy_pct: float = Field(ge=0.0, le=100.0, alias="accuracyPct")
+    passed_gate: bool = Field(alias="passedGate")
+    gate_reason: str = Field(alias="gateReason")
+    progress: UserModuleProgress
+    unlocked_module_ids: list[str] = Field(
+        default_factory=list,
+        alias="unlockedModuleIds",
+    )
+    unlocked_phase_ids: list[str] = Field(
+        default_factory=list,
+        alias="unlockedPhaseIds",
+    )
+    mistake_vault_updated: list[UserExerciseState] = Field(
+        default_factory=list,
+        alias="mistakeVaultUpdated",
+    )
+    remedial_module_ids: list[str] = Field(
+        default_factory=list,
+        alias="remedialModuleIds",
+    )
+    recorded_at: str = Field(alias="recordedAt")

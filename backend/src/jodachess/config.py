@@ -81,6 +81,7 @@ class Settings:
     allowed_emails: frozenset[str] = frozenset()
     workspace_dir: Path = field(default_factory=Path.cwd)
     static_dir: Path | None = None
+    catalog_dir: Path | None = None
 
     @property
     def resolved_firebase_project_id(self) -> str:
@@ -111,6 +112,8 @@ class Settings:
 
         raw_static = merged.get("STATIC_DIR", "").strip()
         static_path = Path(raw_static).resolve() if raw_static else None
+        raw_catalog = merged.get("CATALOG_DIR", "").strip()
+        catalog_path = Path(raw_catalog).resolve() if raw_catalog else None
         raw_port = merged.get("APP_PORT", "").strip() or merged.get("PORT", "").strip()
 
         return cls(
@@ -155,4 +158,5 @@ class Settings:
             allowed_emails=_parse_email_set(merged.get("ALLOWED_EMAILS", "")),
             workspace_dir=workspace,
             static_dir=static_path,
+            catalog_dir=catalog_path,
         )

@@ -15,6 +15,8 @@ from jodachess.domain.models import (
     GameSessionCreateRequest,
     GameSessionResponse,
     PulseRecord,
+    UserExerciseState,
+    UserModuleProgress,
     UserProfile,
     UserProfilePatchRequest,
 )
@@ -80,4 +82,53 @@ class StoragePort(Protocol):
         from_date: str | None = None,
     ) -> AdminFeedbackResponse:
         """Return aggregated feedback KPIs and bounded, cursor-paginated events/pulses."""
+        ...
+
+    def get_module_progress(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> UserModuleProgress | None:
+        """Fetch user_module_progress/{uid}__{moduleId} or return None."""
+        ...
+
+    def list_module_progress(
+        self,
+        uid: str,
+        *,
+        phase_id: str | None = None,
+    ) -> list[UserModuleProgress]:
+        """List a user's module progress records, optionally filtered by phaseId."""
+        ...
+
+    def upsert_module_progress(
+        self,
+        progress: UserModuleProgress,
+    ) -> UserModuleProgress:
+        """Persist or update user_module_progress/{uid}__{moduleId}."""
+        ...
+
+    def get_exercise_state(
+        self,
+        uid: str,
+        exercise_id: str,
+    ) -> UserExerciseState | None:
+        """Fetch user_exercise_states/{uid}__{exerciseId} or return None."""
+        ...
+
+    def list_mistake_vault(
+        self,
+        uid: str,
+        *,
+        limit: int = 50,
+        module_id: str | None = None,
+    ) -> list[UserExerciseState]:
+        """List active Mistake Vault items (inMistakeVault == True) ordered by nextReviewAt."""
+        ...
+
+    def upsert_exercise_state(
+        self,
+        state: UserExerciseState,
+    ) -> UserExerciseState:
+        """Persist or update user_exercise_states/{uid}__{exerciseId}."""
         ...

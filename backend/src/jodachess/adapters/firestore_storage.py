@@ -43,6 +43,8 @@ from jodachess.domain.models import (
     PulseRecord,
     ReactionCounts,
     Scores5D,
+    UserExerciseState,
+    UserModuleProgress,
     UserProfile,
     UserProfilePatchRequest,
     UserSettings,
@@ -52,6 +54,8 @@ USERS_COLLECTION: str = "users"
 GAMES_COLLECTION: str = "games"
 FEEDBACK_EVENTS_COLLECTION: str = "feedback_events"
 PULSES_COLLECTION: str = "pulses"
+USER_MODULE_PROGRESS_COLLECTION: str = "user_module_progress"
+USER_EXERCISE_STATES_COLLECTION: str = "user_exercise_states"
 SYSTEM_COUNTERS_COLLECTION: str = "system_counters"
 ADMIN_FEEDBACK_COUNTER_DOC_ID: str = "admin_feedback"
 _ORDER_DESCENDING: str = "DESCENDING"
@@ -995,3 +999,203 @@ class FirestoreStorageAdapter:
             limit=resolved_limit,
             from_date=resolved_from_date,
         )
+
+    def _deserialize_module_progress(
+        self,
+        doc_id: str,
+        raw: Mapping[str, object],
+    ) -> UserModuleProgress:
+        """Parse a Firestore user_module_progress/{uid}__{moduleId} document."""
+        fallback_uid, _, fallback_mod = doc_id.partition("__")
+        raw_cooldown = raw.get("cooldownUntil")
+        cooldown_until = (
+            _normalize_timestamp(raw_cooldown, fallback="") or None
+            if raw_cooldown is not None
+            else None
+        )
+        raw_completed = raw.get("completedAt")
+        completed_at = (
+            _normalize_timestamp(raw_completed, fallback="") or None
+            if raw_completed is not None
+            else None
+        )
+        payload: dict[str, object] = {
+            "uid": str(raw.get("uid") or fallback_uid),
+            "moduleId": str(raw.get("moduleId") or fallback_mod),
+            "phaseId": str(raw.get("phaseId") or DEFAULT_ACTIVE_PHASE_ID),
+            "status": raw.get("status", "locked"),
+            "bestScore100": raw.get("bestScore100", 0),
+            "stars": raw.get("stars", 0),
+            "currentStreak": raw.get("currentStreak", 0),
+            "bestStreak": raw.get("bestStreak", 0),
+            "attemptsCount": raw.get("attemptsCount", 0),
+            "lastSessionId": raw.get("lastSessionId"),
+            "cooldownUntil": cooldown_until,
+            "completedAt": completed_at,
+            "updatedAt": _normalize_timestamp(raw.get("updatedAt"), fallback=""),
+        }
+        return UserModuleProgress.model_validate(payload)
+
+    def _deserialize_exercise_state(
+        self,
+        doc_id: str,
+        raw: Mapping[str, object],
+    ) -> UserExerciseState:
+        """Parse a Firestore user_exercise_states/{uid}__{exerciseId} document."""
+        fallback_uid, _, fallback_ex = doc_id.partition("__")
+        raw_next_review = raw.get("nextReviewAt")
+        next_review_at = (
+            _normalize_timestamp(raw_next_review, fallback="") or None
+            if raw_next_review is not None
+            else None
+        )
+        payload: dict[str, object] = {
+            "uid": str(raw.get("uid") or fallback_uid),
+            "exerciseId": str(raw.get("exerciseId") or fallback_ex),
+            "moduleId": str(raw.get("moduleId") or DEFAULT_ACTIVE_MODULE_ID),
+            "attemptsCount": raw.get("attemptsCount", 0),
+            "solvedCount": raw.get("solvedCount", 0),
+            "blunderCount": raw.get("blunderCount", 0),
+            "avgSolveTimeMs": raw.get("avgSolveTimeMs", 0),
+            "streakCount": raw.get("streakCount", 0),
+            "inMistakeVault": bool(raw.get("inMistakeVault", False)),
+            "lastAttemptAt": _normalize_timestamp(raw.get("lastAttemptAt"), fallback=""),
+            "nextReviewAt": next_review_at,
+        }
+        return UserExerciseState.model_validate(payload)
+
+    def get_module_progress(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> UserModuleProgress | None:
+        """Fetch user_module_progress/{uid}__{moduleId} with O(1) point read."""
+        doc_id = f"{uid}__{module_id}"
+        snapshot = (
+            self._client.collection(USER_MODULE_PROGRESS_COLLECTION)
+            .document(doc_id)
+            .get()
+        )
+        if not snapshot.exists:
+            return None
+        data = snapshot.to_dict()
+        if not isinstance(data, Mapping):
+            return None
+        return self._deserialize_module_progress(snapshot.id, data)
+
+    def list_module_progress(
+        self,
+        uid: str,
+        *,
+        phase_id: str | None = None,
+    ) -> list[UserModuleProgress]:
+        """List module progress for uid using Composite Index #2 when phaseId is set."""
+        col = self._client.collection(USER_MODULE_PROGRESS_COLLECTION)
+        if phase_id is not None:
+            query: object = _apply_where(col, "uid", "==", uid)
+            query = _apply_where(query, "phaseId", "==", phase_id)
+            query = _apply_order_by(query, "updatedAt", _ORDER_DESCENDING)
+            stream_fn = getattr(query, "stream", None)
+            snapshots = list(stream_fn()) if callable(stream_fn) else list(col.stream())
+        else:
+            snapshots = list(_query_collection_by_uid(col, uid))
+
+        records: list[UserModuleProgress] = []
+        for snap in snapshots:
+            if not snap.exists:
+                continue
+            data = snap.to_dict()
+            if not isinstance(data, Mapping):
+                continue
+            rec = self._deserialize_module_progress(snap.id, data)
+            if rec.uid != uid:
+                continue
+            if phase_id is not None and rec.phase_id != phase_id:
+                continue
+            records.append(rec)
+        records.sort(key=lambda item: item.module_id)
+        records.sort(key=lambda item: item.updated_at, reverse=True)
+        return records
+
+    def upsert_module_progress(
+        self,
+        progress: UserModuleProgress,
+    ) -> UserModuleProgress:
+        """Persist user_module_progress/{uid}__{moduleId} via merge write."""
+        doc_id = f"{progress.uid}__{progress.module_id}"
+        payload = progress.model_dump(by_alias=True)
+        (
+            self._client.collection(USER_MODULE_PROGRESS_COLLECTION)
+            .document(doc_id)
+            .set(payload, merge=True)
+        )
+        return progress.model_copy(deep=True)
+
+    def get_exercise_state(
+        self,
+        uid: str,
+        exercise_id: str,
+    ) -> UserExerciseState | None:
+        """Fetch user_exercise_states/{uid}__{exerciseId} with O(1) point read."""
+        doc_id = f"{uid}__{exercise_id}"
+        snapshot = (
+            self._client.collection(USER_EXERCISE_STATES_COLLECTION)
+            .document(doc_id)
+            .get()
+        )
+        if not snapshot.exists:
+            return None
+        data = snapshot.to_dict()
+        if not isinstance(data, Mapping):
+            return None
+        return self._deserialize_exercise_state(snapshot.id, data)
+
+    def list_mistake_vault(
+        self,
+        uid: str,
+        *,
+        limit: int = 50,
+        module_id: str | None = None,
+    ) -> list[UserExerciseState]:
+        """List active Mistake Vault items using Composite Index #3."""
+        bounded_limit = max(1, min(100, limit))
+        col = self._client.collection(USER_EXERCISE_STATES_COLLECTION)
+        query: object = _apply_where(col, "uid", "==", uid)
+        query = _apply_where(query, "inMistakeVault", "==", True)
+        query = _apply_order_by(query, "nextReviewAt", _ORDER_ASCENDING)
+        if module_id is None:
+            limit_fn = getattr(query, "limit", None)
+            if callable(limit_fn):
+                query = limit_fn(bounded_limit)
+        stream_fn = getattr(query, "stream", None)
+        snapshots = list(stream_fn()) if callable(stream_fn) else list(col.stream())
+
+        items: list[UserExerciseState] = []
+        for snap in snapshots:
+            if not snap.exists:
+                continue
+            data = snap.to_dict()
+            if not isinstance(data, Mapping):
+                continue
+            state = self._deserialize_exercise_state(snap.id, data)
+            if state.uid != uid or not state.in_mistake_vault:
+                continue
+            if module_id is not None and state.module_id != module_id:
+                continue
+            items.append(state)
+        items.sort(key=lambda item: (item.next_review_at or "", item.exercise_id))
+        return items[:bounded_limit]
+
+    def upsert_exercise_state(
+        self,
+        state: UserExerciseState,
+    ) -> UserExerciseState:
+        """Persist user_exercise_states/{uid}__{exerciseId} via merge write."""
+        doc_id = f"{state.uid}__{state.exercise_id}"
+        payload = state.model_dump(by_alias=True)
+        (
+            self._client.collection(USER_EXERCISE_STATES_COLLECTION)
+            .document(doc_id)
+            .set(payload, merge=True)
+        )
+        return state.model_copy(deep=True)
