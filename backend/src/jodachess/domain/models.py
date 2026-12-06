@@ -50,6 +50,13 @@ FeedbackReaction = Literal[
 ]
 PulseRating = Literal["too_easy", "just_right", "brain_fried"]
 AdminFeedbackFilter = Literal["all", "confusing", "pulse"]
+AchievementFamily = Literal[
+    "PHASE_GATE",
+    "COGNITIVE_SKILL",
+    "CONTINUITY_PROCESS",
+    "STREAK_CADENCE",
+]
+AchievementTierRank = Literal["BRONZE", "SILVER", "GOLD", "MASTER"]
 
 
 class _CamelModel(BaseModel):
@@ -529,6 +536,10 @@ class GameCreateResponse(_CamelModel):
     game_id: str = Field(alias="gameId")
     saved_at: str = Field(alias="savedAt")
     streak_delta: StreakDeltaSummary | None = Field(default=None, alias="streakDelta")
+    newly_unlocked_badges: list[NewlyUnlockedBadge] = Field(
+        default_factory=list,
+        alias="newlyUnlockedBadges",
+    )
 
 
 class FeedbackReactionRequest(_CamelModel):
@@ -825,6 +836,10 @@ class CurriculumSessionResponse(_CamelModel):
         alias="remedialModuleIds",
     )
     streak_delta: StreakDeltaSummary | None = Field(default=None, alias="streakDelta")
+    newly_unlocked_badges: list[NewlyUnlockedBadge] = Field(
+        default_factory=list,
+        alias="newlyUnlockedBadges",
+    )
     recorded_at: str = Field(alias="recordedAt")
 
 
@@ -1021,6 +1036,25 @@ class StreakDeltaSummary(_CamelModel):
     )
     rapid_game_valid: bool | None = Field(default=None, alias="rapidGameValid")
     self_review_valid: bool | None = Field(default=None, alias="selfReviewValid")
+
+
+class LocalizedBadgeText(_CamelModel):
+    """Bilingual EN/UK text payload for unlocked badge toast notifications (#44)."""
+
+    en: str = Field(min_length=1)
+    uk: str = Field(min_length=1)
+
+
+class NewlyUnlockedBadge(_CamelModel):
+    """Hydrated badge unlock notice returned on session/game completion (#44, REQ-GAM-002)."""
+
+    badge_id: str = Field(alias="badgeId")
+    family: AchievementFamily
+    tier_rank: AchievementTierRank = Field(alias="tierRank")
+    title: LocalizedBadgeText
+    description: LocalizedBadgeText
+    icon_key: str = Field(alias="iconKey")
+    unlocked_at: str = Field(alias="unlockedAt")
 
 
 class UserAchievementRecord(_CamelModel):

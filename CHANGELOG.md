@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.9] - 2026-12-06
+
+### Added
+- Implemented deterministic 32-badge achievement catalog evaluator (`backend/src/jodachess/domain/achievement_engine.py`) with exact 1:1 coverage across all 32 static `badges.json` definitions (`ACH-PH-01..08`, `ACH-CG-01..08`, `ACH-PR-01..08`, `ACH-ST-01..08`), monotonic progress reconciliation, zero-write stability for untouched and already-unlocked badges, and full anti-gaming enforcement (`STRK-06` fatigue credit freeze with Woodpecker sprint exemption, `ACH-PH-02` zero-hint `ST-2.4.6` check, `ACH-CG-01..06/08` duplicate-submission and `voidDisconnect` guards + `STRK-07` 30+ move Rapid win rule, `ACH-PR-02` `STRK-08` unassisted self-review gate, `ACH-PR-03` genuine Mistake Vault graduations, `ACH-PR-06` `>= 2★` filter, and `ACH-PR-08` `>= 70%` accuracy floor) (`#44`, `REQ-GAM-002`, `REQ-NFR-001`).
+- Added `NewlyUnlockedBadge` and `LocalizedBadgeText` contracts to `CurriculumSessionResponse` (`POST /api/curriculum/sessions`) and `GameCreateResponse` (`POST /api/games`) so the UI can emit bilingual EN/UK `role="status"` celebration toasts with zero extra API calls, and wired `ACH-ST-08` evaluation into `PATCH /api/me` settings updates (`#44`, `REQ-GAM-002`).
+- Extended `StoragePort`, `InMemoryStorageAdapter`, and `FirestoreStorageAdapter` with O(1) `get_achievement` and atomic batch `upsert_achievements` persisting only touched/unlocked `{uid}__{badgeId}` documents (`#44`, `REQ-NFR-001`, `REQ-NFR-003`).
+- Added comprehensive 32-badge unit, anti-gaming, HTTP integration, and `InMemoryStorageAdapter` vs `FirestoreStorageAdapter` batch-parity test suite in `backend/tests/test_achievement_engine.py`, completing Feature `#42` (`13/13 SP`) (`#44`).
+
 ## [0.2.8] - 2026-12-06
 
 ### Added

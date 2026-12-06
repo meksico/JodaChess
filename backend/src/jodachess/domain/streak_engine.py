@@ -870,6 +870,7 @@ def apply_curriculum_session_to_streak(
         if module.primary_mode in {
             "PUZZLE_GUIDED",
             "PUZZLE_DIAGNOSTIC",
+            "WOODPECKER_ITEM",
             "WOODPECKER_DRILL",
         }:
             attempted = len(request.attempts)

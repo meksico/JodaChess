@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import uuid
+from collections.abc import Sequence
 
 from jodachess.diagnostics import utc_now_iso
 from jodachess.domain.exceptions import ForbiddenError
@@ -426,6 +427,17 @@ class InMemoryStorageAdapter:
             self._streak_states[state.uid] = stored
         return stored.model_copy(deep=True)
 
+    def get_achievement(
+        self,
+        uid: str,
+        badge_id: str,
+    ) -> UserAchievementRecord | None:
+        """Fetch user_achievements/{uid}__{badgeId} from in-memory store."""
+        doc_id = f"{uid}__{badge_id}"
+        with self._lock:
+            record = self._achievements.get(doc_id)
+            return record.model_copy(deep=True) if record is not None else None
+
     def list_achievements(self, uid: str) -> list[UserAchievementRecord]:
         """List stored user_achievements records belonging to uid."""
         with self._lock:
@@ -447,3 +459,19 @@ class InMemoryStorageAdapter:
         with self._lock:
             self._achievements[doc_id] = stored
         return stored.model_copy(deep=True)
+
+    def upsert_achievements(
+        self,
+        records: Sequence[UserAchievementRecord],
+    ) -> list[UserAchievementRecord]:
+        """Batch-upsert touched or newly unlocked user_achievements records."""
+        if not records:
+            return []
+        saved: list[UserAchievementRecord] = []
+        with self._lock:
+            for record in records:
+                doc_id = f"{record.uid}__{record.badge_id}"
+                stored = record.model_copy(deep=True)
+                self._achievements[doc_id] = stored
+                saved.append(stored.model_copy(deep=True))
+        return saved

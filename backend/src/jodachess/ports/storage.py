@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from jodachess.domain.models import (
@@ -143,6 +144,14 @@ class StoragePort(Protocol):
         """Persist or replace user_streak_states/{uid}."""
         ...
 
+    def get_achievement(
+        self,
+        uid: str,
+        badge_id: str,
+    ) -> UserAchievementRecord | None:
+        """Fetch user_achievements/{uid}__{badgeId} or return None if untouched."""
+        ...
+
     def list_achievements(self, uid: str) -> list[UserAchievementRecord]:
         """List stored user_achievements records belonging to uid."""
         ...
@@ -152,4 +161,11 @@ class StoragePort(Protocol):
         record: UserAchievementRecord,
     ) -> UserAchievementRecord:
         """Persist or update user_achievements/{uid}__{badgeId}."""
+        ...
+
+    def upsert_achievements(
+        self,
+        records: Sequence[UserAchievementRecord],
+    ) -> list[UserAchievementRecord]:
+        """Batch-persist touched or newly unlocked user_achievements records."""
         ...

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
@@ -1262,6 +1262,25 @@ class FirestoreStorageAdapter:
         )
         return state.model_copy(deep=True)
 
+    def get_achievement(
+        self,
+        uid: str,
+        badge_id: str,
+    ) -> UserAchievementRecord | None:
+        """Fetch user_achievements/{uid}__{badgeId} with O(1) point read."""
+        doc_id = f"{uid}__{badge_id}"
+        snapshot = (
+            self._client.collection(USER_ACHIEVEMENTS_COLLECTION)
+            .document(doc_id)
+            .get()
+        )
+        if not snapshot.exists:
+            return None
+        data = snapshot.to_dict()
+        if not isinstance(data, Mapping):
+            return None
+        return self._deserialize_achievement(snapshot.id, data)
+
     def list_achievements(self, uid: str) -> list[UserAchievementRecord]:
         """List stored user_achievements documents for uid."""
         col = self._client.collection(USER_ACHIEVEMENTS_COLLECTION)
@@ -1291,3 +1310,25 @@ class FirestoreStorageAdapter:
             .set(payload, merge=True)
         )
         return record.model_copy(deep=True)
+
+    def upsert_achievements(
+        self,
+        records: Sequence[UserAchievementRecord],
+    ) -> list[UserAchievementRecord]:
+        """Batch-persist touched/unlocked user_achievements docs (REQ-NFR-001)."""
+        if not records:
+            return []
+        batch_fn = getattr(self._client, "batch", None)
+        if callable(batch_fn) and len(records) > 1:
+            batch = batch_fn()
+            col = self._client.collection(USER_ACHIEVEMENTS_COLLECTION)
+            for record in records:
+                doc_id = f"{record.uid}__{record.badge_id}"
+                batch.set(
+                    col.document(doc_id),
+                    record.model_dump(by_alias=True),
+                    merge=True,
+                )
+            batch.commit()
+            return [record.model_copy(deep=True) for record in records]
+        return [self.upsert_achievement(record) for record in records]

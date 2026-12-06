@@ -16,6 +16,14 @@ from jodachess.diagnostics import (
     configure_logging,
     utc_now_iso,
 )
+from jodachess.domain.achievement_engine import (
+    HEALTHY_REST_BADGE_ID,
+    PHASE_4_EXIT_MODULE_ID,
+    count_graduated_vault_exercises,
+    evaluate_curriculum_session_achievements,
+    evaluate_game_achievements,
+    evaluate_profile_settings_achievements,
+)
 from jodachess.domain.curriculum_catalog import (
     CurriculumModuleDetailResponse,
     CurriculumPhasesResponse,
@@ -324,7 +332,27 @@ def _register_api_routes(app: FastAPI) -> None:
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> UserProfile:
         """Persist validated user preference, active module, and settings mutations."""
-        return container.storage.update_user_profile(user, payload)
+        updated_user = container.storage.update_user_profile(user, payload)
+        settings_updated = payload.settings is not None and (
+            payload.settings.timezone is not None
+            or payload.settings.rest_days is not None
+        )
+        if settings_updated:
+            catalog = container.catalog.get_catalog()
+            existing_rest_badge = container.storage.get_achievement(
+                updated_user.uid,
+                HEALTHY_REST_BADGE_ID,
+            )
+            ach_result = evaluate_profile_settings_achievements(
+                user_profile=updated_user,
+                catalog=catalog,
+                existing_healthy_rest=existing_rest_badge,
+                settings_configured=True,
+                now_iso=utc_now_iso(),
+            )
+            if ach_result.writes:
+                container.storage.upsert_achievements(ach_result.writes)
+        return updated_user
 
     @app.post(
         "/api/coach/comment",
@@ -368,21 +396,73 @@ def _register_api_routes(app: FastAPI) -> None:
         user: Annotated[UserProfile, Depends(_get_user_for_write)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> GameCreateResponse:
-        """Persist a completed game, its 5D scorecard, and STRK-05..08 streak updates."""
+        """Persist a completed game, 5D scorecard, streak updates, and badge unlocks."""
+        existing_game = (
+            container.storage.get_game(payload.game_id)
+            if payload.game_id is not None
+            else None
+        )
         record = container.storage.save_game(user.uid, payload)
+        now_iso = utc_now_iso()
         stored_streak = container.storage.get_streak_state(user.uid)
         updated_streak, streak_delta = apply_game_to_streak(
             stored_streak,
             user,
             game=record,
             duration_sec=payload.duration_sec,
-            now_utc=parse_utc_iso(utc_now_iso()),
+            now_utc=parse_utc_iso(now_iso),
         )
         container.storage.upsert_streak_state(updated_streak)
+
+        is_duplicate_game = existing_game is not None or any(
+            item.game_id == record.game_id
+            for item in (
+                stored_streak.recent_game_results
+                if stored_streak is not None
+                else ()
+            )
+        )
+        prev_had_move12 = (
+            existing_game is not None
+            and existing_game.self_review is not None
+            and existing_game.self_review.completed_before_engine
+            and len(existing_game.self_review.move12_imbalances) >= 1
+        )
+        review_newly_attached = (not prev_had_move12) and (record.self_review is not None)
+        phase4_exit_mastered = False
+        if (
+            record.self_review is not None
+            and record.self_review.completed_before_engine
+            and len(record.self_review.move12_imbalances) >= 1
+        ):
+            p4_prog = container.storage.get_module_progress(
+                user.uid,
+                PHASE_4_EXIT_MODULE_ID,
+            )
+            phase4_exit_mastered = p4_prog is not None and p4_prog.status == "mastered"
+
+        catalog = container.catalog.get_catalog()
+        stored_achievements = container.storage.list_achievements(user.uid)
+        ach_result = evaluate_game_achievements(
+            user_profile=user,
+            catalog=catalog,
+            game=record,
+            streak_state=updated_streak,
+            streak_delta=streak_delta,
+            stored_achievements=stored_achievements,
+            now_iso=now_iso,
+            is_duplicate_game=is_duplicate_game,
+            review_newly_attached=review_newly_attached,
+            phase4_exit_mastered=phase4_exit_mastered,
+        )
+        if ach_result.writes:
+            container.storage.upsert_achievements(ach_result.writes)
+
         return GameCreateResponse(
             game_id=record.game_id,
             saved_at=record.saved_at,
             streak_delta=streak_delta,
+            newly_unlocked_badges=list(ach_result.newly_unlocked),
         )
 
     @app.get(
@@ -657,7 +737,38 @@ def _register_api_routes(app: FastAPI) -> None:
                 now_utc=parse_utc_iso(now_iso),
             )
             container.storage.upsert_streak_state(updated_streak)
-            return plan.response.model_copy(update={"streak_delta": streak_delta})
+            merged_progress_by_id = {
+                item.module_id: item for item in stored_progress
+            }
+            for item in plan.progress_writes:
+                merged_progress_by_id[item.module_id] = item
+            graduated_vault_count = count_graduated_vault_exercises(
+                existing_vault,
+                plan.exercise_writes,
+            )
+            stored_achievements = container.storage.list_achievements(user.uid)
+            ach_result = evaluate_curriculum_session_achievements(
+                user_profile=user,
+                catalog=catalog,
+                module=module,
+                request=payload,
+                metrics=plan.metrics,
+                decision=plan.decision,
+                all_progress=list(merged_progress_by_id.values()),
+                graduated_vault_count=graduated_vault_count,
+                streak_state=updated_streak,
+                streak_delta=streak_delta,
+                stored_achievements=stored_achievements,
+                now_iso=now_iso,
+            )
+            if ach_result.writes:
+                container.storage.upsert_achievements(ach_result.writes)
+            return plan.response.model_copy(
+                update={
+                    "streak_delta": streak_delta,
+                    "newly_unlocked_badges": list(ach_result.newly_unlocked),
+                }
+            )
         return plan.response
 
     @app.get(
