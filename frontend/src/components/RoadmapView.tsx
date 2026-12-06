@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ApiPort } from '../ports/apiPort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
+import { DEFAULT_ACTIVE_PLAYABLE_RELEASES, isReleasePlayable } from '../shared/releases';
 import type { LearnTab, PhaseId } from '../shared/routes';
 import type {
   CurriculumPhasesResponse,
   CurriculumPhaseSummary,
+  CurriculumReleaseTag,
   GamificationSummaryResponse,
   Lang,
   ModuleProgressStatus,
@@ -19,6 +21,7 @@ export interface RoadmapViewProps {
   lang: Lang;
   selectedPhase: PhaseId;
   api: ApiPort;
+  activeReleases?: readonly CurriculumReleaseTag[];
   gamificationSummary?: GamificationSummaryResponse | null;
   settingsOpen?: boolean;
   onSelectPhase: (phase: PhaseId) => void;
@@ -86,6 +89,7 @@ export function RoadmapView({
   lang,
   selectedPhase,
   api,
+  activeReleases,
   gamificationSummary = null,
   settingsOpen = false,
   onSelectPhase,
@@ -168,6 +172,11 @@ export function RoadmapView({
     );
   }, [activePhaseSummary, selectedModuleId]);
 
+  const resolvedActiveReleases = useMemo(
+    () => activeReleases ?? data?.activeReleases ?? DEFAULT_ACTIVE_PLAYABLE_RELEASES,
+    [activeReleases, data?.activeReleases],
+  );
+
   const overallStats = useMemo(() => {
     if (!data) {
       return { mastered: 0, playable: 0, earnedStars: 0, maxStars: 0 };
@@ -177,7 +186,7 @@ export function RoadmapView({
     let earnedStars = 0;
     let maxStars = 0;
     for (const item of data.phases) {
-      if (item.phase.playableInRelease === 'v0.2.0') {
+      if (isReleasePlayable(item.phase.playableInRelease, resolvedActiveReleases)) {
         mastered += item.masteredModules;
         playable += item.playableModules;
         earnedStars += item.earnedStars;
@@ -185,7 +194,7 @@ export function RoadmapView({
       }
     }
     return { mastered, playable, earnedStars, maxStars };
-  }, [data]);
+  }, [data, resolvedActiveReleases]);
 
   const c = t.curriculum;
 
@@ -277,7 +286,10 @@ export function RoadmapView({
           >
             {data.phases.map((summary) => {
               const isSelected = summary.phase.phaseId === activePhaseSummary.phase.phaseId;
-              const isV030 = summary.phase.playableInRelease === 'v0.3.0';
+              const isPlayablePhase = isReleasePlayable(
+                summary.phase.playableInRelease,
+                resolvedActiveReleases,
+              );
               return (
                 <button
                   key={summary.phase.phaseId}
@@ -306,9 +318,9 @@ export function RoadmapView({
                         summary.phase.targetEloBand.max,
                       )}
                     </span>
-                    {isV030 ? (
+                    {!isPlayablePhase ? (
                       <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-200">
-                        {c.comingInV030}
+                        {c.comingInRelease(summary.phase.playableInRelease)}
                       </span>
                     ) : (
                       <span
@@ -322,7 +334,7 @@ export function RoadmapView({
                       </span>
                     )}
                   </div>
-                  {!isV030 && (
+                  {isPlayablePhase && (
                     <div className="flex items-center justify-between text-[9px] font-semibold text-slate-300">
                       <span>
                         {summary.masteredModules}/{summary.totalModules}
@@ -355,9 +367,12 @@ export function RoadmapView({
                     )}
                   </span>
                 </div>
-                {activePhaseSummary.phase.playableInRelease === 'v0.3.0' ? (
+                {!isReleasePlayable(
+                  activePhaseSummary.phase.playableInRelease,
+                  resolvedActiveReleases,
+                ) ? (
                   <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
-                    {c.comingInV030}
+                    {c.comingInRelease(activePhaseSummary.phase.playableInRelease)}
                   </span>
                 ) : (
                   <span
@@ -380,7 +395,10 @@ export function RoadmapView({
 
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-400">
                 <span>{c.formatGateRule(activePhaseSummary.phase.unlockGate)}</span>
-                {activePhaseSummary.phase.playableInRelease === 'v0.2.0' && (
+                {isReleasePlayable(
+                  activePhaseSummary.phase.playableInRelease,
+                  resolvedActiveReleases,
+                ) && (
                   <span className="text-amber-300">
                     {c.phaseProgressPill(
                       activePhaseSummary.masteredModules,
@@ -392,9 +410,12 @@ export function RoadmapView({
                 )}
               </div>
 
-              {activePhaseSummary.phase.playableInRelease === 'v0.3.0' && (
+              {!isReleasePlayable(
+                activePhaseSummary.phase.playableInRelease,
+                resolvedActiveReleases,
+              ) && (
                 <p className="mt-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-100">
-                  {c.comingInV030Desc}
+                  {c.comingInReleaseDesc(activePhaseSummary.phase.playableInRelease)}
                 </p>
               )}
             </div>
@@ -424,13 +445,19 @@ export function RoadmapView({
                     />
                     <span
                       className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${
-                        inspectedModule.module.playableInRelease === 'v0.3.0'
+                        !isReleasePlayable(
+                          inspectedModule.module.playableInRelease,
+                          resolvedActiveReleases,
+                        )
                           ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
                           : STATUS_BADGE_CLASSES[inspectedModule.progress.status]
                       }`}
                     >
-                      {inspectedModule.module.playableInRelease === 'v0.3.0'
-                        ? c.comingInV030
+                      {!isReleasePlayable(
+                        inspectedModule.module.playableInRelease,
+                        resolvedActiveReleases,
+                      )
+                        ? c.comingInRelease(inspectedModule.module.playableInRelease)
                         : c.statusLabels[inspectedModule.progress.status]}
                     </span>
                   </div>
@@ -466,7 +493,10 @@ export function RoadmapView({
                     </span>
                   </div>
 
-                  {inspectedModule.module.playableInRelease === 'v0.2.0' ? (
+                  {isReleasePlayable(
+                    inspectedModule.module.playableInRelease,
+                    resolvedActiveReleases,
+                  ) ? (
                     <button
                       type="button"
                       onClick={() => onOpenModule(inspectedModule.module.moduleId, 'lesson')}
@@ -482,12 +512,15 @@ export function RoadmapView({
                       disabled
                       className="min-h-[28px] shrink-0 cursor-not-allowed rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-[11px] font-bold text-amber-200/80"
                     >
-                      {c.comingInV030}
+                      {c.comingInRelease(inspectedModule.module.playableInRelease)}
                     </button>
                   )}
                 </div>
 
-                {inspectedModule.module.playableInRelease === 'v0.2.0' &&
+                {isReleasePlayable(
+                  inspectedModule.module.playableInRelease,
+                  resolvedActiveReleases,
+                ) &&
                   inspectedModule.progress.status === 'locked' && (
                     <p className="text-[10px] font-semibold text-slate-400">
                       {c.lockedPrerequisiteNote}
@@ -515,7 +548,10 @@ export function RoadmapView({
                     {tier.items.map((entry) => {
                       const { module: mod, progress } = entry;
                       const isSelected = inspectedModule?.module.moduleId === mod.moduleId;
-                      const isV030 = mod.playableInRelease === 'v0.3.0';
+                      const isPlayableMod = isReleasePlayable(
+                        mod.playableInRelease,
+                        resolvedActiveReleases,
+                      );
                       return (
                         <div
                           key={mod.moduleId}
@@ -546,12 +582,14 @@ export function RoadmapView({
                             <div className="flex flex-wrap items-center gap-1">
                               <span
                                 className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${
-                                  isV030
+                                  !isPlayableMod
                                     ? 'border-amber-400/40 bg-amber-500/15 text-amber-200'
                                     : STATUS_BADGE_CLASSES[progress.status]
                                 }`}
                               >
-                                {isV030 ? c.comingInV030 : c.statusLabels[progress.status]}
+                                {!isPlayableMod
+                                  ? c.comingInRelease(mod.playableInRelease)
+                                  : c.statusLabels[progress.status]}
                               </span>
                               {mod.isDiagnosticMix && (
                                 <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
@@ -561,7 +599,7 @@ export function RoadmapView({
                             </div>
                           </button>
 
-                          {!isV030 && (
+                          {isPlayableMod && (
                             <button
                               type="button"
                               onClick={() => onOpenModule(mod.moduleId, 'lesson')}

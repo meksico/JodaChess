@@ -662,3 +662,96 @@ def test_curriculum_request_models_validate_bounds() -> None:
             module_id="mg_1_1_1",
             attempts=[CurriculumExerciseAttempt(exercise_id="ex_1_1_1", solved=True)],
         )
+
+
+def test_configurable_multi_release_gates_enable_v030_and_block_v040(
+    tmp_path: Path,
+) -> None:
+    """Verify Story #50: active_playable_releases toggles v0.3.0 while gating v0.4.0."""
+    _write_catalog_bundles(tmp_path, build_bootstrap_catalog())
+    headers = {"Authorization": "Bearer dev:releases@jodachess.org"}
+
+    # 1. Default Settings enable v0.2.0 + v0.3.0, keeping v0.4.0 blocked (403)
+    storage_default = InMemoryStorageAdapter()
+    client_default = _make_app_client(storage_default, catalog_dir=tmp_path)
+    res_phases = client_default.get("/api/curriculum/phases", headers=headers)
+    assert res_phases.status_code == 200
+    body = res_phases.json()
+    assert body["activeReleases"] == ["v0.2.0", "v0.3.0"]
+    p3_summary = next(p for p in body["phases"] if p["phase"]["phaseId"] == "phase_3")
+    p5_summary = next(p for p in body["phases"] if p["phase"]["phaseId"] == "phase_5")
+    assert p3_summary["playableModules"] == 1
+    assert p5_summary["playableModules"] == 0
+
+    # Submitting a v0.4.0 module returns 403 ("scheduled for v0.4.0")
+    res_v040 = client_default.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-v040-blocked",
+            "moduleId": "wp_5_1_1",
+            "attempts": [{"exerciseId": "ex_wp_5_1_1_01", "solved": True, "solveTimeMs": 4000}],
+        },
+        headers=headers,
+    )
+    assert res_v040.status_code == 403
+    assert "v0.4.0" in res_v040.text
+
+    # Mastering st_2_4_6 unlocks Phase 3 (eg_3_1_1) and allows submitting v0.3.0 session
+    uid = storage_default.upsert_user(
+        DevAuthAdapter().verify_token("dev:releases@jodachess.org")
+    ).uid
+    storage_default.upsert_module_progress(
+        UserModuleProgress(
+            uid=uid,
+            module_id="st_2_4_6",
+            phase_id="phase_2",
+            status="mastered",
+            best_score_100=90,
+            stars=3,
+        )
+    )
+    res_v030 = client_default.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-v030-allowed",
+            "moduleId": "eg_3_1_1",
+            "durationSec": 25,
+            "attempts": [{"exerciseId": "ex_eg_3_1_1_01", "solved": True, "solveTimeMs": 9000}],
+        },
+        headers=headers,
+    )
+    assert res_v030.status_code == 200
+    assert res_v030.json()["passedGate"] is True
+
+    # 2. Restricting ACTIVE_PLAYABLE_RELEASES=v0.2.0 blocks v0.3.0 even when unlocked
+    v020_settings = Settings(
+        catalog_dir=tmp_path,
+        active_playable_releases=frozenset({"v0.2.0"}),
+    )
+    container_v020 = AppContainer(
+        settings=v020_settings,
+        auth=DevAuthAdapter(),
+        storage=storage_default,
+        coach=DeterministicCoachAdapter(),
+        catalog=StaticJsonCatalogAdapter(catalog_dir=tmp_path),
+    )
+    client_v020 = TestClient(create_app(settings=v020_settings, container=container_v020))
+    res_v020_phases = client_v020.get("/api/curriculum/phases", headers=headers)
+    assert res_v020_phases.json()["activeReleases"] == ["v0.2.0"]
+    res_v030_blocked = client_v020.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-v030-blocked",
+            "moduleId": "eg_3_1_1",
+            "attempts": [{"exerciseId": "ex_eg_3_1_1_01", "solved": True, "solveTimeMs": 9000}],
+        },
+        headers=headers,
+    )
+    assert res_v030_blocked.status_code == 403
+    assert "v0.3.0" in res_v030_blocked.text
+
+    # 3. Settings.from_env parses ACTIVE_PLAYABLE_RELEASES and rejects unknown tags
+    parsed = Settings.from_env(env={"ACTIVE_PLAYABLE_RELEASES": "v0.2.0, v0.3.0"})
+    assert parsed.active_playable_releases == frozenset({"v0.2.0", "v0.3.0"})
+    with pytest.raises(ValueError, match="ACTIVE_PLAYABLE_RELEASES"):
+        Settings.from_env(env={"ACTIVE_PLAYABLE_RELEASES": "v9.9.9"})

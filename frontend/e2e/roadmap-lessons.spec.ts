@@ -78,18 +78,25 @@ test.describe('Curriculum Roadmap Drawer, Deep-Link Routes & Interactive Lesson 
     await expect(page.getByRole('heading', { name: /Tier 1\.1/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Tier 1\.4/i })).toBeVisible();
 
-    // Switch to Phase 3 (Coming in v0.3.0)
+    // Switch to Phase 3 (active v0.3.0, synced Lucena & Philidor gate)
     await page.getByRole('button', { name: /Phase 3: Endgames/i }).click();
     await expect(page).toHaveURL(/\/roadmap\?phase=phase_3$/);
     await expect(
-      page.locator(`#${ANCHORS.roadmapDrawerTierList}`).getByText(/Coming in v0\.3\.0/i).first(),
+      page.locator(`#${ANCHORS.roadmapDrawerTierList}`).getByText(/EG-3\.3\.6/i).first(),
+    ).toBeVisible();
+
+    // Switch to Phase 5 (Coming in v0.4.0)
+    await page.getByRole('button', { name: /Phase 5: Woodpecker/i }).click();
+    await expect(page).toHaveURL(/\/roadmap\?phase=phase_5$/);
+    await expect(
+      page.locator(`#${ANCHORS.roadmapDrawerTierList}`).getByText(/Coming in v0\.4\.0/i).first(),
     ).toBeVisible();
 
     // Browser Back/Forward parity
     await page.goBack();
-    await expect(page).toHaveURL(/\/roadmap\?phase=phase_1$/);
-    await page.goForward();
     await expect(page).toHaveURL(/\/roadmap\?phase=phase_3$/);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/roadmap\?phase=phase_5$/);
 
     // Escape closes drawer back to Play Arena
     await page.keyboard.press('Escape');

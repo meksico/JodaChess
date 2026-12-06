@@ -11,9 +11,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT: Path = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR: Path = Path(__file__).resolve().parent
 BACKEND_SRC: Path = REPO_ROOT / "backend" / "src"
 if str(BACKEND_SRC) not in sys.path:
     sys.path.insert(0, str(BACKEND_SRC))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from phase3_6_specs import build_phase3_to_6_modules  # noqa: E402
 
 from jodachess.domain.catalog_schemas import (  # noqa: E402
     AchievementDefinitionSpec,
@@ -23,7 +28,6 @@ from jodachess.domain.catalog_schemas import (  # noqa: E402
     BoardDimensions,
     CurriculumPhaseSpec,
     EloBand,
-    ExerciseMode,
     ExercisesPhase1CatalogFile,
     ExercisesPhase2CatalogFile,
     GateRule,
@@ -56,7 +60,7 @@ from jodachess.domain.curriculum_catalog import (  # noqa: E402
 )
 from jodachess.domain.models import ArrowHint  # noqa: E402
 
-CATALOG_REVISION: str = "2026-12-05.v1"
+CATALOG_REVISION: str = "2026-12-06.v1"
 DEFAULT_OUTPUT_DIR: Path = BACKEND_SRC / "jodachess" / "catalog" / "v1"
 
 # Curated Phase 1 specifications (24 Mini-Games, exact Dual-Rule routing from plan §4).
@@ -2455,9 +2459,9 @@ def _build_phases() -> PhasesCatalogFile:
                 summary=LocalizedText(
                     en=(
                         "Convert winning endgames, opposition, Lucena, "
-                        "and Philidor cleanly (v0.3.0)."
+                        "and Philidor cleanly (Silman Parts 1–3)."
                     ),
-                    uk="Впевнено реалізуйте ендшпілі, опозицію, Луцену та Філідора (v0.3.0).",
+                    uk="Впевнено реалізуйте ендшпілі, опозицію, Луцену та Філідора (Сільман 1–3).",
                 ),
                 target_elo_band=EloBand(min=1150, max=1350),
                 playable_in_release="v0.3.0",
@@ -2466,6 +2470,7 @@ def _build_phases() -> PhasesCatalogFile:
                     required_module_id="st_2_4_6",
                     min_accuracy_pct=80.0,
                     max_hints_allowed=0,
+                    time_limit_sec=900,
                 ),
             ),
             CurriculumPhaseSpec(
@@ -2474,15 +2479,23 @@ def _build_phases() -> PhasesCatalogFile:
                 pedagogy_system="IMBALANCES",
                 title=LocalizedText(en="Phase 4: Imbalances", uk="Етап 4: Дисбаланси"),
                 summary=LocalizedText(
-                    en="Build concrete middlegame plans using the 7 imbalances framework (v0.3.0).",
-                    uk="Будуйте конкретні плани в міттельшпілі за системою 7 дисбалансів (v0.3.0).",
+                    en=(
+                        "Build concrete middlegame plans using the 7 imbalances framework "
+                        "and Move-12 Rapid audits."
+                    ),
+                    uk=(
+                        "Будуйте конкретні плани в міттельшпілі за 7 дисбалансами "
+                        "та оцінкою на 12-му ході."
+                    ),
                 ),
                 target_elo_band=EloBand(min=1300, max=1550),
                 playable_in_release="v0.3.0",
                 unlock_gate=GateRule(
-                    rule_type="consecutive_clears",
+                    rule_type="diagnostic_accuracy",
                     required_module_id="eg_3_4_6",
-                    consecutive_clears=3,
+                    min_accuracy_pct=80.0,
+                    max_hints_allowed=0,
+                    time_limit_sec=900,
                 ),
             ),
             CurriculumPhaseSpec(
@@ -2492,17 +2505,22 @@ def _build_phases() -> PhasesCatalogFile:
                 title=LocalizedText(en="Phase 5: Woodpecker", uk="Етап 5: Метод Вудпекера"),
                 summary=LocalizedText(
                     en=(
-                        "Automate tactical intuition across 7 compressed "
-                        "calculation cycles (v0.3.0)."
+                        "Automate tactical intuition across 7 compressed calculation "
+                        "cycles and Rapid transfer (v0.4.0)."
                     ),
-                    uk="Автоматизуйте тактичну інтуїцію за 7 стислих циклів розрахунку (v0.3.0).",
+                    uk=(
+                        "Автоматизуйте тактичну інтуїцію за 7 стислих циклів "
+                        "і перенос у рапід (v0.4.0)."
+                    ),
                 ),
                 target_elo_band=EloBand(min=1500, max=1750),
-                playable_in_release="v0.3.0",
+                playable_in_release="v0.4.0",
                 unlock_gate=GateRule(
                     rule_type="diagnostic_accuracy",
                     required_module_id="im_4_4_6",
                     min_accuracy_pct=80.0,
+                    max_hints_allowed=0,
+                    time_limit_sec=900,
                 ),
             ),
             CurriculumPhaseSpec(
@@ -2516,19 +2534,21 @@ def _build_phases() -> PhasesCatalogFile:
                 summary=LocalizedText(
                     en=(
                         "Deep calculation, prophylaxis, and 24-point exam mastery "
-                        "across 54 pillars (v0.3.0)."
+                        "across 54 Yusupov modules (v0.4.0)."
                     ),
                     uk=(
                         "Глибокий розрахунок, профілактика та 24-бальні іспити "
-                        "на 54 модулях (v0.3.0)."
+                        "на 54 модулях Юсупова (v0.4.0)."
                     ),
                 ),
                 target_elo_band=EloBand(min=1700, max=2200),
-                playable_in_release="v0.3.0",
+                playable_in_release="v0.4.0",
                 unlock_gate=GateRule(
                     rule_type="woodpecker_sprint",
                     required_module_id="wp_5_4_6",
                     min_accuracy_pct=85.0,
+                    max_hints_allowed=0,
+                    time_limit_sec=600,
                 ),
             ),
         ],
@@ -2544,167 +2564,6 @@ def _weights(t: tuple[float, float, float, float, float]) -> SkillWeights5D:
         king_safety=t[3],
         tempo=t[4],
     )
-
-
-def _build_deferred_phase_modules(
-    *,
-    phase_id: str,
-    prefix: str,
-    code_prefix: str,
-    tiers: tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...],
-    primary_mode: ExerciseMode,
-    weights_tuple: tuple[float, float, float, float, float],
-    gate_rule: GateRule,
-) -> list[ModuleSpec]:
-    """Generate 24 canonical v0.3.0 modules for Phases 3, 4, or 5."""
-    modules: list[ModuleSpec] = []
-    order = 0
-    for tier_code, en_tier, uk_tier, topics in tiers:
-        for idx, (en_topic, uk_topic) in enumerate(topics, start=1):
-            order += 1
-            is_last = order == 24
-            is_tier_gate = idx == 6
-            sub_tier: ModuleSubTier = (
-                "Gate"
-                if is_last or is_tier_gate
-                else ("Intro" if idx <= 2 else ("Core" if idx <= 4 else "Mastery"))
-            )
-            mod_id = f"{prefix}_{tier_code.replace('.', '_')}_{idx}"
-            code = f"{code_prefix}-{tier_code}.{idx}"
-            is_diag = is_tier_gate and primary_mode in {"PUZZLE_DIAGNOSTIC", "WOODPECKER_ITEM"}
-            modules.append(
-                ModuleSpec(
-                    module_id=mod_id,
-                    code=code,
-                    phase_id=phase_id,
-                    tier_code=tier_code,
-                    order=order,
-                    title=LocalizedText(en=en_topic, uk=uk_topic),
-                    objective=LocalizedText(
-                        en=f"Master {en_topic} within {en_tier} (v0.3.0).",
-                        uk=f"Опануйте тему «{uk_topic}» у розділі {uk_tier} (v0.3.0).",
-                    ),
-                    sub_tier=sub_tier,
-                    playable_in_release="v0.3.0",
-                    primary_mode="PUZZLE_DIAGNOSTIC" if is_diag else primary_mode,
-                    is_diagnostic_mix=is_diag,
-                    hints_enabled=not is_diag,
-                    session_draw_count=10 if primary_mode != "SANDBOX_DRILL" else 1,
-                    pool_size=20 if primary_mode != "SANDBOX_DRILL" else 2,
-                    skill_weights=_weights(weights_tuple),
-                    exit_gate=gate_rule if is_last else GateRule(
-                        rule_type="min_score",
-                        min_score_100=75,
-                    ),
-                )
-            )
-    return modules
-
-
-def _build_phase6_modules() -> list[ModuleSpec]:
-    """Generate all 54 canonical Phase 6 (Orange/Blue/Green x 18) LESSON_EXAM modules."""
-    tier_defs: tuple[tuple[str, ModuleSubTier, str, str], ...] = (
-        ("6.1", "Orange", "Orange Foundations", "Помаранчевий рівень"),
-        ("6.2", "Blue", "Blue Boost", "Синій рівень"),
-        ("6.3", "Green", "Green Evolution", "Зелений рівень"),
-    )
-    # 18 pillar themes with canonical 5D mappings per ARCHITECTURE_REVIEW_AND_PLAN.md §3A
-    pillars: tuple[tuple[str, str, tuple[float, float, float, float, float]], ...] = (
-        ("Mating Motifs & Net Synthesis", "Матові мотиви та сітки", (0.10, 0.40, 0.30, 0.10, 0.10)),
-        ("Tactical Calculation Drills", "Тактичний розрахунок", (0.15, 0.35, 0.35, 0.05, 0.10)),
-        (
-            "Pawn Endgame Precision",
-            "Точність у пішакових ендшпілях",
-            (0.15, 0.10, 0.45, 0.20, 0.10),
-        ),
-        ("Open Files & Outposts", "Відкриті лінії та форпости", (0.25, 0.15, 0.20, 0.10, 0.30)),
-        (
-            "Center Control & Pawn Breaks",
-            "Контроль центру та підриви",
-            (0.25, 0.15, 0.25, 0.10, 0.25),
-        ),
-        (
-            "Piece Activity & Coordination",
-            "Активність та координація фігур",
-            (0.20, 0.20, 0.20, 0.10, 0.30),
-        ),
-        ("Prophylactic Thinking", "Профілактичне мислення", (0.10, 0.10, 0.35, 0.35, 0.10)),
-        ("Rook Endgame Technique", "Техніка турових ендшпілів", (0.15, 0.10, 0.45, 0.20, 0.10)),
-        (
-            "Attacking the Castled King",
-            "Атака на рокірованого короля",
-            (0.10, 0.35, 0.25, 0.15, 0.15),
-        ),
-        ("Defensive Counter-Play", "Захист і контргра", (0.15, 0.20, 0.25, 0.30, 0.10)),
-        (
-            "Good vs Bad Minor Pieces",
-            "Добрі та погані легкі фігури",
-            (0.30, 0.10, 0.20, 0.10, 0.30),
-        ),
-        (
-            "Exchange Sacrifices & Imbalance",
-            "Жертва якості та дисбаланс",
-            (0.25, 0.25, 0.25, 0.10, 0.15),
-        ),
-        (
-            "Candidate Moves & Pruning",
-            "Ходи-кандидати та відсікання",
-            (0.10, 0.25, 0.45, 0.10, 0.10),
-        ),
-        (
-            "Weak Squares & Color Complexes",
-            "Слабкі поля та комплекси",
-            (0.25, 0.15, 0.25, 0.15, 0.20),
-        ),
-        (
-            "Dynamic Initiative & Tempo",
-            "Динамічна ініціатива та темп",
-            (0.15, 0.25, 0.25, 0.05, 0.30),
-        ),
-        ("Double-Edged Combinations", "Гострі комбінації", (0.15, 0.40, 0.30, 0.05, 0.10)),
-        ("Endgame Conversion Mastery", "Реалізація в ендшпілі", (0.20, 0.10, 0.40, 0.20, 0.10)),
-        ("Comprehensive Tier Exam", "Підсумковий іспит рівня", (0.20, 0.20, 0.25, 0.15, 0.20)),
-    )
-    modules: list[ModuleSpec] = []
-    order = 0
-    for tier_code, sub_tier, en_tier, uk_tier in tier_defs:
-        for idx, (en_name, uk_name, w_tuple) in enumerate(pillars, start=1):
-            order += 1
-            mod_id = f"yu_{tier_code.replace('.', '_')}_{idx:02d}"
-            code = f"YU-{tier_code}.{idx:02d}"
-            modules.append(
-                ModuleSpec(
-                    module_id=mod_id,
-                    code=code,
-                    phase_id="phase_6",
-                    tier_code=tier_code,
-                    order=order,
-                    title=LocalizedText(
-                        en=f"{sub_tier}: {en_name}",
-                        uk=f"{uk_tier}: {uk_name}",
-                    ),
-                    objective=LocalizedText(
-                        en=f"Pass the 24-pt {en_tier} chapter exam on {en_name} (v0.3.0).",
-                        uk=f"Складіть 24-бальний іспит ({uk_tier}) з теми «{uk_name}» (v0.3.0).",
-                    ),
-                    sub_tier=sub_tier,
-                    playable_in_release="v0.3.0",
-                    primary_mode="LESSON_EXAM",
-                    is_diagnostic_mix=False,
-                    hints_enabled=False,
-                    session_draw_count=12,
-                    pool_size=12,
-                    skill_weights=_weights(w_tuple),
-                    exit_gate=GateRule(
-                        rule_type="exam_points",
-                        min_score_100=71,
-                        max_hints_allowed=0,
-                        time_limit_sec=3600,
-                        cooldown_days_on_partial=21,
-                    ),
-                )
-            )
-    return modules
 
 
 def _build_all_modules(
@@ -2820,217 +2679,8 @@ def _build_all_modules(
             )
         )
 
-    # Phase 3 (24 Endgames)
-    modules.extend(
-        _build_deferred_phase_modules(
-            phase_id="phase_3",
-            prefix="eg",
-            code_prefix="EG",
-            tiers=(
-                (
-                    "3.1",
-                    "Tier 3.1 Basic Mates & Squares",
-                    "Рівень 3.1 Базові мати та квадрат",
-                    (
-                        ("Rule of the Square", "Правило квадрата"),
-                        ("Stalemate Trap Avoidance", "Уникнення пату"),
-                        ("Queen vs Pawn on 7th Rank", "Ферзь проти пішака на 7-й лінії"),
-                        ("Rook Pawn Corner Draws", "Нічиї з крайнім пішаком"),
-                        ("King Activity Sprint", "Активація короля"),
-                        ("Tier 3.1 Endgame Checkpoint", "Контрольний іспит 3.1"),
-                    ),
-                ),
-                (
-                    "3.2",
-                    "Tier 3.2 Pawn Endgames",
-                    "Рівень 3.2 Пішакові ендшпілі",
-                    (
-                        ("Direct Opposition", "Пряма опозиція"),
-                        ("Distant Opposition", "Дальня опозиція"),
-                        ("Key Squares Mastery", "Ключові поля"),
-                        ("Outside Passed Pawn", "Віддалений прохідний пішак"),
-                        ("Pawn Breakthrough Patterns", "Пішакові прориви"),
-                        ("Tier 3.2 Pawn Gate", "Контрольний іспит 3.2"),
-                    ),
-                ),
-                (
-                    "3.3",
-                    "Tier 3.3 Rook & Minor Endgames",
-                    "Рівень 3.3 Турові та легкі ендшпілі",
-                    (
-                        ("Philidor Third-Rank Defense", "Захист Філідора на 3-й лінії"),
-                        ("Lucena Bridge Conversion", "Міст Луцени"),
-                        ("Back-Rank Rook Defense", "Захист турою з тилу"),
-                        ("Wrong-Colored Rook Pawn", "Слон не того кольору"),
-                        ("Good Knight vs Bad Bishop", "Сильний кінь проти поганого слона"),
-                        ("Tier 3.3 Theoretical Gate", "Контрольний іспит 3.3"),
-                    ),
-                ),
-                (
-                    "3.4",
-                    "Tier 3.4 Conversion",
-                    "Рівень 3.4 Реалізація переваги",
-                    (
-                        ("Two Weaknesses Principle", "Принцип двох слабкостей"),
-                        ("Active Rook Behind Passed Pawn", "Активна тура за прохідним"),
-                        ("Opposite-Color Bishops Attack", "Різнокольорові слони в атаці"),
-                        ("Zugzwang Engineering", "Створення цугцвангу"),
-                        ("Endgame Simplification", "Спрощення у виграшний ендшпіль"),
-                        ("Phase 3 Exit Gate: Lucena & Philidor", "Іспит Етапу 3: Луцена і Філідор"),
-                    ),
-                ),
-            ),
-            primary_mode="SANDBOX_DRILL",
-            weights_tuple=(0.15, 0.10, 0.45, 0.20, 0.10),
-            gate_rule=GateRule(
-                rule_type="consecutive_clears",
-                min_score_100=80,
-                consecutive_clears=3,
-            ),
-        )
-    )
-
-    # Phase 4 (24 Imbalances)
-    modules.extend(
-        _build_deferred_phase_modules(
-            phase_id="phase_4",
-            prefix="im",
-            code_prefix="IM",
-            tiers=(
-                (
-                    "4.1",
-                    "Tier 4.1 Imbalance Foundations",
-                    "Рівень 4.1 Основи дисбалансів",
-                    (
-                        ("The 7 Imbalances Checklist", "Чек-лист 7 дисбалансів"),
-                        ("Move-12 Rapid Audit Protocol", "Протокол оцінки на 12-му ході"),
-                        ("Creating Concrete Plans", "Побудова конкретних планів"),
-                        ("Static vs Dynamic Advantages", "Статичні та динамічні переваги"),
-                        ("Prophylactic Questions", "Питання профілактики"),
-                        ("Tier 4.1 Diagnostic Tagger", "Діагностичний тегер 4.1"),
-                    ),
-                ),
-                (
-                    "4.2",
-                    "Tier 4.2 Minor Piece Battles",
-                    "Рівень 4.2 Боротьба легких фігур",
-                    (
-                        ("Knight Outpost Anchors", "Форпости для коня"),
-                        ("Good Bishop vs Bad Bishop", "Добрий слон проти поганого"),
-                        ("Bishop Pair Domination", "Перевага двох слонів"),
-                        ("Strategic Minor Piece Trades", "Стратегічні розміни легких фігур"),
-                        ("Restricting Enemy Minor Pieces", "Обмеження легких фігур суперника"),
-                        ("Tier 4.2 Minor Piece Gate", "Контрольний іспит 4.2"),
-                    ),
-                ),
-                (
-                    "4.3",
-                    "Tier 4.3 Pawn Structure & Space",
-                    "Рівень 4.3 Пішакова структура і простір",
-                    (
-                        ("Isolated Queen Pawn Plans", "Плани з ізольованим пішаком"),
-                        ("Hanging Pawns Dynamics", "Динаміка висячих пішаків"),
-                        ("Backward Pawns & Holes", "Відсталі пішаки та дірки"),
-                        ("Space Advantage & Clamp", "Простір і позиційний затиск"),
-                        ("Minority Attack Execution", "Атака пішакової меншості"),
-                        ("Tier 4.3 Structure Gate", "Контрольний іспит 4.3"),
-                    ),
-                ),
-                (
-                    "4.4",
-                    "Tier 4.4 Dynamic Synthesis",
-                    "Рівень 4.4 Динамічний синтез",
-                    (
-                        ("Open Files & 7th Rank Control", "Відкриті лінії та 7-ма горизонталь"),
-                        ("Lead in Development Punish", "Використання переваги в розвитку"),
-                        ("King Safety Imbalances", "Дисбаланс безпеки короля"),
-                        ("Transforming Advantages", "Трансформація переваги"),
-                        ("Quiet Position Planning", "Планування у тихих позиціях"),
-                        ("Phase 4 Exit Gate: Synthesis Test", "Іспит Етапу 4: Синтез планів"),
-                    ),
-                ),
-            ),
-            primary_mode="IMBALANCE_TAGGER",
-            weights_tuple=(0.25, 0.15, 0.25, 0.10, 0.25),
-            gate_rule=GateRule(
-                rule_type="diagnostic_accuracy",
-                min_accuracy_pct=80.0,
-                max_hints_allowed=0,
-            ),
-        )
-    )
-
-    # Phase 5 (24 Woodpecker)
-    modules.extend(
-        _build_deferred_phase_modules(
-            phase_id="phase_5",
-            prefix="wp",
-            code_prefix="WP",
-            tiers=(
-                (
-                    "5.1",
-                    "Tier 5.1 Cycle 1 Deep Calculation",
-                    "Рівень 5.1 Цикл 1 Глибокий розрахунок",
-                    (
-                        ("Cycle 1 Deck Part A", "Цикл 1 Блок A"),
-                        ("Cycle 1 Deck Part B", "Цикл 1 Блок B"),
-                        ("Cycle 1 Deck Part C", "Цикл 1 Блок C"),
-                        ("Cycle 1 Deck Part D", "Цикл 1 Блок D"),
-                        ("Cycle 1 Error Audit", "Аудит помилок Циклу 1"),
-                        ("Cycle 1 Completion Gate", "Контроль Циклу 1"),
-                    ),
-                ),
-                (
-                    "5.2",
-                    "Tier 5.2 Cycles 2–4 Compression",
-                    "Рівень 5.2 Стиснення Циклів 2–4",
-                    (
-                        ("Cycle 2 (14-Day Window)", "Цикл 2 (14 днів)"),
-                        ("Cycle 2 Accuracy Check", "Перевірка точності Циклу 2"),
-                        ("Cycle 3 (7-Day Window)", "Цикл 3 (7 днів)"),
-                        ("Cycle 3 Speed Benchmark", "Темповий рубіж Циклу 3"),
-                        ("Cycle 4 (3.5-Day Window)", "Цикл 4 (3.5 дні)"),
-                        ("Cycles 2–4 Retention Gate", "Контроль Циклів 2–4"),
-                    ),
-                ),
-                (
-                    "5.3",
-                    "Tier 5.3 Cycles 5–7 Sprint",
-                    "Рівень 5.3 Спринт Циклів 5–7",
-                    (
-                        ("Cycle 5 (48-Hour Block)", "Цикл 5 (48 годин)"),
-                        ("Cycle 6 Single-Day Sprint A", "Цикл 6 Одноденний спринт A"),
-                        ("Cycle 6 Precision Review", "Точнісний огляд Циклу 6"),
-                        ("Cycle 7 Single-Day Sprint B", "Цикл 7 Одноденний спринт B"),
-                        ("System-1 Pattern Reflex", "Рефлекс миттєвих патернів"),
-                        ("Sprint Mastery Checkpoint", "Спринт-рубіж 5.3"),
-                    ),
-                ),
-                (
-                    "5.4",
-                    "Tier 5.4 Transfer & Conversion",
-                    "Рівень 5.4 Перенос у практику",
-                    (
-                        ("Unseen Transfer Set A", "Нові задачі переносу A"),
-                        ("Unseen Transfer Set B", "Нові задачі переносу B"),
-                        ("Time-Trouble Tactical Reflex", "Тактика в цейтноті"),
-                        ("Rapid Conversion vs Lv7", "Реалізація у рапіді проти Lv7"),
-                        ("Blunder-Free Tactical Blitz", "Тактичний тест без зівків"),
-                        ("Phase 5 Exit Gate: 26/30 Transfer", "Іспит Етапу 5: Перенос 26/30"),
-                    ),
-                ),
-            ),
-            primary_mode="WOODPECKER_ITEM",
-            weights_tuple=(0.15, 0.40, 0.30, 0.05, 0.10),
-            gate_rule=GateRule(
-                rule_type="woodpecker_sprint",
-                min_accuracy_pct=85.0,
-            ),
-        )
-    )
-
-    # Phase 6 (54 Yusupov)
-    modules.extend(_build_phase6_modules())
+    # Phases 3-6 (126 spreadsheet-synced modules: 24 P3 + 24 P4 + 24 P5 + 54 P6, #50)
+    modules.extend(build_phase3_to_6_modules())
     return ModulesCatalogFile(catalog_revision=CATALOG_REVISION, modules=modules)
 
 
@@ -3339,8 +2989,8 @@ def _build_badges() -> BadgesCatalogFile:
             "SILVER",
             "Pawn Endgame Architect",
             "Архітектор пішакового ендшпілю",
-            "Complete Phase 3 Tier 3.2 opposition & key squares gate.",
-            "Пройдіть рубіж опозиції та ключових полів Етапу 3.2.",
+            "Pass EG-3.2.6 K+P vs. K Two-Way Sparring Gauntlet (>=80% accuracy).",
+            "Пройдіть EG-3.2.6 гаунтлет К+П проти К із точністю >=80%.",
             "phase_3_tier_2_gate",
             1.0,
             "v0.3.0",
@@ -3352,8 +3002,8 @@ def _build_badges() -> BadgesCatalogFile:
             "GOLD",
             "Imbalance Strategist",
             "Стратег дисбалансів",
-            "Clear Phase 4 Synthesis Diagnostic and 10 Move-12 Rapid audits.",
-            "Пройдіть іспит Етапу 4 та 10 оцінок дисбалансів на 12-му ході.",
+            "Pass IM-4.4.6 Synthesis Boss (>=80%) and 10 Move-12 Rapid audits (IM-4.4.5).",
+            "Пройдіть іспит IM-4.4.6 (>=80%) та 10 оцінок на 12-му ході рапіду (IM-4.4.5).",
             "phase_4_exit_gate",
             10.0,
             "v0.3.0",
@@ -3365,10 +3015,10 @@ def _build_badges() -> BadgesCatalogFile:
             "GOLD",
             "Lucena & Philidor Master",
             "Майстер Луцени й Філідора",
-            "Win Lucena and draw Philidor 3x consecutively against Lv8.",
-            "Виграйте Луцену та втримайте Філідора 3 рази поспіль проти Lv8.",
+            "Complete EG-3.3.6 6-round streak (3 Lucena wins + 3 Philidor draws) vs Lv6–8.",
+            "Пройдіть 6 раундів EG-3.3.6 поспіль (3 Луцени + 3 Філідори) проти Lv6–8.",
             "phase_3_exit_gate",
-            3.0,
+            6.0,
             "v0.3.0",
             "rook_gold",
         ),
@@ -3378,11 +3028,11 @@ def _build_badges() -> BadgesCatalogFile:
             "GOLD",
             "Woodpecker Initiated",
             "Ініціація Вудпекера",
-            "Finish Woodpecker Cycle 1 with full calculation accuracy.",
-            "Завершіть Цикл 1 Методу Вудпекера з повним розрахунком.",
+            "Pass WP-5.1.6 Cycle 1 Completion & Accuracy Baseline Gate (700-puzzle bank).",
+            "Пройдіть рубіж WP-5.1.6 завершення Циклу 1 (повний банк 700 задач).",
             "phase_5_cycle_1",
             1.0,
-            "v0.3.0",
+            "v0.4.0",
             "bolt_gold",
         ),
         (
@@ -3391,11 +3041,11 @@ def _build_badges() -> BadgesCatalogFile:
             "MASTER",
             "Single-Day Woodpecker Sprint",
             "Одноденний спринт Вудпекера",
-            "Complete Cycle 6/7 full puzzle bank at 85%+ within one day.",
-            "Пройдіть повний банк Циклу 6/7 з точністю 85%+ за один день.",
+            "Pass WP-5.3.6 Single-Day Cycle 6/7 (>=85%) + WP-5.4.6 26/30 Transfer Boss.",
+            "Пройдіть WP-5.3.6 Цикл 6/7 за день (>=85%) та бос переносу WP-5.4.6 (26/30).",
             "phase_5_sprint_gate",
             85.0,
-            "v0.3.0",
+            "v0.4.0",
             "lightning_master",
         ),
         (
@@ -3404,11 +3054,11 @@ def _build_badges() -> BadgesCatalogFile:
             "MASTER",
             "Mastery School Laureate",
             "Лауреат школи майстерності",
-            "Pass Phase 6 Orange, Blue, and Green 24-pt mastery exams.",
-            "Складіть 24-бальні іспити Помаранчевого, Синього та Зеленого рівнів.",
+            "Master all 54 Yusupov modules + YU-6.3.18 (>=18/24) & 10 annotated Rapid games.",
+            "Опануйте 54 модулі Юсупова + YU-6.3.18 (>=18/24) і 10 коментованих рапідів.",
             "phase_6_exit_gate",
             54.0,
-            "v0.3.0",
+            "v0.4.0",
             "crown_master",
         ),
         # Family 2: COGNITIVE_SKILL (ACH-CG-01..08)

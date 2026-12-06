@@ -324,7 +324,51 @@ def test_phase_gate_badges_ach_ph_01_to_08_and_anti_gaming() -> None:
     )
     assert any(b.badge_id == "ACH-PH-02" for b in res_p2_clean.newly_unlocked)
 
-    # ACH-PH-03, ACH-PH-05, ACH-PH-06, ACH-PH-07, ACH-PH-08 (Phase 3-6 gates).
+    # ACH-PH-05 Option A alignment (#50): eg_3_3_6 6-round Lucena & Philidor streak.
+    # Mastering eg_3_4_6 alone must NOT unlock ACH-PH-05; partial 3/6 streak stays locked.
+    eg_3_3_6_mod = catalog.modules_by_id["eg_3_3_6"]
+    res_ph05_partial = evaluate_curriculum_session_achievements(
+        user_profile=user,
+        catalog=catalog,
+        module=eg_3_3_6_mod,
+        request=CurriculumSessionCreateRequest(
+            session_id="sess-eg-336-partial",
+            module_id="eg_3_3_6",
+            attempts=[CurriculumExerciseAttempt(exercise_id="ex_eg_3_3_6_01", solved=True)],
+            duration_sec=240,
+        ),
+        metrics=SessionScoreMetrics(95, 3, 100.0, 0, ()),
+        decision=GateDecision(False, True, "in_progress", 3, 3, None, "3/6 streak"),
+        all_progress=[
+            UserModuleProgress(
+                uid=user.uid,
+                module_id="eg_3_4_6",
+                phase_id="phase_3",
+                status="mastered",
+                stars=3,
+                best_streak=3,
+            ),
+            UserModuleProgress(
+                uid=user.uid,
+                module_id="eg_3_3_6",
+                phase_id="phase_3",
+                status="in_progress",
+                stars=3,
+                current_streak=3,
+                best_streak=3,
+            ),
+        ],
+        graduated_vault_count=0,
+        streak_state=streak,
+        streak_delta=delta,
+        stored_achievements=[],
+        now_iso=now_iso,
+    )
+    ph05_partial_writes = {rec.badge_id: rec for rec in res_ph05_partial.writes}
+    assert ph05_partial_writes["ACH-PH-05"].progress_value == 3.0
+    assert ph05_partial_writes["ACH-PH-05"].unlocked is False
+
+    # ACH-PH-03, ACH-PH-04, ACH-PH-05, ACH-PH-06, ACH-PH-07, ACH-PH-08 (Phase 3-6 gates).
     p3_p6_progress: list[UserModuleProgress] = [
         UserModuleProgress(
             uid=user.uid,
@@ -335,11 +379,12 @@ def test_phase_gate_badges_ach_ph_01_to_08_and_anti_gaming() -> None:
         ),
         UserModuleProgress(
             uid=user.uid,
-            module_id="eg_3_4_6",
+            module_id="eg_3_3_6",
             phase_id="phase_3",
             status="mastered",
             stars=3,
-            best_streak=3,
+            current_streak=6,
+            best_streak=6,
         ),
         UserModuleProgress(
             uid=user.uid,
@@ -351,6 +396,13 @@ def test_phase_gate_badges_ach_ph_01_to_08_and_anti_gaming() -> None:
         UserModuleProgress(
             uid=user.uid,
             module_id="wp_5_1_6",
+            phase_id="phase_5",
+            status="mastered",
+            stars=3,
+        ),
+        UserModuleProgress(
+            uid=user.uid,
+            module_id="wp_5_3_6",
             phase_id="phase_5",
             status="mastered",
             stars=3,
@@ -370,10 +422,37 @@ def test_phase_gate_badges_ach_ph_01_to_08_and_anti_gaming() -> None:
                 module_id=mod.module_id,
                 phase_id="phase_6",
                 status="mastered",
+                best_score_100=80,
                 stars=2,
             )
         )
-    # Pre-seed 10 Move-12 Rapid audits on ACH-PH-04 so mastering im_4_4_6 unlocks it.
+    # Without 10 annotated Rapid games, ACH-PH-08 caps at 53/54 and stays locked.
+    wp_sprint_mod = catalog.modules_by_id["wp_5_4_6"]
+    res_ph08_blocked = evaluate_curriculum_session_achievements(
+        user_profile=user,
+        catalog=catalog,
+        module=wp_sprint_mod,
+        request=CurriculumSessionCreateRequest(
+            session_id="sess-wp-sprint-no-reviews",
+            module_id="wp_5_4_6",
+            attempts=[CurriculumExerciseAttempt(exercise_id="ex_wp_01", solved=True)],
+            duration_sec=480,
+            session_type="woodpecker_sprint",
+        ),
+        metrics=SessionScoreMetrics(92, 3, 90.0, 0, ()),
+        decision=GateDecision(True, True, "mastered", 1, 1, None, "sprint passed"),
+        all_progress=p3_p6_progress,
+        graduated_vault_count=0,
+        streak_state=streak,
+        streak_delta=delta.model_copy(update={"woodpecker_sprint_exempt": True}),
+        stored_achievements=[],
+        now_iso=now_iso,
+    )
+    ph08_blocked = {rec.badge_id: rec for rec in res_ph08_blocked.writes}["ACH-PH-08"]
+    assert ph08_blocked.progress_value == 53.0
+    assert ph08_blocked.unlocked is False
+
+    # Pre-seed 10 Move-12 Rapid audits on ACH-PH-04 and 10 valid self-reviews for ACH-PH-08.
     seeded_ph04 = UserAchievementRecord(
         uid=user.uid,
         badge_id="ACH-PH-04",
@@ -381,7 +460,7 @@ def test_phase_gate_badges_ach_ph_01_to_08_and_anti_gaming() -> None:
         target_threshold=10.0,
         unlocked=False,
     )
-    wp_sprint_mod = catalog.modules_by_id["wp_5_4_6"]
+    streak_with_10_reviews = streak.model_copy(update={"valid_self_reviews_count": 10})
     res_p3_p6 = evaluate_curriculum_session_achievements(
         user_profile=user,
         catalog=catalog,
@@ -397,7 +476,7 @@ def test_phase_gate_badges_ach_ph_01_to_08_and_anti_gaming() -> None:
         decision=GateDecision(True, True, "mastered", 1, 1, None, "sprint passed"),
         all_progress=p3_p6_progress,
         graduated_vault_count=0,
-        streak_state=streak,
+        streak_state=streak_with_10_reviews,
         streak_delta=delta.model_copy(update={"woodpecker_sprint_exempt": True}),
         stored_achievements=[seeded_ph04],
         now_iso=now_iso,
@@ -764,11 +843,18 @@ def test_fatigue_cap_freezes_badge_credit_except_woodpecker_sprint() -> None:
         all_progress=[
             UserModuleProgress(
                 uid=user.uid,
+                module_id="wp_5_3_6",
+                phase_id="phase_5",
+                status="mastered",
+                stars=3,
+            ),
+            UserModuleProgress(
+                uid=user.uid,
                 module_id="wp_5_4_6",
                 phase_id="phase_5",
                 status="mastered",
                 stars=3,
-            )
+            ),
         ],
         graduated_vault_count=0,
         streak_state=state_wp,

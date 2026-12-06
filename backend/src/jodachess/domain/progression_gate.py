@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from jodachess.domain.catalog_schemas import (
     Phase2ExerciseSpec,
+    ReleaseTag,
     StarRubric,
 )
 from jodachess.domain.curriculum_catalog import (
@@ -39,6 +40,23 @@ MISTAKE_VAULT_GRADUATION_STREAK: int = 2
 MISTAKE_VAULT_REVIEW_HOURS_MISS: int = 24
 MISTAKE_VAULT_REVIEW_HOURS_SLOW: int = 48
 MISTAKE_VAULT_REVIEW_HOURS_RECOVERY: int = 72
+SUPPORTED_RELEASE_TAGS: tuple[ReleaseTag, ...] = ("v0.2.0", "v0.3.0", "v0.4.0")
+ACTIVE_PLAYABLE_RELEASES: frozenset[ReleaseTag] = frozenset({"v0.2.0", "v0.3.0"})
+
+
+def is_release_playable(
+    release: ReleaseTag,
+    active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
+) -> bool:
+    """Return True when a phase, module, or badge release tag is active (#50)."""
+    return release in active_releases
+
+
+def ordered_active_releases(
+    active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
+) -> list[ReleaseTag]:
+    """Return active release tags in canonical semantic release order."""
+    return [tag for tag in SUPPORTED_RELEASE_TAGS if tag in active_releases]
 
 
 @dataclass(frozen=True)
@@ -435,6 +453,7 @@ def build_curriculum_phases_response(
     stored_progress: Sequence[UserModuleProgress],
     *,
     phase_id_filter: str | None = None,
+    active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
 ) -> CurriculumPhasesResponse:
     """Combine immutable static phases/modules with user progress (0 catalog reads)."""
     if phase_id_filter is not None and phase_id_filter not in catalog.phases_by_id:
@@ -460,7 +479,7 @@ def build_curriculum_phases_response(
                 catalog,
                 progress_by_module,
             )
-            if mod.playable_in_release == "v0.2.0":
+            if is_release_playable(mod.playable_in_release, active_releases):
                 playable_count += 1
             if effective.status == "mastered":
                 mastered_count += 1
@@ -484,6 +503,7 @@ def build_curriculum_phases_response(
         schema_version=catalog.schema_version,
         catalog_revision=catalog.catalog_revision,
         etag=catalog.etag,
+        active_releases=ordered_active_releases(active_releases),
         phases=summaries,
     )
 
@@ -696,12 +716,13 @@ def plan_curriculum_session(
     stored_progress: Sequence[UserModuleProgress],
     existing_vault_states: Sequence[UserExerciseState],
     now_iso: str,
+    active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
 ) -> SessionEvaluationPlan:
     """Validate, score, dedupe, and plan minimal writes for POST /api/curriculum/sessions."""
     module = catalog.modules_by_id.get(request.module_id)
     if module is None:
         raise NotFoundError(f"Curriculum module '{request.module_id}' was not found.")
-    if module.playable_in_release != "v0.2.0":
+    if not is_release_playable(module.playable_in_release, active_releases):
         raise ForbiddenError(
             f"Curriculum module '{module.module_id}' is scheduled for "
             f"{module.playable_in_release} and is not yet playable."
@@ -838,7 +859,7 @@ def plan_curriculum_session(
         )
         if after_eff.status == "unlocked":
             unlocked_module_ids.append(candidate.module_id)
-            if candidate.playable_in_release == "v0.2.0":
+            if is_release_playable(candidate.playable_in_release, active_releases):
                 progress_writes.append(
                     after_eff.model_copy(update={"updated_at": now_iso})
                 )

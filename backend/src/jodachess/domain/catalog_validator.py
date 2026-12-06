@@ -420,12 +420,15 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
     if len(catalog.modules) != 174:
         errors.append(f"Expected exactly 174 modules, found {len(catalog.modules)}")
 
-    playable_modules = [m for m in catalog.modules if m.playable_in_release == "v0.2.0"]
-    deferred_modules = [m for m in catalog.modules if m.playable_in_release == "v0.3.0"]
-    if len(playable_modules) != 48:
-        errors.append(f"Expected 48 playable v0.2.0 modules, found {len(playable_modules)}")
-    if len(deferred_modules) != 126:
-        errors.append(f"Expected 126 v0.3.0 modules, found {len(deferred_modules)}")
+    v020_modules = [m for m in catalog.modules if m.playable_in_release == "v0.2.0"]
+    v030_modules = [m for m in catalog.modules if m.playable_in_release == "v0.3.0"]
+    v040_modules = [m for m in catalog.modules if m.playable_in_release == "v0.4.0"]
+    if len(v020_modules) != 48:
+        errors.append(f"Expected 48 playable v0.2.0 modules, found {len(v020_modules)}")
+    if len(v030_modules) != 48:
+        errors.append(f"Expected 48 v0.3.0 modules, found {len(v030_modules)}")
+    if len(v040_modules) != 78:
+        errors.append(f"Expected 78 v0.4.0 modules, found {len(v040_modules)}")
 
     expected_phase_counts = {
         "phase_1": 24,

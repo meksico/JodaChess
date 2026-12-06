@@ -195,3 +195,104 @@ def test_seed_pipeline_ingests_cc0_lichess_csv_and_cross_checks_chessjs(
     # Cross-check committed catalog with Node chess.js when available
     cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
     assert cross_check_fn(DEFAULT_STATIC_CATALOG_DIR) == []
+
+
+def test_phase3_to_6_spreadsheet_sync_and_option_a_badges() -> None:
+    """Verify Story #50: 126 Phase 3-6 metadata sync, multi-release tags, & ACH-PH-03..08."""
+    catalog, errors = validate_catalog_directory(DEFAULT_STATIC_CATALOG_DIR)
+    assert errors == []
+
+    # Release split across phases and 174 modules
+    phase_releases = {phase.phase_id: phase.playable_in_release for phase in catalog.phases}
+    assert phase_releases == {
+        "phase_1": "v0.2.0",
+        "phase_2": "v0.2.0",
+        "phase_3": "v0.3.0",
+        "phase_4": "v0.3.0",
+        "phase_5": "v0.4.0",
+        "phase_6": "v0.4.0",
+    }
+    assert sum(1 for m in catalog.modules if m.playable_in_release == "v0.2.0") == 48
+    assert sum(1 for m in catalog.modules if m.playable_in_release == "v0.3.0") == 48
+    assert sum(1 for m in catalog.modules if m.playable_in_release == "v0.4.0") == 78
+
+    # Phase 4 unlock gate aligns to EG-3.4.6 diagnostic boss (>=80%, 0 hints)
+    p4 = catalog.phases_by_id["phase_4"]
+    assert p4.unlock_gate.rule_type == "diagnostic_accuracy"
+    assert p4.unlock_gate.required_module_id == "eg_3_4_6"
+    assert p4.unlock_gate.min_accuracy_pct == 80.0
+
+    # Key Phase 3 spreadsheet gates
+    eg_3_1_1 = catalog.modules_by_id["eg_3_1_1"]
+    assert eg_3_1_1.title.en == "The Rule of the Square (Pawn Race Geometry)"
+    assert eg_3_1_1.primary_mode == "PUZZLE_DIAGNOSTIC"
+    assert eg_3_1_1.secondary_modes == ["SANDBOX_DRILL"]
+
+    eg_3_3_6 = catalog.modules_by_id["eg_3_3_6"]
+    assert eg_3_3_6.title.en == "Lucena & Philidor 3x Streak Trial (Core Phase Gate)"
+    assert eg_3_3_6.exit_gate.rule_type == "consecutive_clears"
+    assert eg_3_3_6.exit_gate.consecutive_clears == 6
+    assert eg_3_3_6.exit_gate.max_hints_allowed == 0
+    assert eg_3_3_6.session_draw_count == 6
+
+    eg_3_4_6 = catalog.modules_by_id["eg_3_4_6"]
+    assert eg_3_4_6.title.en == "Phase 3 Endgame & Conversion Boss Gauntlet"
+    assert eg_3_4_6.primary_mode == "PUZZLE_DIAGNOSTIC"
+    assert eg_3_4_6.secondary_modes == ["SANDBOX_DRILL"]
+    assert eg_3_4_6.session_draw_count == 12
+    assert eg_3_4_6.exit_gate.rule_type == "diagnostic_accuracy"
+    assert eg_3_4_6.exit_gate.min_accuracy_pct == 80.0
+    assert eg_3_4_6.exit_gate.time_limit_sec == 900
+
+    # Key Phase 4 spreadsheet gates
+    im_4_4_5 = catalog.modules_by_id["im_4_4_5"]
+    assert im_4_4_5.title.en == "Move-12 Rapid Check-In Protocol"
+    assert im_4_4_5.session_draw_count == 10
+    im_4_4_6 = catalog.modules_by_id["im_4_4_6"]
+    assert im_4_4_6.title.en == "Grand Imbalances Synthesis Boss (Phase 4 Exit)"
+    assert im_4_4_6.session_draw_count == 15
+    assert im_4_4_6.exit_gate.min_accuracy_pct == 80.0
+    assert im_4_4_6.exit_gate.max_hints_allowed == 0
+
+    # Key Phase 5 spreadsheet gates
+    wp_5_3_6 = catalog.modules_by_id["wp_5_3_6"]
+    assert wp_5_3_6.title.en == "Single-Day ≥85% Mastery Gate"
+    assert wp_5_3_6.playable_in_release == "v0.4.0"
+    assert wp_5_3_6.exit_gate.rule_type == "woodpecker_sprint"
+    assert wp_5_3_6.exit_gate.min_accuracy_pct == 85.0
+    wp_5_4_6 = catalog.modules_by_id["wp_5_4_6"]
+    assert wp_5_4_6.title.en == "Grand Woodpecker & Rapid Transfer Boss (Phase 5 Exit)"
+    assert wp_5_4_6.session_draw_count == 30
+    assert wp_5_4_6.exit_gate.time_limit_sec == 600
+
+    # All 54 Phase 6 Yusupov modules (yu_6_1_1..yu_6_3_18) & 24-puzzle synthesis exams
+    p6_mods = catalog.modules_by_phase["phase_6"]
+    assert len(p6_mods) == 54
+    for mod in p6_mods:
+        assert mod.playable_in_release == "v0.4.0"
+        assert mod.primary_mode == "LESSON_EXAM"
+        assert mod.hints_enabled is False
+        idx = int(mod.code.split(".")[-1])
+        if idx in {6, 12, 18}:
+            assert mod.session_draw_count == 24
+            assert mod.is_diagnostic_mix is True
+            assert len(mod.exit_gate.reset_block_module_ids) == 6
+        else:
+            assert mod.session_draw_count == 12
+            assert mod.exit_gate.reset_block_module_ids == [mod.module_id]
+
+    yu_grad = catalog.modules_by_id["yu_6_3_18"]
+    assert yu_grad.code == "YU-6.3.18"
+    assert yu_grad.exit_gate.min_exam_points == 18
+    assert yu_grad.exit_gate.partial_min_exam_points == 14
+    assert yu_grad.exit_gate.cooldown_days_on_partial == 30
+    assert yu_grad.exit_gate.time_limit_sec == 10800
+
+    # Option A badge reconciliation (REQ-GAM-003): 26 live v0.2.0 badges preserved
+    v020_badges = [b for b in catalog.badges if b.playable_in_release == "v0.2.0"]
+    v030_badges = [b for b in catalog.badges if b.playable_in_release == "v0.3.0"]
+    v040_badges = [b for b in catalog.badges if b.playable_in_release == "v0.4.0"]
+    assert len(v020_badges) == 26
+    assert {b.badge_id for b in v030_badges} == {"ACH-PH-03", "ACH-PH-04", "ACH-PH-05"}
+    assert {b.badge_id for b in v040_badges} == {"ACH-PH-06", "ACH-PH-07", "ACH-PH-08"}
+    assert catalog.badges_by_id["ACH-PH-05"].target_threshold == 6.0

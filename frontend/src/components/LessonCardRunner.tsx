@@ -15,6 +15,7 @@ import type { ApiPort } from '../ports/apiPort';
 import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
+import { isReleasePlayable } from '../shared/releases';
 import type { LearnTab, PhaseId } from '../shared/routes';
 import {
   isPhase1SandboxExercise,
@@ -621,8 +622,8 @@ export function LessonCardRunner({
               {'☆'.repeat(Math.max(0, 3 - progress.stars))}
             </span>
             <span className="rounded bg-slate-800 px-1.5 py-0.5 font-bold text-slate-200">
-              {mod.playableInRelease === 'v0.3.0'
-                ? c.comingInV030
+              {!isReleasePlayable(mod.playableInRelease)
+                ? c.comingInRelease(mod.playableInRelease)
                 : c.statusLabels[progress.status]}
             </span>
           </div>
@@ -640,10 +641,10 @@ export function LessonCardRunner({
             {!activeLesson ? (
               <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3">
                 <h2 className="text-xs font-extrabold text-amber-200">
-                  {c.learnNoLessonsV030Title}
+                  {c.learnNoLessonsReleaseTitle(mod.playableInRelease)}
                 </h2>
                 <p className="mt-1 text-[11px] text-amber-100/90">
-                  {c.learnNoLessonsV030Desc}
+                  {c.learnNoLessonsReleaseDesc(mod.playableInRelease)}
                 </p>
                 <button
                   type="button"

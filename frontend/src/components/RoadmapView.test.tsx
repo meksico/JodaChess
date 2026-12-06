@@ -12,12 +12,12 @@ const RUBRIC = { oneStarMin: 60, twoStarMin: 75, threeStarMin: 90 } as const;
 function makeModule(
   moduleId: string,
   code: string,
-  phaseId: 'phase_1' | 'phase_2' | 'phase_3',
+  phaseId: 'phase_1' | 'phase_2' | 'phase_3' | 'phase_5',
   tierCode: string,
   order: number,
   status: 'locked' | 'unlocked' | 'in_progress' | 'mastered',
   stars: number,
-  playableInRelease: 'v0.2.0' | 'v0.3.0' = 'v0.2.0',
+  playableInRelease: 'v0.2.0' | 'v0.3.0' | 'v0.4.0' = 'v0.2.0',
   isDiagnosticMix = false,
 ): ModuleWithProgress {
   return {
@@ -56,8 +56,9 @@ function makeModule(
 
 const SAMPLE_PHASES: CurriculumPhasesResponse = {
   schemaVersion: 'v1',
-  catalogRevision: '2026-12-05.v1',
+  catalogRevision: '2026-12-06.v1',
   etag: '"v1-test"',
+  activeReleases: ['v0.2.0', 'v0.3.0'],
   phases: [
     {
       phase: {
@@ -122,10 +123,10 @@ const SAMPLE_PHASES: CurriculumPhasesResponse = {
       },
       unlocked: false,
       totalModules: 1,
-      playableModules: 0,
+      playableModules: 1,
       masteredModules: 0,
       earnedStars: 0,
-      maxStars: 0,
+      maxStars: 3,
       modules: [
         makeModule('eg_3_1_1', 'EG-3.1.1', 'phase_3', '3.1', 1, 'locked', 0, 'v0.3.0'),
       ],
@@ -139,7 +140,7 @@ const SAMPLE_PHASES: CurriculumPhasesResponse = {
         summary: { en: 'Imbalances.', uk: 'Дисбаланси.' },
         targetEloBand: { min: 1300, max: 1550 },
         playableInRelease: 'v0.3.0',
-        unlockGate: { ruleType: 'consecutive_clears', consecutiveClears: 3, starRubric: RUBRIC },
+        unlockGate: { ruleType: 'diagnostic_accuracy', minAccuracyPct: 80, starRubric: RUBRIC },
       },
       unlocked: false,
       totalModules: 0,
@@ -157,16 +158,18 @@ const SAMPLE_PHASES: CurriculumPhasesResponse = {
         title: { en: 'Phase 5: Woodpecker', uk: 'Етап 5: Вудпекер' },
         summary: { en: 'Woodpecker.', uk: 'Вудпекер.' },
         targetEloBand: { min: 1500, max: 1750 },
-        playableInRelease: 'v0.3.0',
+        playableInRelease: 'v0.4.0',
         unlockGate: { ruleType: 'diagnostic_accuracy', minAccuracyPct: 80, starRubric: RUBRIC },
       },
       unlocked: false,
-      totalModules: 0,
+      totalModules: 1,
       playableModules: 0,
       masteredModules: 0,
       earnedStars: 0,
       maxStars: 0,
-      modules: [],
+      modules: [
+        makeModule('wp_5_1_1', 'WP-5.1.1', 'phase_5', '5.1', 1, 'locked', 0, 'v0.4.0'),
+      ],
     },
     {
       phase: {
@@ -176,7 +179,7 @@ const SAMPLE_PHASES: CurriculumPhasesResponse = {
         title: { en: 'Phase 6: Mastery Exams', uk: 'Етап 6: Іспити' },
         summary: { en: 'Exams.', uk: 'Іспити.' },
         targetEloBand: { min: 1700, max: 2200 },
-        playableInRelease: 'v0.3.0',
+        playableInRelease: 'v0.4.0',
         unlockGate: { ruleType: 'woodpecker_sprint', minAccuracyPct: 85, starRubric: RUBRIC },
       },
       unlocked: false,
@@ -209,8 +212,8 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
   };
 }
 
-describe('RoadmapView (#38)', () => {
-  it('displays 6 phases, 4 tiers in Phase 1, star ratings, Coming in v0.3.0 badges, and opens a lesson', async () => {
+describe('RoadmapView (#38, #50)', () => {
+  it('displays 6 phases, 4 tiers in Phase 1, star ratings, Coming in v0.4.0 badges, and opens a lesson', async () => {
     const user = userEvent.setup();
     const api = createMockApi();
     const onSelectPhase = vi.fn();
@@ -236,8 +239,9 @@ describe('RoadmapView (#38)', () => {
 
     // All 6 phases are listed
     expect(screen.getAllByRole('button', { name: /Phase [1-6]:/i })).toHaveLength(6);
-    // Phases 3-6 clearly marked Coming in v0.3.0
-    expect(screen.getAllByText(/Coming in v0\.3\.0/i).length).toBeGreaterThanOrEqual(4);
+    // Phases 5-6 clearly marked Coming in v0.4.0 while Phases 3-4 are active v0.3.0
+    expect(screen.getAllByText(/Coming in v0\.4\.0/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/Coming in v0\.3\.0/i)).toBeNull();
     // All 4 tiers of Phase 1 rendered
     expect(screen.getByRole('heading', { name: /Tier 1\.1/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Tier 1\.2/i })).toBeInTheDocument();
@@ -261,13 +265,13 @@ describe('RoadmapView (#38)', () => {
     expect(onBackToBoard).toHaveBeenCalled();
   });
 
-  it('renders Ukrainian (UK) labels and disabled Coming in v0.3.0 CTA on Phase 3', async () => {
+  it('renders Ukrainian (UK) labels and disabled Coming in v0.4.0 CTA on Phase 5', async () => {
     const api = createMockApi();
     render(
       <RoadmapView
         t={COPY.uk}
         lang="uk"
-        selectedPhase="phase_3"
+        selectedPhase="phase_5"
         api={api}
         onSelectPhase={vi.fn()}
         onOpenModule={vi.fn()}
@@ -277,11 +281,37 @@ describe('RoadmapView (#38)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Етап 3: Ендшпілі/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Етап 5: Вудпекер/i })).toBeInTheDocument();
     });
 
     const disabledBtns = screen
-      .getAllByRole('button', { name: /Скоро у v0\.3\.0/i })
+      .getAllByRole('button', { name: /Скоро у v0\.4\.0/i })
+      .filter((btn) => (btn as HTMLButtonElement).disabled);
+    expect(disabledBtns.length).toBe(1);
+  });
+
+  it('supports configurable activeReleases prop to gate v0.3.0 when only v0.2.0 is active', async () => {
+    const api = createMockApi();
+    render(
+      <RoadmapView
+        t={COPY.en}
+        lang="en"
+        selectedPhase="phase_3"
+        api={api}
+        activeReleases={['v0.2.0']}
+        onSelectPhase={vi.fn()}
+        onOpenModule={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToBoard={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Phase 3: Endgames/i })).toBeInTheDocument();
+    });
+
+    const disabledBtns = screen
+      .getAllByRole('button', { name: /Coming in v0\.3\.0/i })
       .filter((btn) => (btn as HTMLButtonElement).disabled);
     expect(disabledBtns.length).toBe(1);
   });

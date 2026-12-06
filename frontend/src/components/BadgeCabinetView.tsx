@@ -8,6 +8,7 @@ import {
 } from '../domain/gamification';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
+import { isReleasePlayable } from '../shared/releases';
 import {
   BADGE_FAMILY_FILTERS,
   BADGE_RANK_FILTERS,
@@ -384,9 +385,9 @@ export function BadgeCabinetView({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    {badge.playableInRelease === 'v0.3.0' && (
+                    {!isReleasePlayable(badge.playableInRelease) && (
                       <span className="self-start rounded border border-indigo-500/40 bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-200">
-                        {g.badgeComingInV030}
+                        {g.badgeComingInRelease(badge.playableInRelease)}
                       </span>
                     )}
                   </div>

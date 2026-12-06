@@ -13,6 +13,7 @@ import type {
   AchievementTierRank,
   BotLevel,
   CoachDeliveryMode,
+  CurriculumReleaseTag,
   ExerciseMode,
   FeedbackReaction,
   GateRule,
@@ -232,6 +233,8 @@ export interface CopyDictionary {
     roadmapRetryBtn: string;
     comingInV030: string;
     comingInV030Desc: string;
+    comingInRelease: (release: CurriculumReleaseTag) => string;
+    comingInReleaseDesc: (release: CurriculumReleaseTag) => string;
     playableNowBadge: string;
     phaseUnlockedBadge: string;
     phaseLockedBadge: string;
@@ -269,6 +272,8 @@ export interface CopyDictionary {
     microCheckContinuePracticeBtn: string;
     learnNoLessonsV030Title: string;
     learnNoLessonsV030Desc: string;
+    learnNoLessonsReleaseTitle: (release: CurriculumReleaseTag) => string;
+    learnNoLessonsReleaseDesc: (release: CurriculumReleaseTag) => string;
     practiceTitle: string;
     practicePoolSummary: (drawCount: number, poolSize: number) => string;
     practiceMistakeVaultSummary: (count: number) => string;
@@ -436,6 +441,7 @@ export interface CopyDictionary {
     badgeLockedLabel: string;
     badgeProgressLabel: (current: string, target: string) => string;
     badgeComingInV030: string;
+    badgeComingInRelease: (release: CurriculumReleaseTag) => string;
     badgeEmptyTitle: string;
     badgeResetFiltersBtn: string;
     badgeMatchesCount: (shown: number, total: number) => string;
@@ -908,6 +914,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
       comingInV030: 'Coming in v0.3.0',
       comingInV030Desc:
         'Curriculum structure and mastery gates are previewable now; interactive drills unlock in v0.3.0.',
+      comingInRelease: (release) => `Coming in ${release}`,
+      comingInReleaseDesc: (release) =>
+        `Curriculum structure and mastery gates are previewable now; interactive drills unlock in ${release}.`,
       playableNowBadge: 'Playable v0.2.0',
       phaseUnlockedBadge: 'Unlocked',
       phaseLockedBadge: 'Gate Locked',
@@ -954,6 +963,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
           return `Sprint gate: >= ${gate.minAccuracyPct ?? 85}% accuracy.`;
         }
         if (gate.ruleType === 'exam_points') {
+          if (gate.minExamPoints) {
+            return `Exam gate: >= ${gate.minExamPoints}/24 pts.`;
+          }
           return `Exam gate: >= ${gate.minScore100 ?? 75} pts.`;
         }
         return `Exit gate: score >= ${gate.minScore100 ?? 60}/100 (1★+).`;
@@ -986,6 +998,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
       learnNoLessonsV030Title: 'Coming in v0.3.0',
       learnNoLessonsV030Desc:
         'This phase module is mapped on the roadmap; interactive lesson cards and drills arrive in v0.3.0.',
+      learnNoLessonsReleaseTitle: (release) => `Coming in ${release}`,
+      learnNoLessonsReleaseDesc: (release) =>
+        `This phase module is mapped on the roadmap; interactive lesson cards and drills arrive in ${release}.`,
       practiceTitle: 'Module Practice Arena',
       practicePoolSummary: (drawCount, poolSize) =>
         `Draws ${drawCount} exercise(s) from a validated pool of ${poolSize}.`,
@@ -1240,6 +1255,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
       badgeLockedLabel: 'Locked',
       badgeProgressLabel: (current, target) => `${current} / ${target}`,
       badgeComingInV030: 'Coming in v0.3.0',
+      badgeComingInRelease: (release) => `Coming in ${release}`,
       badgeEmptyTitle: 'No badges match the active family & rank filters.',
       badgeResetFiltersBtn: 'Reset Filters',
       badgeMatchesCount: (shown, total) => `Showing ${shown} of ${total} badges`,
@@ -1736,6 +1752,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
       comingInV030: 'Скоро у v0.3.0',
       comingInV030Desc:
         'Структуру та умови переходу вже можна переглядати; інтерактивні вправи відкриються у v0.3.0.',
+      comingInRelease: (release) => `Скоро у ${release}`,
+      comingInReleaseDesc: (release) =>
+        `Структуру та умови переходу вже можна переглядати; інтерактивні вправи відкриються у ${release}.`,
       playableNowBadge: 'Доступно v0.2.0',
       phaseUnlockedBadge: 'Відкрито',
       phaseLockedBadge: 'Закрито умовою',
@@ -1782,6 +1801,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
           return `Спринт-поріг: >= ${gate.minAccuracyPct ?? 85}% точності.`;
         }
         if (gate.ruleType === 'exam_points') {
+          if (gate.minExamPoints) {
+            return `Іспит: >= ${gate.minExamPoints}/24 балів.`;
+          }
           return `Іспит: >= ${gate.minScore100 ?? 75} балів.`;
         }
         return `Умова проходження: >= ${gate.minScore100 ?? 60}/100 балів (1★+).`;
@@ -1814,6 +1836,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
       learnNoLessonsV030Title: 'Скоро у v0.3.0',
       learnNoLessonsV030Desc:
         'Цей модуль уже є на дорожній карті; інтерактивні уроки та вправи зʼявляться у v0.3.0.',
+      learnNoLessonsReleaseTitle: (release) => `Скоро у ${release}`,
+      learnNoLessonsReleaseDesc: (release) =>
+        `Цей модуль уже є на дорожній карті; інтерактивні уроки та вправи зʼявляться у ${release}.`,
       practiceTitle: 'Практична арена модуля',
       practicePoolSummary: (drawCount, poolSize) =>
         `Вибирає ${drawCount} вправ(у) із перевіреного пулу (${poolSize}).`,
@@ -2068,6 +2093,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
       badgeLockedLabel: 'Закрито',
       badgeProgressLabel: (current, target) => `${current} / ${target}`,
       badgeComingInV030: 'Скоро у v0.3.0',
+      badgeComingInRelease: (release) => `Скоро у ${release}`,
       badgeEmptyTitle: 'За вибраними фільтрами категорії та рангу відзнак не знайдено.',
       badgeResetFiltersBtn: 'Скинути фільтри',
       badgeMatchesCount: (shown, total) => `Показано ${shown} із ${total} відзнак`,

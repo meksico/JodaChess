@@ -19,6 +19,9 @@ from jodachess.diagnostics import (
 from jodachess.domain.achievement_engine import (
     HEALTHY_REST_BADGE_ID,
     PHASE_4_EXIT_MODULE_ID,
+    PHASE_6_ANNOTATED_GAMES_REQUIRED,
+    PHASE_6_GRAND_GRAD_MIN_SCORE_100,
+    PHASE_6_GRAND_GRAD_MODULE_ID,
     count_graduated_vault_exercises,
     evaluate_curriculum_session_achievements,
     evaluate_game_achievements,
@@ -443,6 +446,34 @@ def _register_api_routes(app: FastAPI) -> None:
 
         catalog = container.catalog.get_catalog()
         stored_achievements = container.storage.list_achievements(user.uid)
+        phase6_exit_ready = False
+        if (
+            updated_streak.valid_self_reviews_count >= PHASE_6_ANNOTATED_GAMES_REQUIRED
+            and not any(
+                item.badge_id == "ACH-PH-08" and item.unlocked
+                for item in stored_achievements
+            )
+        ):
+            p6_progress = container.storage.list_module_progress(
+                user.uid,
+                phase_id="phase_6",
+            )
+            grand_prog = next(
+                (
+                    item
+                    for item in p6_progress
+                    if item.module_id == PHASE_6_GRAND_GRAD_MODULE_ID
+                ),
+                None,
+            )
+            mastered_p6 = sum(1 for item in p6_progress if item.status == "mastered")
+            phase6_exit_ready = (
+                mastered_p6 >= 54
+                and grand_prog is not None
+                and grand_prog.status == "mastered"
+                and grand_prog.best_score_100 >= PHASE_6_GRAND_GRAD_MIN_SCORE_100
+            )
+
         ach_result = evaluate_game_achievements(
             user_profile=user,
             catalog=catalog,
@@ -454,6 +485,7 @@ def _register_api_routes(app: FastAPI) -> None:
             is_duplicate_game=is_duplicate_game,
             review_newly_attached=review_newly_attached,
             phase4_exit_mastered=phase4_exit_mastered,
+            phase6_exit_ready=phase6_exit_ready,
         )
         if ach_result.writes:
             container.storage.upsert_achievements(ach_result.writes)
@@ -579,6 +611,7 @@ def _register_api_routes(app: FastAPI) -> None:
             catalog,
             stored_progress,
             phase_id_filter=phase_id,
+            active_releases=container.settings.active_playable_releases,
         )
         response.headers["X-Catalog-ETag"] = catalog.etag
         response.headers["Cache-Control"] = "private, no-cache"
@@ -715,6 +748,7 @@ def _register_api_routes(app: FastAPI) -> None:
             stored_progress=stored_progress,
             existing_vault_states=existing_vault,
             now_iso=now_iso,
+            active_releases=container.settings.active_playable_releases,
         )
         for progress_doc in plan.progress_writes:
             container.storage.upsert_module_progress(progress_doc)

@@ -386,7 +386,7 @@ export interface GamificationSummaryResponse {
   totalBadges: number;
 }
 
-export type CurriculumReleaseTag = 'v0.2.0' | 'v0.3.0';
+export type CurriculumReleaseTag = 'v0.2.0' | 'v0.3.0' | 'v0.4.0';
 export type PedagogySystem =
   | 'MINIGAMES'
   | 'STEPS'
@@ -437,6 +437,9 @@ export interface GateRule {
   maxHintsAllowed?: number | null;
   timeLimitSec?: number | null;
   cooldownDaysOnPartial?: number | null;
+  minExamPoints?: number | null;
+  partialMinExamPoints?: number | null;
+  resetBlockModuleIds?: string[];
   starRubric: StarRubric;
 }
 
@@ -462,6 +465,7 @@ export interface ModuleSpec {
   subTier: ModuleSubTier;
   playableInRelease: CurriculumReleaseTag;
   primaryMode: ExerciseMode;
+  secondaryModes?: ExerciseMode[];
   isDiagnosticMix: boolean;
   hintsEnabled: boolean;
   sessionDrawCount: number;
@@ -506,6 +510,7 @@ export interface CurriculumPhasesResponse {
   schemaVersion: string;
   catalogRevision: string;
   etag: string;
+  activeReleases?: CurriculumReleaseTag[];
   phases: CurriculumPhaseSummary[];
 }
 

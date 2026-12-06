@@ -1,6 +1,6 @@
 {
   "schemaVersion": "v1",
-  "catalogRevision": "2026-12-05.v1",
+  "catalogRevision": "2026-12-06.v1",
   "phases": [
     {
       "phaseId": "phase_1",
@@ -28,6 +28,9 @@
         "maxHintsAllowed": null,
         "timeLimitSec": null,
         "cooldownDaysOnPartial": null,
+        "minExamPoints": null,
+        "partialMinExamPoints": null,
+        "resetBlockModuleIds": [],
         "starRubric": {
           "oneStarMin": 60,
           "twoStarMin": 75,
@@ -61,6 +64,9 @@
         "maxHintsAllowed": null,
         "timeLimitSec": null,
         "cooldownDaysOnPartial": null,
+        "minExamPoints": null,
+        "partialMinExamPoints": null,
+        "resetBlockModuleIds": [],
         "starRubric": {
           "oneStarMin": 60,
           "twoStarMin": 75,
@@ -77,8 +83,8 @@
         "uk": "Етап 3: Ендшпілі"
       },
       "summary": {
-        "en": "Convert winning endgames, opposition, Lucena, and Philidor cleanly (v0.3.0).",
-        "uk": "Впевнено реалізуйте ендшпілі, опозицію, Луцену та Філідора (v0.3.0)."
+        "en": "Convert winning endgames, opposition, Lucena, and Philidor cleanly (Silman Parts 1–3).",
+        "uk": "Впевнено реалізуйте ендшпілі, опозицію, Луцену та Філідора (Сільман 1–3)."
       },
       "targetEloBand": {
         "min": 1150,
@@ -92,8 +98,11 @@
         "minAccuracyPct": 80.0,
         "consecutiveClears": null,
         "maxHintsAllowed": 0,
-        "timeLimitSec": null,
+        "timeLimitSec": 900,
         "cooldownDaysOnPartial": null,
+        "minExamPoints": null,
+        "partialMinExamPoints": null,
+        "resetBlockModuleIds": [],
         "starRubric": {
           "oneStarMin": 60,
           "twoStarMin": 75,
@@ -110,8 +119,8 @@
         "uk": "Етап 4: Дисбаланси"
       },
       "summary": {
-        "en": "Build concrete middlegame plans using the 7 imbalances framework (v0.3.0).",
-        "uk": "Будуйте конкретні плани в міттельшпілі за системою 7 дисбалансів (v0.3.0)."
+        "en": "Build concrete middlegame plans using the 7 imbalances framework and Move-12 Rapid audits.",
+        "uk": "Будуйте конкретні плани в міттельшпілі за 7 дисбалансами та оцінкою на 12-му ході."
       },
       "targetEloBand": {
         "min": 1300,
@@ -119,14 +128,17 @@
       },
       "playableInRelease": "v0.3.0",
       "unlockGate": {
-        "ruleType": "consecutive_clears",
+        "ruleType": "diagnostic_accuracy",
         "requiredModuleId": "eg_3_4_6",
         "minScore100": null,
-        "minAccuracyPct": null,
-        "consecutiveClears": 3,
-        "maxHintsAllowed": null,
-        "timeLimitSec": null,
+        "minAccuracyPct": 80.0,
+        "consecutiveClears": null,
+        "maxHintsAllowed": 0,
+        "timeLimitSec": 900,
         "cooldownDaysOnPartial": null,
+        "minExamPoints": null,
+        "partialMinExamPoints": null,
+        "resetBlockModuleIds": [],
         "starRubric": {
           "oneStarMin": 60,
           "twoStarMin": 75,
@@ -143,23 +155,26 @@
         "uk": "Етап 5: Метод Вудпекера"
       },
       "summary": {
-        "en": "Automate tactical intuition across 7 compressed calculation cycles (v0.3.0).",
-        "uk": "Автоматизуйте тактичну інтуїцію за 7 стислих циклів розрахунку (v0.3.0)."
+        "en": "Automate tactical intuition across 7 compressed calculation cycles and Rapid transfer (v0.4.0).",
+        "uk": "Автоматизуйте тактичну інтуїцію за 7 стислих циклів і перенос у рапід (v0.4.0)."
       },
       "targetEloBand": {
         "min": 1500,
         "max": 1750
       },
-      "playableInRelease": "v0.3.0",
+      "playableInRelease": "v0.4.0",
       "unlockGate": {
         "ruleType": "diagnostic_accuracy",
         "requiredModuleId": "im_4_4_6",
         "minScore100": null,
         "minAccuracyPct": 80.0,
         "consecutiveClears": null,
-        "maxHintsAllowed": null,
-        "timeLimitSec": null,
+        "maxHintsAllowed": 0,
+        "timeLimitSec": 900,
         "cooldownDaysOnPartial": null,
+        "minExamPoints": null,
+        "partialMinExamPoints": null,
+        "resetBlockModuleIds": [],
         "starRubric": {
           "oneStarMin": 60,
           "twoStarMin": 75,
@@ -176,23 +191,26 @@
         "uk": "Етап 6: Іспити школи майстерності"
       },
       "summary": {
-        "en": "Deep calculation, prophylaxis, and 24-point exam mastery across 54 pillars (v0.3.0).",
-        "uk": "Глибокий розрахунок, профілактика та 24-бальні іспити на 54 модулях (v0.3.0)."
+        "en": "Deep calculation, prophylaxis, and 24-point exam mastery across 54 Yusupov modules (v0.4.0).",
+        "uk": "Глибокий розрахунок, профілактика та 24-бальні іспити на 54 модулях Юсупова (v0.4.0)."
       },
       "targetEloBand": {
         "min": 1700,
         "max": 2200
       },
-      "playableInRelease": "v0.3.0",
+      "playableInRelease": "v0.4.0",
       "unlockGate": {
         "ruleType": "woodpecker_sprint",
         "requiredModuleId": "wp_5_4_6",
         "minScore100": null,
         "minAccuracyPct": 85.0,
         "consecutiveClears": null,
-        "maxHintsAllowed": null,
-        "timeLimitSec": null,
+        "maxHintsAllowed": 0,
+        "timeLimitSec": 600,
         "cooldownDaysOnPartial": null,
+        "minExamPoints": null,
+        "partialMinExamPoints": null,
+        "resetBlockModuleIds": [],
         "starRubric": {
           "oneStarMin": 60,
           "twoStarMin": 75,

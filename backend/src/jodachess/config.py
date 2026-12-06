@@ -7,7 +7,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from jodachess.domain.catalog_schemas import ReleaseTag
 from jodachess.domain.models import APP_VERSION
+from jodachess.domain.progression_gate import (
+    ACTIVE_PLAYABLE_RELEASES,
+    SUPPORTED_RELEASE_TAGS,
+)
 
 
 def load_dotenv_file(dotenv_path: Path) -> dict[str, str]:
@@ -43,6 +48,27 @@ def _parse_port(raw: str, default: int) -> int:
     if port < 1 or port > 65535:
         raise ValueError(f"APP_PORT/PORT must be between 1 and 65535, got {port}")
     return port
+
+
+def _parse_active_releases(raw: str) -> frozenset[ReleaseTag]:
+    """Parse comma-separated ACTIVE_PLAYABLE_RELEASES into validated ReleaseTags."""
+    if not raw.strip():
+        return ACTIVE_PLAYABLE_RELEASES
+    allowed: dict[str, ReleaseTag] = {tag: tag for tag in SUPPORTED_RELEASE_TAGS}
+    resolved: set[ReleaseTag] = set()
+    for part in raw.split(","):
+        cleaned = part.strip()
+        if not cleaned:
+            continue
+        tag = allowed.get(cleaned)
+        if tag is None:
+            valid = ", ".join(SUPPORTED_RELEASE_TAGS)
+            raise ValueError(
+                f"ACTIVE_PLAYABLE_RELEASES contains unknown tag '{cleaned}' "
+                f"(valid: {valid})"
+            )
+        resolved.add(tag)
+    return frozenset(resolved) if resolved else ACTIVE_PLAYABLE_RELEASES
 
 
 def _parse_positive_float(raw: str, default: float, var_name: str) -> float:
@@ -82,6 +108,7 @@ class Settings:
     workspace_dir: Path = field(default_factory=Path.cwd)
     static_dir: Path | None = None
     catalog_dir: Path | None = None
+    active_playable_releases: frozenset[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES
 
     @property
     def resolved_firebase_project_id(self) -> str:
@@ -159,4 +186,7 @@ class Settings:
             workspace_dir=workspace,
             static_dir=static_path,
             catalog_dir=catalog_path,
+            active_playable_releases=_parse_active_releases(
+                merged.get("ACTIVE_PLAYABLE_RELEASES", "")
+            ),
         )

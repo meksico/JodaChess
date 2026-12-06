@@ -38,6 +38,7 @@ from jodachess.domain.catalog_schemas import (
     Phase3ExerciseSpec,
     PhasesCatalogFile,
     PuzzleSolutionTree,
+    ReleaseTag,
     SandboxConfig,
     SkillWeights5D,
     WoodpeckerExerciseSpec,
@@ -120,11 +121,15 @@ class CurriculumPhaseSummary(_CamelModel):
 
 
 class CurriculumPhasesResponse(_CamelModel):
-    """Response contract for GET /api/curriculum/phases (#35, REQ-CURR-001)."""
+    """Response contract for GET /api/curriculum/phases (#35, #50, REQ-CURR-001/004)."""
 
     schema_version: str = Field(default="v1", alias="schemaVersion")
     catalog_revision: str = Field(alias="catalogRevision")
     etag: str
+    active_releases: list[ReleaseTag] = Field(
+        default_factory=lambda: ["v0.2.0", "v0.3.0"],
+        alias="activeReleases",
+    )
     phases: list[CurriculumPhaseSummary]
 
 
@@ -543,11 +548,11 @@ def build_bootstrap_catalog() -> CurriculumCatalog:
                 pedagogy_system="WOODPECKER",
                 title=LocalizedText(en="Phase 5: Woodpecker", uk="Етап 5: Метод Вудпекера"),
                 summary=LocalizedText(
-                    en="Compress tactical pattern recognition across timed cycles (v0.3.0).",
-                    uk="Прискорюйте впізнавання тактики у стислих циклах (v0.3.0).",
+                    en="Compress tactical pattern recognition across timed cycles (v0.4.0).",
+                    uk="Прискорюйте впізнавання тактики у стислих циклах (v0.4.0).",
                 ),
                 target_elo_band=EloBand(min=1750, max=2000),
-                playable_in_release="v0.3.0",
+                playable_in_release="v0.4.0",
                 unlock_gate=GateRule(rule_type="woodpecker_sprint", min_accuracy_pct=85.0),
             ),
             CurriculumPhaseSpec(
@@ -556,11 +561,11 @@ def build_bootstrap_catalog() -> CurriculumCatalog:
                 pedagogy_system="YUSUPOV",
                 title=LocalizedText(en="Phase 6: Mastery Exams", uk="Етап 6: Іспити майстерності"),
                 summary=LocalizedText(
-                    en="Structured 24-point exam mastery curriculum (v0.3.0).",
-                    uk="Структуровані 24-бальні іспити майстерності (v0.3.0).",
+                    en="Structured 24-point exam mastery curriculum (v0.4.0).",
+                    uk="Структуровані 24-бальні іспити майстерності (v0.4.0).",
                 ),
                 target_elo_band=EloBand(min=2000, max=2200),
-                playable_in_release="v0.3.0",
+                playable_in_release="v0.4.0",
                 unlock_gate=GateRule(rule_type="exam_points", min_score_100=70),
             ),
         ],
@@ -715,6 +720,36 @@ def build_bootstrap_catalog() -> CurriculumCatalog:
                     tempo=0.10,
                 ),
                 exit_gate=GateRule(rule_type="min_score", min_score_100=75),
+            ),
+            ModuleSpec(
+                module_id="wp_5_1_1",
+                code="WP-5.1.1",
+                phase_id="phase_5",
+                tier_code="5.1",
+                order=1,
+                title=LocalizedText(
+                    en="The Woodpecker Protocol & System-1 Encoding",
+                    uk="Протокол Вудпекера та кодування Системи-1",
+                ),
+                objective=LocalizedText(
+                    en="System-1 pattern encoding and cycle compression rules (v0.4.0).",
+                    uk="Правила стиснення циклів і кодування Системи-1 (v0.4.0).",
+                ),
+                sub_tier="Intro",
+                playable_in_release="v0.4.0",
+                primary_mode="WOODPECKER_ITEM",
+                is_diagnostic_mix=False,
+                hints_enabled=False,
+                session_draw_count=1,
+                pool_size=1,
+                skill_weights=SkillWeights5D(
+                    material=0.20,
+                    tactics=0.35,
+                    calculation=0.35,
+                    king_safety=0.0,
+                    tempo=0.10,
+                ),
+                exit_gate=GateRule(rule_type="diagnostic_accuracy", min_accuracy_pct=80.0),
             ),
         ],
     )

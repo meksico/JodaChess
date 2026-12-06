@@ -2,6 +2,16 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-06
+
+### Added
+- Synced all 126 Phase 3–6 module specifications (`scripts/phase3_6_specs.py`, `scripts/seed_curriculum.py`, `backend/src/jodachess/catalog/v1/modules.json`, `phases.json`) 1:1 with the reference spreadsheet: exact EN/UK titles and objectives, hybrid `secondaryModes`, deterministic canonical 5D `skillWeights` (`sum=1.0`), release tags (`48` `v0.2.0` + `48` `v0.3.0` + `78` `v0.4.0`), and exact exit gates (`EG-3.3.6` 6-round Lucena & Philidor streak, `EG-3.4.6` 12-item hybrid boss, `IM-4.4.5` Move-12 Rapid Check-In, `IM-4.4.6` 15-item boss, `WP-5.3.6`/`WP-5.4.6` Woodpecker sprint & transfer boss, and all 54 `YU-6.1.1`..`6.3.18` Yusupov modules with 24-puzzle synthesis gates on every 6th module and `YU-6.3.18` `18/24` + 30d cooldown) (`#50`, `REQ-CURR-004`).
+- Reconciled `badges.json`, `backend/src/jodachess/domain/achievement_engine.py`, and `frontend/src/domain/gamification.ts` under ratified Option A: preserved all 26 live `v0.2.0` badge IDs (`REQ-NFR-005`) while aligning `ACH-PH-03..08` (`ACH-PH-03 -> eg_3_2_6`, `ACH-PH-04 -> im_4_4_6 + 10 Move-12 audits`, `ACH-PH-05 -> eg_3_3_6 6-round streak`, `ACH-PH-06 -> wp_5_1_6`, `ACH-PH-07 -> wp_5_3_6 + wp_5_4_6`, `ACH-PH-08 -> 54 Yusupov modules + yu_6_3_18 >= 18/24 + 10 annotated Rapid games`) (`#50`, `REQ-GAM-003`).
+- Replaced hardcoded `playable_in_release == "v0.2.0"` / `=== "v0.3.0"` checks with configurable active-release gating (`ACTIVE_PLAYABLE_RELEASES`, defaulting to `v0.2.0,v0.3.0`) across `domain/progression_gate.py`, `config.py`, `presentation/app.py`, `CurriculumPhasesResponse.activeReleases`, `frontend/src/shared/releases.ts`, `RoadmapView.tsx`, `LessonCardRunner.tsx`, and `BadgeCabinetView.tsx`, keeping `v0.4.0` phases and badges cleanly tagged `Coming in v0.4.0` (`#50`, `REQ-CURR-004`).
+
+### Changed
+- Updated `backend/src/jodachess/domain/catalog_validator.py`, `backend/tests/test_curriculum_catalog.py`, `backend/tests/test_achievement_engine.py`, `backend/tests/test_curriculum_api.py`, `frontend/src/components/RoadmapView.test.tsx`, and `frontend/e2e/roadmap-lessons.spec.ts` to verify all 126 synced modules, Option A badge alignment, and configurable multi-release gating, completing Feature `#48` (`8/8 SP`) (`#50`).
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

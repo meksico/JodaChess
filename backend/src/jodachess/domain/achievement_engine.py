@@ -24,10 +24,15 @@ from jodachess.domain.progression_gate import GateDecision, SessionScoreMetrics
 PHASE_1_EXIT_MODULE_ID: str = "mg_1_4_6"
 PHASE_2_EXIT_MODULE_ID: str = "st_2_4_6"
 PHASE_3_TIER_2_GATE_MODULE_ID: str = "eg_3_2_6"
+PHASE_3_LUCENA_PHILIDOR_MODULE_ID: str = "eg_3_3_6"
 PHASE_3_EXIT_MODULE_ID: str = "eg_3_4_6"
 PHASE_4_EXIT_MODULE_ID: str = "im_4_4_6"
 PHASE_5_CYCLE_1_MODULE_ID: str = "wp_5_1_6"
+PHASE_5_SINGLE_DAY_GATE_MODULE_ID: str = "wp_5_3_6"
 PHASE_5_SPRINT_MODULE_ID: str = "wp_5_4_6"
+PHASE_6_GRAND_GRAD_MODULE_ID: str = "yu_6_3_18"
+PHASE_6_GRAND_GRAD_MIN_SCORE_100: int = 75
+PHASE_6_ANNOTATED_GAMES_REQUIRED: int = 10
 
 COGNITIVE_5D_THRESHOLD: int = 80
 COGNITIVE_ALL_5D_THRESHOLD: int = 75
@@ -311,6 +316,7 @@ def _evaluate_phase_gate_on_session(
     metrics: SessionScoreMetrics,
     decision: GateDecision,
     progress_by_module: Mapping[str, UserModuleProgress],
+    streak_state: UserStreakState,
 ) -> tuple[float, bool] | None:
     """Evaluate PHASE_GATE (ACH-PH-01..08) progress/unlock on curriculum sessions."""
     code = spec.criteria_code
@@ -350,7 +356,8 @@ def _evaluate_phase_gate_on_session(
         return prev_audits, (gate_mastered and prev_audits >= threshold)
 
     if code == "phase_3_exit_gate":
-        prog = progress_by_module.get(PHASE_3_EXIT_MODULE_ID)
+        # Option A alignment (#50, REQ-GAM-003): ACH-PH-05 tracks EG-3.3.6 6-round streak.
+        prog = progress_by_module.get(PHASE_3_LUCENA_PHILIDOR_MODULE_ID)
         if prog is None:
             return 0.0, False
         if prog.status == "mastered" or prog.best_streak >= int(threshold):
@@ -363,26 +370,48 @@ def _evaluate_phase_gate_on_session(
         return (1.0, True) if mastered else (0.0, False)
 
     if code == "phase_5_sprint_gate":
-        prog = progress_by_module.get(PHASE_5_SPRINT_MODULE_ID)
-        if prog is not None and prog.status == "mastered":
+        # Option A alignment (#50, REQ-GAM-003): requires BOTH wp_5_3_6 AND wp_5_4_6 mastered.
+        single_day = progress_by_module.get(PHASE_5_SINGLE_DAY_GATE_MODULE_ID)
+        transfer_boss = progress_by_module.get(PHASE_5_SPRINT_MODULE_ID)
+        single_day_mastered = single_day is not None and single_day.status == "mastered"
+        boss_mastered = transfer_boss is not None and transfer_boss.status == "mastered"
+        if single_day_mastered and boss_mastered:
             return threshold, True
         is_sprint_mod = (
-            module.module_id == PHASE_5_SPRINT_MODULE_ID
+            module.module_id
+            in {PHASE_5_SINGLE_DAY_GATE_MODULE_ID, PHASE_5_SPRINT_MODULE_ID}
             or module.exit_gate.rule_type == "woodpecker_sprint"
         )
         if is_sprint_mod:
-            if decision.passed_gate:
-                return threshold, True
-            return min(threshold - 0.01, round(metrics.accuracy_pct, 2)), False
+            if single_day_mastered or boss_mastered:
+                partial = max(round(metrics.accuracy_pct, 2), round(threshold * 0.5, 2))
+                return min(threshold - 0.01, partial), False
+            return min(threshold - 0.01, round(metrics.accuracy_pct * 0.5, 2)), False
+        if single_day_mastered or boss_mastered:
+            return round(threshold * 0.5, 2), False
         return 0.0, False
 
     if code == "phase_6_exit_gate":
+        # Option A alignment (#50, REQ-GAM-003): 54 modules + yu_6_3_18 >=18/24 + 10 reviews.
         mastered_p6 = sum(
             1
             for item in progress_by_module.values()
             if item.phase_id == "phase_6" and item.status == "mastered"
         )
-        return float(mastered_p6), mastered_p6 >= int(threshold)
+        grand_prog = progress_by_module.get(PHASE_6_GRAND_GRAD_MODULE_ID)
+        grand_ok = (
+            grand_prog is not None
+            and grand_prog.status == "mastered"
+            and grand_prog.best_score_100 >= PHASE_6_GRAND_GRAD_MIN_SCORE_100
+        )
+        annotated_ok = (
+            streak_state.valid_self_reviews_count >= PHASE_6_ANNOTATED_GAMES_REQUIRED
+        )
+        if mastered_p6 >= int(threshold) and grand_ok and annotated_ok:
+            return threshold, True
+        if mastered_p6 >= int(threshold):
+            return max(0.0, threshold - 1.0), False
+        return float(mastered_p6), False
 
     return None
 
@@ -435,6 +464,7 @@ def evaluate_curriculum_session_achievements(
             metrics=metrics,
             decision=decision,
             progress_by_module=progress_by_module,
+            streak_state=streak_state,
         )
         if evaluated is None:
             evaluated = _evaluate_shared_streak_and_process(
@@ -500,6 +530,7 @@ def evaluate_game_achievements(
     is_duplicate_game: bool = False,
     review_newly_attached: bool = False,
     phase4_exit_mastered: bool = False,
+    phase6_exit_ready: bool = False,
 ) -> AchievementEvaluationResult:
     """Evaluate all 32 badges after a POST /api/games completion or self-review attach."""
     # STRK-06 fatigue cap freezes daily badge credit on fatigued games.
@@ -568,6 +599,15 @@ def evaluate_game_achievements(
             prev_val = prev.progress_value if prev is not None else 0.0
             next_val = min(threshold, prev_val + 1.0)
             evaluated = (next_val, phase4_exit_mastered and next_val >= threshold)
+
+        elif code == "phase_6_exit_gate":
+            if not (
+                phase6_exit_ready
+                and streak_state.valid_self_reviews_count
+                >= PHASE_6_ANNOTATED_GAMES_REQUIRED
+            ):
+                continue
+            evaluated = (threshold, True)
 
         else:
             evaluated = _evaluate_shared_streak_and_process(

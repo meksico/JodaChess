@@ -1,6 +1,6 @@
 {
   "schemaVersion": "v1",
-  "catalogRevision": "2026-12-05.v1",
+  "catalogRevision": "2026-12-06.v1",
   "exercises": [
     {
       "exerciseId": "ex_mg_1_1_1_01",
@@ -31,7 +31,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -63,7 +66,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -104,7 +110,10 @@
           "a4",
           "h5"
         ],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -141,7 +150,10 @@
           "c7c6",
           "e7e6",
           "g7g6"
-        ]
+        ],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -173,7 +185,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -205,7 +220,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -237,7 +255,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -269,7 +290,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -301,7 +325,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -333,7 +360,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -365,7 +395,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -397,7 +430,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -429,7 +465,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -461,7 +500,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -493,7 +535,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -525,7 +570,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -557,7 +605,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -589,7 +640,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -624,7 +678,10 @@
         ],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -659,7 +716,10 @@
         ],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -696,7 +756,10 @@
         ],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -733,7 +796,10 @@
         ],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -768,7 +834,10 @@
         ],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     },
     {
@@ -800,7 +869,10 @@
         "boardMask": [],
         "gemSquares": [],
         "mineSquares": [],
-        "scriptedOpponentMoves": []
+        "scriptedOpponentMoves": [],
+        "drawEvalBandCp": null,
+        "drawSurviveMoves": null,
+        "randomizeOrientation": false
       }
     }
   ]
