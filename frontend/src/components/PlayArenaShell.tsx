@@ -29,7 +29,9 @@ import type {
   CoachTrigger,
   DebriefNote,
   FeedbackReaction,
+  GamificationSummaryResponse,
   Lang,
+  NewlyUnlockedBadge,
   Persona,
   Scores5D,
   ToastTone,
@@ -65,6 +67,10 @@ interface PlayArenaShellProps {
   onToggleVisualAid: (key: keyof VisualAidsState) => void;
   onSignOut: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
+  gamificationSummary?: GamificationSummaryResponse | null;
+  onOpenSettings?: () => void;
+  onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
+  onRefreshGamification?: () => void;
 }
 
 interface CardReactionState {
@@ -122,6 +128,10 @@ export function PlayArenaShell({
   onToggleVisualAid,
   onSignOut,
   onNotify,
+  gamificationSummary = null,
+  onOpenSettings,
+  onBadgesUnlocked,
+  onRefreshGamification,
 }: PlayArenaShellProps) {
   const [aidsOpen, setAidsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -974,6 +984,11 @@ export function PlayArenaShell({
       if (!mountedRef.current) {
         return;
       }
+      if (saved.newlyUnlockedBadges && saved.newlyUnlockedBadges.length > 0) {
+        onBadgesUnlocked?.(saved.newlyUnlockedBadges);
+      } else {
+        onRefreshGamification?.();
+      }
       if (onGameSaved) {
         onGameSaved(saved.gameId, computed.scores5d, debriefNotes);
       } else {
@@ -1179,6 +1194,8 @@ export function PlayArenaShell({
         onReact={(card, reaction) => {
           void handleReact(card, reaction);
         }}
+        gamificationSummary={gamificationSummary}
+        onOpenSettings={onOpenSettings}
       />
     </main>
   );

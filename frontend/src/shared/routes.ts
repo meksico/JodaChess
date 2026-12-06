@@ -4,16 +4,29 @@ export type EtudeId = 'etude-1' | 'etude-2' | 'etude-3' | 'etude-4' | 'etude-5';
 export type AdminFilter = 'all' | 'confusing' | 'pulse';
 export type PhaseId = 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
 export type LearnTab = 'lesson' | 'practice';
+export type BadgeFamilyFilter =
+  | 'ALL'
+  | 'PHASE_GATE'
+  | 'COGNITIVE_SKILL'
+  | 'CONTINUITY_PROCESS'
+  | 'STREAK_CADENCE';
+export type BadgeRankFilter = 'ALL' | 'BRONZE' | 'SILVER' | 'GOLD' | 'MASTER';
 
 export type AppRoute =
   | { name: 'signin' }
-  | { name: 'play'; mode: 'sparring'; level: SparringLevel }
-  | { name: 'play'; mode: 'etude'; id: EtudeId }
+  | { name: 'play'; mode: 'sparring'; level: SparringLevel; settings?: 'open' }
+  | { name: 'play'; mode: 'etude'; id: EtudeId; settings?: 'open' }
   | { name: 'scorecard'; gameId: string }
   | { name: 'admin'; filter: AdminFilter; fromDate?: string; limit?: number }
-  | { name: 'roadmap'; phase: PhaseId }
+  | { name: 'roadmap'; phase: PhaseId; settings?: 'open' }
   | { name: 'learn'; moduleId: string; tab: LearnTab }
-  | { name: 'mistakeVault'; moduleId?: string };
+  | { name: 'mistakeVault'; moduleId?: string }
+  | {
+      name: 'badges';
+      family: BadgeFamilyFilter;
+      rank: BadgeRankFilter;
+      settings?: 'open';
+    };
 
 export type RouteNoticeKey = 'invalidEtude' | 'missingGame' | 'missingModule' | 'unknownRoute';
 
@@ -26,6 +39,7 @@ export const ROUTE_PATHS = {
   roadmap: '/roadmap',
   learnBase: '/learn',
   mistakeVault: '/mistake-vault',
+  profileBadges: '/profile/badges',
 } as const;
 
 export const QUERY_KEYS = {
@@ -38,6 +52,9 @@ export const QUERY_KEYS = {
   phase: 'phase',
   tab: 'tab',
   moduleId: 'moduleId',
+  family: 'family',
+  rank: 'rank',
+  settings: 'settings',
 } as const;
 
 export const DEFAULT_ADMIN_LIMIT = 25;
@@ -74,6 +91,26 @@ export const DEFAULT_ROADMAP_ROUTE: AppRoute = {
 
 const VALID_ADMIN_FILTERS: readonly AdminFilter[] = ['all', 'confusing', 'pulse'] as const;
 const VALID_LEARN_TABS: readonly LearnTab[] = ['lesson', 'practice'] as const;
+export const BADGE_FAMILY_FILTERS: readonly BadgeFamilyFilter[] = [
+  'ALL',
+  'PHASE_GATE',
+  'COGNITIVE_SKILL',
+  'CONTINUITY_PROCESS',
+  'STREAK_CADENCE',
+] as const;
+export const BADGE_RANK_FILTERS: readonly BadgeRankFilter[] = [
+  'ALL',
+  'BRONZE',
+  'SILVER',
+  'GOLD',
+  'MASTER',
+] as const;
+
+export const DEFAULT_BADGES_ROUTE: AppRoute = {
+  name: 'badges',
+  family: 'ALL',
+  rank: 'ALL',
+};
 
 function normalizePathname(pathname: string): string {
   if (!pathname || pathname === '/') {
@@ -116,6 +153,24 @@ function parseLearnTab(value: string | null): LearnTab {
     return value as LearnTab;
   }
   return 'lesson';
+}
+
+function parseBadgeFamilyFilter(value: string | null): BadgeFamilyFilter {
+  if (value !== null && (BADGE_FAMILY_FILTERS as readonly string[]).includes(value)) {
+    return value as BadgeFamilyFilter;
+  }
+  return 'ALL';
+}
+
+function parseBadgeRankFilter(value: string | null): BadgeRankFilter {
+  if (value !== null && (BADGE_RANK_FILTERS as readonly string[]).includes(value)) {
+    return value as BadgeRankFilter;
+  }
+  return 'ALL';
+}
+
+function parseSettingsParam(value: string | null): 'open' | undefined {
+  return value === 'open' ? 'open' : undefined;
 }
 
 function parseAdminFromDate(value: string | null): string | undefined {
@@ -164,6 +219,9 @@ export function buildRouteUrl(route: AppRoute): string {
       } else {
         params.set(QUERY_KEYS.level, String(route.level));
       }
+      if (route.settings === 'open') {
+        params.set(QUERY_KEYS.settings, 'open');
+      }
       return `${ROUTE_PATHS.play}?${params.toString()}`;
     }
     case 'scorecard':
@@ -185,6 +243,9 @@ export function buildRouteUrl(route: AppRoute): string {
     case 'roadmap': {
       const params = new URLSearchParams();
       params.set(QUERY_KEYS.phase, route.phase);
+      if (route.settings === 'open') {
+        params.set(QUERY_KEYS.settings, 'open');
+      }
       return `${ROUTE_PATHS.roadmap}?${params.toString()}`;
     }
     case 'learn': {
@@ -200,6 +261,20 @@ export function buildRouteUrl(route: AppRoute): string {
       const params = new URLSearchParams();
       params.set(QUERY_KEYS.moduleId, moduleId);
       return `${ROUTE_PATHS.mistakeVault}?${params.toString()}`;
+    }
+    case 'badges': {
+      const params = new URLSearchParams();
+      if (route.family !== 'ALL') {
+        params.set(QUERY_KEYS.family, route.family);
+      }
+      if (route.rank !== 'ALL') {
+        params.set(QUERY_KEYS.rank, route.rank);
+      }
+      if (route.settings === 'open') {
+        params.set(QUERY_KEYS.settings, 'open');
+      }
+      const qs = params.toString();
+      return qs ? `${ROUTE_PATHS.profileBadges}?${qs}` : ROUTE_PATHS.profileBadges;
     }
   }
 }
@@ -228,13 +303,24 @@ export function parseRoute(
 
   if (path === ROUTE_PATHS.play) {
     const rawMode = params.get(QUERY_KEYS.mode);
+    const settings = parseSettingsParam(params.get(QUERY_KEYS.settings));
     if (rawMode === 'etude') {
       const rawId = params.get(QUERY_KEYS.id);
       if (isEtudeId(rawId)) {
-        const route: AppRoute = { name: 'play', mode: 'etude', id: rawId };
+        const route: AppRoute = {
+          name: 'play',
+          mode: 'etude',
+          id: rawId,
+          ...(settings ? { settings } : {}),
+        };
         return { route, canonicalUrl: buildRouteUrl(route) };
       }
-      const fallbackEtude: AppRoute = { name: 'play', mode: 'etude', id: 'etude-1' };
+      const fallbackEtude: AppRoute = {
+        name: 'play',
+        mode: 'etude',
+        id: 'etude-1',
+        ...(settings ? { settings } : {}),
+      };
       return {
         route: fallbackEtude,
         notice: 'invalidEtude',
@@ -246,6 +332,7 @@ export function parseRoute(
       name: 'play',
       mode: 'sparring',
       level: parseSparringLevel(params.get(QUERY_KEYS.level)),
+      ...(settings ? { settings } : {}),
     };
     return { route, canonicalUrl: buildRouteUrl(route) };
   }
@@ -282,9 +369,22 @@ export function parseRoute(
   }
 
   if (path === ROUTE_PATHS.roadmap) {
+    const settings = parseSettingsParam(params.get(QUERY_KEYS.settings));
     const route: AppRoute = {
       name: 'roadmap',
       phase: parsePhaseId(params.get(QUERY_KEYS.phase)),
+      ...(settings ? { settings } : {}),
+    };
+    return { route, canonicalUrl: buildRouteUrl(route) };
+  }
+
+  if (path === ROUTE_PATHS.profileBadges) {
+    const settings = parseSettingsParam(params.get(QUERY_KEYS.settings));
+    const route: AppRoute = {
+      name: 'badges',
+      family: parseBadgeFamilyFilter(params.get(QUERY_KEYS.family)),
+      rank: parseBadgeRankFilter(params.get(QUERY_KEYS.rank)),
+      ...(settings ? { settings } : {}),
     };
     return { route, canonicalUrl: buildRouteUrl(route) };
   }

@@ -7,6 +7,10 @@ import {
 } from '../ports/apiPort';
 import type { AuthPort } from '../ports/authPort';
 import { defaultAuthAdapter } from './firebaseAuthAdapter';
+import {
+  buildDemoGamificationSummary,
+  DEFAULT_USER_SETTINGS,
+} from '../domain/gamification';
 import type { AdminFilter, PhaseId } from '../shared/routes';
 import type {
   AdminFeedbackData,
@@ -29,6 +33,7 @@ import type {
   GameCreateRequest,
   GameCreateResponse,
   GameSummary,
+  GamificationSummaryResponse,
   Lang,
   LessonBlock,
   MistakeVaultResponse,
@@ -36,7 +41,9 @@ import type {
   PulseDistribution,
   PulseRating,
   ReactionCounts,
+  UserProfilePatchRequest,
   UserSession,
+  UserSettings,
 } from '../shared/types';
 
 const DEMO_GAME: GameSummary = {
@@ -286,6 +293,8 @@ export class HttpApiAdapter implements ApiPort {
   private readonly devEmail: string;
   private readonly auth?: AuthPort;
   private readonly localGames = new Map<string, GameSummary>();
+  private localSettings: UserSettings = { ...DEFAULT_USER_SETTINGS };
+  private localSettingsConfigured = false;
 
   constructor(devEmail = 'player@jodachess.local', auth?: AuthPort) {
     this.devEmail = devEmail;
@@ -365,7 +374,92 @@ export class HttpApiAdapter implements ApiPort {
       email: this.devEmail,
       displayName: 'Local Tester',
       isAdmin: true,
+      settings: { ...this.localSettings },
     };
+  }
+
+  async patchMe(payload: UserProfilePatchRequest): Promise<UserSession> {
+    const isFirebaseMode = this.auth?.provider === 'firebase';
+    try {
+      const response = await this.authorizedFetch('/api/me', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) {
+        const updated = (await response.json()) as UserSession;
+        if (updated.settings) {
+          this.localSettings = { ...updated.settings };
+          this.localSettingsConfigured = true;
+        }
+        return updated;
+      }
+      if (response.status === 401) {
+        throw new AuthUnauthorizedError();
+      }
+      if (response.status === 403) {
+        throw new AuthForbiddenError();
+      }
+      let detail = `Profile update failed (${response.status})`;
+      try {
+        const body = (await response.json()) as { detail?: string };
+        if (typeof body.detail === 'string' && body.detail.trim()) {
+          detail = body.detail;
+        }
+      } catch {
+        // Keep default detail
+      }
+      throw new Error(detail);
+    } catch (err) {
+      if (
+        err instanceof AuthUnauthorizedError ||
+        err instanceof AuthForbiddenError ||
+        isFirebaseMode ||
+        (err instanceof Error && err.message.includes('Profile update failed'))
+      ) {
+        throw err;
+      }
+      // Offline preview fallback (dev mode only)
+    }
+    if (payload.settings) {
+      this.localSettings = {
+        timezone: payload.settings.timezone ?? this.localSettings.timezone,
+        restDays: payload.settings.restDays ?? this.localSettings.restDays,
+        dailyGoalMin: payload.settings.dailyGoalMin ?? this.localSettings.dailyGoalMin,
+        fatigueCapMin: payload.settings.fatigueCapMin ?? this.localSettings.fatigueCapMin,
+      };
+      if (payload.settings.timezone !== undefined || payload.settings.restDays !== undefined) {
+        this.localSettingsConfigured = true;
+      }
+    }
+    return {
+      uid: 'dev-local-player',
+      email: this.devEmail,
+      displayName: 'Local Tester',
+      isAdmin: true,
+      settings: { ...this.localSettings },
+    };
+  }
+
+  async getGamificationSummary(): Promise<GamificationSummaryResponse> {
+    try {
+      const response = await this.authorizedFetch('/api/gamification/summary');
+      if (response.ok) {
+        return (await response.json()) as GamificationSummaryResponse;
+      }
+      if (response.status === 401) {
+        throw new AuthUnauthorizedError();
+      }
+      throw new Error(`Gamification summary request failed (${response.status})`);
+    } catch (err) {
+      if (err instanceof AuthUnauthorizedError) {
+        throw err;
+      }
+      // Offline preview fallback (32 catalog badges + local settings)
+      return buildDemoGamificationSummary(
+        this.localSettings,
+        this.localSettingsConfigured ? ['ACH-ST-08'] : [],
+      );
+    }
   }
 
   async saveGame(payload: GameCreateRequest): Promise<GameCreateResponse> {

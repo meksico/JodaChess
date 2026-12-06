@@ -10,23 +10,23 @@
 ## 0. Project Executive Summary Card
 
 > **Project:** `JodaChess` · **Archetype:** `fullstack-web` · **Status:** `ACTIVE` · **Milestone:** `v0.2.0`  
-> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-06 09:29 UTC`
+> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-06 10:22 UTC`
 
 | Delivery & Velocity | Value | PM / PO Health Score | Value | Band |
 | :--- | :--- | :--- | :---: | :---: |
-| **Progress (`SP`)** | `█████████▌` `96.2%` (`125 / 130 SP` · `24/25` stories) | **Value Delivery Ratio (`VDR`)** | `76.5%` | `GREEN` |
-| **Active Speed** | `22.4 min/SP` (`2.68 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `12.9%` | `GREEN` |
-| **Unit Economics** | Pure `~$0.47/SP` · Loaded TCO `~$0.53/SP` | **Rework Ratio (`RWR`)** | `12.0%` | `GREEN` |
-| **Total Spend (TCO)** | `132.70M` tok (`7.57M/123.71M/1.42M`) · `~$61.98` · Cache `94.2%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
-| **Remaining Forecast** | ~1.9h · ~$2.65 | **Calibration Source** | `Local (22 stories)` | `RED` |
+| **Progress (`SP`)** | `██████████` `100.0%` (`130 / 130 SP` · `25/25` stories) | **Value Delivery Ratio (`VDR`)** | `77.0%` | `GREEN` |
+| **Active Speed** | `21.9 min/SP` (`2.75 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `12.2%` | `GREEN` |
+| **Unit Economics** | Pure `~$0.49/SP` · Loaded TCO `~$0.55/SP` | **Rework Ratio (`RWR`)** | `12.1%` | `GREEN` |
+| **Total Spend (TCO)** | `144.04M` tok (`7.88M/134.67M/1.50M`) · `~$66.61` · Cache `94.5%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
+| **Remaining Forecast** | Completed | **Calibration Source** | `Completed` | `RED` |
 
 | Cost Decomposition Bucket | Absolute Tokens | API-Eq. USD | Share (`%`) | Distribution | Band |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `54.37M` | `~$24.41` | `39.4%` | `████░░░░░░` | `RED` |
-| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `41.59M` | `~$23.01` | `37.1%` | `███▌░░░░░░` | `AMBER` |
-| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `17.70M` | `~$6.58` | `10.6%` | `█░░░░░░░░░` | `GREEN` |
-| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `19.04M` | `~$7.98` | `12.9%` | `█▌░░░░░░░░` | `GREEN` |
-| **Total Project TCO (`Direct + Overhead`)** | **`132.70M`** | **`~$61.98`** | `100.0%` | `██████████` | **`RED`** |
+| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `59.38M` | `~$26.37` | `39.6%` | `████░░░░░░` | `RED` |
+| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `45.65M` | `~$24.88` | `37.4%` | `███▌░░░░░░` | `AMBER` |
+| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `19.51M` | `~$7.20` | `10.8%` | `█░░░░░░░░░` | `GREEN` |
+| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `19.50M` | `~$8.16` | `12.2%` | `█░░░░░░░░░` | `GREEN` |
+| **Total Project TCO (`Direct + Overhead`)** | **`144.04M`** | **`~$66.61`** | `100.0%` | `██████████` | **`RED`** |
 <!-- WBS-SUMMARY-CARD:END -->
 
 ---
@@ -34,11 +34,11 @@
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
 1. **Active Target (`READY` — Next Up):**
-   - [`#46`](https://github.com/meksico/JodaChess/issues/46) — **`[STORY]` Build Streak/Shield HUD, Timezone/Rest-Day Settings, Fatigue Banner & `/profile/badges` Cabinet with 9-Viewport E2E Audit** (`5 SP`, `P1`, `v0.2.0` — final story of `v0.2.0` MVP 1!)
+   - *None in `v0.2.0` — `v0.2.0` MVP 1 Milestone is 100% complete (`65 / 65 SP` · `130 / 130 SP` cumulative)!* Ready to deploy `v0.2.10` to Cloud Run or decompose `v0.3.0` Phase D (`Endgames`, `Imbalances`, `Woodpecker`, `Yusupov`).
 2. **Queued (`BACKLOG` — `v0.3.0`):**
    - *(Phase D — Curriculum Phases 3–6 Endgames, Imbalances, Woodpecker, Yusupov — queued for `v0.3.0`.)*
 3. **Last Completed (`DONE`):**
-   - [`#44`](https://github.com/meksico/JodaChess/issues/44) — **`[STORY]` Implement 32-Badge Catalog Evaluator (`user_achievements`) & Session/Game Completion Hooks** (`5 SP`, `P1`, `v0.2.9`, completes Feature `#42`)
+   - [`#46`](https://github.com/meksico/JodaChess/issues/46) — **`[STORY]` Build Streak/Shield HUD, Timezone/Rest-Day Settings, Fatigue Banner & `/profile/badges` Cabinet with 9-Viewport E2E Audit** (`5 SP`, `P1`, `v0.2.10`, completes Feature `#45`, Epic `#41`, and Milestone `v0.2.0`!)
 
 ---
 
@@ -47,7 +47,7 @@
 | Milestone | Scope | Target Outcome | Total SP | Completed SP |
 | --- | --- | --- | --- | --- |
 | `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 65 |
-| `v0.2.0` | Platform Hardening + Phase 1–2 Playable Curriculum (Static JSON Catalog + Dual-Rule Engine) + Streaks & 32-Badge Telemetry | MVP 1 vertical slice with 48 playable curriculum modules, `0` Firestore catalog reads, and full `STRK-01..08` / `ACH-*` loop | 65 | 60 |
+| `v0.2.0` | Platform Hardening + Phase 1–2 Playable Curriculum (Static JSON Catalog + Dual-Rule Engine) + Streaks & 32-Badge Telemetry | MVP 1 vertical slice with 48 playable curriculum modules, `0` Firestore catalog reads, and full `STRK-01..08` / `ACH-*` loop | 65 | 65 |
 
 ---
 
@@ -94,12 +94,12 @@
 | [`#38`](https://github.com/meksico/JodaChess/issues/38) | Build Mobile-Landscape Roadmap Drawer, Deep-Link Routes (/roadmap, /learn/:moduleId) & Interactive Lesson Cards *(Parent: #37)* | Story | P0 - Critical | 5 | DONE | `8.10M (262k/7.75M/81k) · ~$3.54 ~est` | v0.2.0 |
 | [`#39`](https://github.com/meksico/JodaChess/issues/39) | Implement Phase 1 Mini-Games Dual-Rule Sandbox Engine (8x8 Stockfish Lv 1–6 + 6x6/Kingless/Gem-Maze TS Variant Engine) *(Parent: #37)* | Story | P0 - Critical | 8 | DONE | `12.11M (341k/11.68M/93k) · ~$4.97 ~est` | v0.2.0 |
 | [`#40`](https://github.com/meksico/JodaChess/issues/40) | Implement Phase 2 Guided & Unlabeled Mix Diagnostic Puzzle Runner, Timer, 100-Pt 3★ Rubric & Mistake Vault *(Parent: #37)* | Story | P0 - Critical | 8 | DONE | `10.34M (295k/9.95M/90k) · ~$4.36 ~est` | v0.2.0 |
-| [`#41`](https://github.com/meksico/JodaChess/issues/41) | **[EPIC] Streaks, Forgiveness Mechanics & 32-Badge Telemetry Engine (Phase C)** | Epic | P1 - High | Σ 18 | IN PROGRESS | `5.85M (247k/5.53M/78k) · ~$2.80 ~est` | v0.2.0 |
+| [`#41`](https://github.com/meksico/JodaChess/issues/41) | **[EPIC] Streaks, Forgiveness Mechanics & 32-Badge Telemetry Engine (Phase C)** | Epic | P1 - High | Σ 18 | DONE | `21.37M (755k/20.38M/226k) · ~$9.52 ~est` | v0.2.0 |
 | [`#42`](https://github.com/meksico/JodaChess/issues/42) | **[FEAT] Streak Engine (STRK-01..08), Rolling Daily Buckets & 32-Badge Evaluator** *(Parent: #41)* | Feature | P1 - High | Σ 13 | DONE | `5.85M (247k/5.53M/78k) · ~$2.80 ~est` | v0.2.0 |
 | [`#43`](https://github.com/meksico/JodaChess/issues/43) | Implement user_streak_states, 03:59 Local Cutoff, Rolling 14d Shields, Rest Days, Soft Reset, 50/30/20 Buckets & Fatigue Cap *(Parent: #42)* | Story | P1 - High | 8 | DONE | `5.85M (247k/5.53M/78k) · ~$2.80 ~est` | v0.2.0 |
 | [`#44`](https://github.com/meksico/JodaChess/issues/44) | Implement 32-Badge Catalog Evaluator (user_achievements) & Session/Game Completion Hooks *(Parent: #42)* | Story | P1 - High | 5 | DONE | — | v0.2.0 |
-| [`#45`](https://github.com/meksico/JodaChess/issues/45) | **[FEAT] Streak HUD, Settings Controls, Fatigue Guardrail & Badge Cabinet UI** *(Parent: #41)* | Feature | P1 - High | Σ 5 | READY | — | v0.2.0 |
-| [`#46`](https://github.com/meksico/JodaChess/issues/46) | Build Streak/Shield HUD, Timezone/Rest-Day Settings, Fatigue Banner & /profile/badges Cabinet with 9-Viewport E2E Audit *(Parent: #45)* | Story | P1 - High | 5 | READY | — | v0.2.0 |
+| [`#45`](https://github.com/meksico/JodaChess/issues/45) | **[FEAT] Streak HUD, Settings Controls, Fatigue Guardrail & Badge Cabinet UI** *(Parent: #41)* | Feature | P1 - High | Σ 5 | DONE | `11.34M (306k/10.95M/85k) · ~$4.63 ~est` | v0.2.0 |
+| [`#46`](https://github.com/meksico/JodaChess/issues/46) | Build Streak/Shield HUD, Timezone/Rest-Day Settings, Fatigue Banner & /profile/badges Cabinet with 9-Viewport E2E Audit *(Parent: #45)* | Story | P1 - High | 5 | DONE | `11.34M (306k/10.95M/85k) · ~$4.63 ~est` | v0.2.0 |
 
 ---
 

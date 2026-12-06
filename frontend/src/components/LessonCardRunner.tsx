@@ -20,13 +20,16 @@ import {
   isPhase1SandboxExercise,
   isPhase2PuzzleExercise,
   type CurriculumModuleDetailResponse,
+  type GamificationSummaryResponse,
   type Lang,
   type LessonBlock,
+  type NewlyUnlockedBadge,
   type ToastTone,
   type UserModuleProgress,
   type VisualAidsState,
 } from '../shared/types';
 import { BoardArrowsOverlay } from './BoardArrowsOverlay';
+import { FatigueBanner } from './FatigueBanner';
 import { MiniGameArena } from './MiniGameArena';
 import { PuzzleArena } from './PuzzleArena';
 
@@ -38,12 +41,16 @@ export interface LessonCardRunnerProps {
   visualAids: VisualAidsState;
   api: ApiPort;
   engine?: ChessEnginePort;
+  gamificationSummary?: GamificationSummaryResponse | null;
   onChangeTab: (tab: LearnTab) => void;
   onToggleLang: () => void;
   onBackToRoadmap: (phase?: PhaseId) => void;
   onBackToBoard: () => void;
   onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
   onOpenMistakeVault?: (moduleId?: string) => void;
+  onOpenSettings?: () => void;
+  onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
+  onRefreshGamification?: () => void;
   onMissingModule: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
 }
@@ -129,12 +136,16 @@ export function LessonCardRunner({
   visualAids,
   api,
   engine,
+  gamificationSummary = null,
   onChangeTab,
   onToggleLang,
   onBackToRoadmap,
   onBackToBoard,
   onOpenModule,
   onOpenMistakeVault,
+  onOpenSettings,
+  onBadgesUnlocked,
+  onRefreshGamification,
   onMissingModule,
   onNotify,
 }: LessonCardRunnerProps) {
@@ -362,6 +373,8 @@ export function LessonCardRunner({
         onBackToBoard={onBackToBoard}
         onOpenModule={onOpenModule}
         onProgressUpdated={handleProgressUpdated}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onRefreshGamification={onRefreshGamification}
         onNotify={onNotify}
       />
     );
@@ -386,6 +399,8 @@ export function LessonCardRunner({
         onOpenModule={onOpenModule}
         onOpenMistakeVault={onOpenMistakeVault}
         onProgressUpdated={handleProgressUpdated}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onRefreshGamification={onRefreshGamification}
         onNotify={onNotify}
       />
     );
@@ -612,6 +627,8 @@ export function LessonCardRunner({
             </span>
           </div>
         </div>
+
+        <FatigueBanner t={t} summary={gamificationSummary} onOpenSettings={onOpenSettings} />
 
         {tab === 'lesson' ? (
           <div

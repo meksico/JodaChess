@@ -54,6 +54,8 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
       displayName: 'Local Tester',
       isAdmin: true,
     })),
+    patchMe: vi.fn(),
+    getGamificationSummary: vi.fn(),
     saveGame: vi.fn(async (payload: GameCreateRequest) => {
       const gameId = 'game-persisted-1';
       const savedAt = '2026-11-30T18:00:00Z';

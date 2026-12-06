@@ -2,6 +2,15 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.10] - 2026-12-06
+
+### Added
+- Registered `/profile/badges` (with view-scoped `?family=` and `?rank=` filters plus URL-addressable `?settings=open` overlay deep-linking) in `frontend/src/shared/routes.ts` and registered 14 canonical BEM landmarks (`streak-hud-pill`, `streak-hud-popover`, `streak-hud-popover__cadence`, `fatigue-banner`, `settings-modal*`, `badge-cabinet*`) in `frontend/src/shared/anchors.ts` (`#46`, `REQ-UX-008`).
+- Extended `ApiPort` and `HttpApiAdapter` with `patchMe` (`PATCH /api/me`) and `getGamificationSummary` (`GET /api/gamification/summary`) plus pure domain helpers & 32-badge offline preview fallback in `frontend/src/domain/gamification.ts` (`#46`, `REQ-GAM-001`, `REQ-GAM-002`).
+- Built ultra-compact `StreakHudPill.tsx` (landscape header streak/shield pill + dismissible popover showing today's qualification status, 14-day shield bank, Rebound Week recovery progress, and 50/30/20 weekly loop cadence bar), `FatigueBanner.tsx` (60-min soft warning & 90-min daily credit cap guardrails), and accessible `SettingsModal.tsx` (IANA `timezone` with browser detection, 1–2 weekly `restDays` validation, `dailyGoalMin` presets, `fatigueCapMin`, closing on click-outside & `Escape`) (`#46`, `REQ-GAM-001`, `REQ-UX-008`, `REQ-NFR-002`).
+- Built bilingual (`EN`/`UK`) `BadgeCabinetView.tsx` at `/profile/badges` displaying all 32 catalog badges with family & tier rank (`Bronze`/`Silver`/`Gold`/`Master`) filtering, accessible progress bars, `Coming in v0.3.0` tags, browser Back/Forward history parity, and `role="status"` unlock celebration toasts wired into settings save, game completion, Phase 1 sandbox drills, Phase 2 puzzles, and Mistake Vault re-drills (`#46`, `REQ-GAM-002`, `REQ-NFR-002`).
+- Added Vitest suites (`gamification.test.ts`, `GamificationUi.test.tsx`, extended `routes.test.ts`) and 9-viewport Playwright bounding-box E2E suite (`frontend/e2e/gamification-badges.spec.ts`), completing Feature `#45` (`5/5 SP`), Epic `#41` Phase C (`18/18 SP`), and the full `v0.2.0` MVP 1 Milestone (`65/65 SP`, `130/130 SP` cumulative) (`#46`).
+
 ## [0.2.9] - 2026-12-06
 
 ### Added

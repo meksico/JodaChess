@@ -92,6 +92,8 @@ function createStubApi(overrides: Partial<ApiPort> = {}): ApiPort {
       displayName: 'Kateryna Chess',
       isAdmin: false,
     })),
+    patchMe: vi.fn(),
+    getGamificationSummary: vi.fn(),
     saveGame: vi.fn(),
     getGame: vi.fn(),
     getAdminFeedback: vi.fn(),

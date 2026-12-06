@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildDemoGamificationSummary,
+  buildTimezoneOptions,
+  computeBadgeProgressPct,
+  filterAchievements,
+  toggleRestDaySelection,
+} from './gamification';
+
+describe('gamification domain helpers (#46)', () => {
+  it('builds a complete 32-badge offline catalog across all 4 families and 4 tier ranks', () => {
+    const summary = buildDemoGamificationSummary();
+    expect(summary.totalBadges).toBe(32);
+    expect(summary.achievements).toHaveLength(32);
+
+    expect(filterAchievements(summary.achievements, 'PHASE_GATE', 'ALL')).toHaveLength(8);
+    expect(filterAchievements(summary.achievements, 'COGNITIVE_SKILL', 'ALL')).toHaveLength(8);
+    expect(filterAchievements(summary.achievements, 'CONTINUITY_PROCESS', 'ALL')).toHaveLength(8);
+    expect(filterAchievements(summary.achievements, 'STREAK_CADENCE', 'ALL')).toHaveLength(8);
+
+    const bronzeCount = filterAchievements(summary.achievements, 'ALL', 'BRONZE').length;
+    const silverCount = filterAchievements(summary.achievements, 'ALL', 'SILVER').length;
+    const goldCount = filterAchievements(summary.achievements, 'ALL', 'GOLD').length;
+    const masterCount = filterAchievements(summary.achievements, 'ALL', 'MASTER').length;
+    expect(bronzeCount + silverCount + goldCount + masterCount).toBe(32);
+
+    for (const badge of summary.achievements) {
+      expect(badge.title.en.trim().length).toBeGreaterThan(0);
+      expect(badge.title.uk.trim().length).toBeGreaterThan(0);
+      expect(badge.description.en.trim().length).toBeGreaterThan(0);
+      expect(badge.description.uk.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('enforces 1-2 unique sorted weekly rest days', () => {
+    // Cannot remove the only rest day
+    expect(toggleRestDaySelection([6], 6)).toEqual({ nextDays: [6], error: 'min' });
+
+    // Adding a second rest day succeeds and stays sorted
+    expect(toggleRestDaySelection([6], 2)).toEqual({ nextDays: [2, 6], error: null });
+
+    // Cannot add a third rest day
+    expect(toggleRestDaySelection([2, 6], 0)).toEqual({ nextDays: [2, 6], error: 'max' });
+
+    // Removing one when 2 are selected succeeds
+    expect(toggleRestDaySelection([2, 6], 6)).toEqual({ nextDays: [2], error: null });
+  });
+
+  it('builds deduplicated timezone options prioritizing current and browser timezones', () => {
+    const options = buildTimezoneOptions('Pacific/Auckland', 'Europe/Kyiv');
+    expect(options[0]).toBe('Pacific/Auckland');
+    expect(options[1]).toBe('Europe/Kyiv');
+    expect(new Set(options).size).toBe(options.length);
+  });
+
+  it('computes clamped badge progress percentages', () => {
+    const summary = buildDemoGamificationSummary(undefined, ['ACH-ST-08']);
+    const unlockedBadge = summary.achievements.find((b) => b.badgeId === 'ACH-ST-08')!;
+    const partialBadge = {
+      ...summary.achievements[0],
+      progressValue: 2,
+      targetThreshold: 3,
+      unlocked: false,
+    };
+    expect(computeBadgeProgressPct(unlockedBadge)).toBe(100);
+    expect(computeBadgeProgressPct(partialBadge)).toBe(67);
+  });
+});

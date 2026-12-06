@@ -31,6 +31,7 @@ import type {
   CurriculumSessionResponse,
   Lang,
   ModuleSpec,
+  NewlyUnlockedBadge,
   Phase2ExerciseSpec,
   ToastTone,
   UserModuleProgress,
@@ -55,6 +56,8 @@ export interface PuzzleArenaProps {
   onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
   onOpenMistakeVault?: (moduleId?: string) => void;
   onProgressUpdated: (nextProgress: UserModuleProgress) => void;
+  onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
+  onRefreshGamification?: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
 }
 
@@ -87,6 +90,8 @@ export function PuzzleArena({
   onOpenModule,
   onOpenMistakeVault,
   onProgressUpdated,
+  onBadgesUnlocked,
+  onRefreshGamification,
   onNotify,
 }: PuzzleArenaProps) {
   const [sessionState, setSessionState] = useState<PuzzleSessionState>(() =>
@@ -116,6 +121,10 @@ export function PuzzleArena({
   onNotifyRef.current = onNotify;
   const onProgressUpdatedRef = useRef(onProgressUpdated);
   onProgressUpdatedRef.current = onProgressUpdated;
+  const onBadgesUnlockedRef = useRef(onBadgesUnlocked);
+  onBadgesUnlockedRef.current = onBadgesUnlocked;
+  const onRefreshGamificationRef = useRef(onRefreshGamification);
+  onRefreshGamificationRef.current = onRefreshGamification;
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -255,10 +264,15 @@ export function PuzzleArena({
         const res = await api.submitCurriculumSession(payload);
         setSessionResult(res);
         onProgressUpdatedRef.current(res.progress);
-        onNotifyRef.current(
-          tRef.current.toasts.puzzleSessionSaved(res.score100, res.stars, res.passedGate),
-          res.passedGate ? 'success' : 'warning',
-        );
+        if (res.newlyUnlockedBadges && res.newlyUnlockedBadges.length > 0 && onBadgesUnlockedRef.current) {
+          onBadgesUnlockedRef.current(res.newlyUnlockedBadges);
+        } else {
+          onRefreshGamificationRef.current?.();
+          onNotifyRef.current(
+            tRef.current.toasts.puzzleSessionSaved(res.score100, res.stars, res.passedGate),
+            res.passedGate ? 'success' : 'warning',
+          );
+        }
       } catch (err: unknown) {
         if (err instanceof CurriculumGateLockedError) {
           setLockedPreview(true);

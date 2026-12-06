@@ -118,6 +118,8 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
       displayName: 'Admin',
       isAdmin: true,
     })),
+    patchMe: vi.fn(),
+    getGamificationSummary: vi.fn(),
     saveGame: vi.fn(async () => ({ gameId: 'g1', savedAt: '2026-11-30T18:00:00Z' })),
     getGame: vi.fn(async () => null),
     getAdminFeedback: vi.fn(async (filter: AdminFilter) => {

@@ -24,6 +24,7 @@ import {
   type Lang,
   type MistakeVaultItem,
   type ModuleSpec,
+  type NewlyUnlockedBadge,
   type Phase2ExerciseSpec,
   type ToastTone,
   type VisualAidsState,
@@ -41,6 +42,8 @@ export interface MistakeVaultViewProps {
   onBackToRoadmap: (phase?: PhaseId) => void;
   onBackToBoard: () => void;
   onToggleLang: () => void;
+  onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
+  onRefreshGamification?: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
 }
 
@@ -85,6 +88,8 @@ export function MistakeVaultView({
   onBackToRoadmap,
   onBackToBoard,
   onToggleLang,
+  onBadgesUnlocked,
+  onRefreshGamification,
   onNotify,
 }: MistakeVaultViewProps) {
   const [items, setItems] = useState<MistakeVaultItem[]>([]);
@@ -251,6 +256,11 @@ export function MistakeVaultView({
       setSaving(true);
       try {
         const response = await api.submitCurriculumSession(payload);
+        if (response.newlyUnlockedBadges && response.newlyUnlockedBadges.length > 0) {
+          onBadgesUnlocked?.(response.newlyUnlockedBadges);
+        } else {
+          onRefreshGamification?.();
+        }
         const updatedState = response.mistakeVaultUpdated.find(
           (entry) => entry.exerciseId === vaultEntry.state.exerciseId,
         );
@@ -318,7 +328,7 @@ export function MistakeVaultView({
         setSaving(false);
       }
     },
-    [api, onNotify, t.toasts],
+    [api, onBadgesUnlocked, onNotify, onRefreshGamification, t.toasts],
   );
 
   const handleTapSquare = (square: SquareCoord) => {

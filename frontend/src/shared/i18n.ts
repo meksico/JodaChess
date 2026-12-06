@@ -1,8 +1,16 @@
 import type { BlunderReason } from '../domain/calibrator';
 import type { TradeOutcome } from '../domain/chessTypes';
 import { CURATED_ETUDES, type EtudeFeedbackKey } from '../domain/etudes';
-import type { EtudeId, RouteNoticeKey, SparringLevel } from './routes';
 import type {
+  BadgeFamilyFilter,
+  BadgeRankFilter,
+  EtudeId,
+  RouteNoticeKey,
+  SparringLevel,
+} from './routes';
+import type {
+  AchievementFamily,
+  AchievementTierRank,
   BotLevel,
   CoachDeliveryMode,
   ExerciseMode,
@@ -358,6 +366,82 @@ export interface CopyDictionary {
     mistakeVaultOpenSandboxBtn: string;
     mistakeVaultRefreshBtn: string;
   };
+  gamification: {
+    streakPillAria: (streak: number, shields: number) => string;
+    streakPopoverTitle: string;
+    closeStreakPopoverAria: string;
+    currentStreakLabel: string;
+    longestStreakLabel: string;
+    shieldsLabel: string;
+    shieldsValue: (available: number, max: number) => string;
+    todayQualifiedBadge: string;
+    todayPendingBadge: string;
+    todayRuleHint: string;
+    todayMinutesLabel: (minutes: number, goal: number) => string;
+    reboundWeekBanner: (done: number, target: number, peak: number) => string;
+    weeklyCadenceTitle: string;
+    cadenceBalancedBadge: string;
+    cadencePhase1GraceBadge: string;
+    cadenceBuildingBadge: string;
+    cadenceSegments: {
+      curriculum: string;
+      rapid: string;
+      review: string;
+    };
+    cadenceWeeksLabel: (weeks: number) => string;
+    openBadgesBtn: (unlocked: number, total: number) => string;
+    openSettingsBtn: string;
+    navBadges: string;
+    navSettings: string;
+    fatigueWarningTitle: string;
+    fatigueWarningBody: (minutes: number, cap: number) => string;
+    fatigueCapTitle: string;
+    fatigueCapBody: (minutes: number, cap: number) => string;
+    fatigueAdjustBtn: string;
+    fatigueDismissAria: string;
+    settingsModalTitle: string;
+    settingsModalAria: string;
+    closeSettingsAria: string;
+    settingsTimezoneLabel: string;
+    settingsTimezoneHint: string;
+    settingsDetectTzBtn: string;
+    settingsRestDaysLabel: string;
+    settingsRestDaysHint: string;
+    settingsRestDaysMinError: string;
+    settingsRestDaysMaxError: string;
+    settingsDailyGoalLabel: string;
+    settingsFatigueCapLabel: string;
+    settingsFatigueCapHint: string;
+    settingsSaveBtn: string;
+    settingsSavingBtn: string;
+    settingsCancelBtn: string;
+    settingsSaveError: string;
+    weekdayShortNames: readonly [string, string, string, string, string, string, string];
+    weekdayFullNames: readonly [string, string, string, string, string, string, string];
+    badgeCabinetAria: string;
+    badgeCabinetTitle: string;
+    badgeCabinetSubtitle: (unlocked: number, total: number) => string;
+    badgeCabinetLoading: string;
+    badgeCabinetLoadError: string;
+    badgeCabinetRetryBtn: string;
+    badgeCabinetSummaryAria: string;
+    badgeCabinetFiltersAria: string;
+    badgeFamilyFilterAria: string;
+    badgeRankFilterAria: string;
+    badgeFamilyLabels: Record<BadgeFamilyFilter, string>;
+    badgeFamilyShortLabels: Record<AchievementFamily, string>;
+    badgeRankLabels: Record<BadgeRankFilter, string>;
+    badgeRankShortLabels: Record<AchievementTierRank, string>;
+    badgeUnlockedLabel: string;
+    badgeLockedLabel: string;
+    badgeProgressLabel: (current: string, target: string) => string;
+    badgeComingInV030: string;
+    badgeEmptyTitle: string;
+    badgeResetFiltersBtn: string;
+    badgeMatchesCount: (shown: number, total: number) => string;
+    summaryActiveDaysLabel: string;
+    summaryRestDaysLabel: string;
+  };
   toasts: {
     signedIn: string;
     signedInGoogle: (email: string) => string;
@@ -419,6 +503,10 @@ export interface CopyDictionary {
     copiedPgn: string;
     copyFailed: string;
     adminRefreshed: string;
+    settingsSaved: string;
+    settingsSaveError: string;
+    badgeUnlockedSingle: (title: string) => string;
+    badgeUnlockedMultiple: (firstTitle: string, extraCount: number) => string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -1048,6 +1136,116 @@ export const COPY: Record<Lang, CopyDictionary> = {
       mistakeVaultOpenSandboxBtn: 'Launch Sandbox Drill →',
       mistakeVaultRefreshBtn: 'Refresh',
     },
+    gamification: {
+      streakPillAria: (streak, shields) =>
+        `Daily streak ${streak} days, ${shields} streak shields available`,
+      streakPopoverTitle: 'Streak & Rhythm',
+      closeStreakPopoverAria: 'Close streak summary',
+      currentStreakLabel: 'Streak',
+      longestStreakLabel: 'Best',
+      shieldsLabel: 'Shields (14d)',
+      shieldsValue: (available, max) => `${available}/${max}`,
+      todayQualifiedBadge: 'Qualified today',
+      todayPendingBadge: 'Daily goal open',
+      todayRuleHint: '1+ module or 10+ puzzles at 70%+ (03:59 cutoff)',
+      todayMinutesLabel: (minutes, goal) => `${minutes}m / ${goal}m goal today`,
+      reboundWeekBanner: (done, target, peak) =>
+        `Rebound Week: ${done}/${target} qualified days to restore your ${peak}-day peak streak.`,
+      weeklyCadenceTitle: '50/30/20 Weekly Balance',
+      cadenceBalancedBadge: 'Balanced',
+      cadencePhase1GraceBadge: 'Phase 1 Grace',
+      cadenceBuildingBadge: 'Building',
+      cadenceSegments: {
+        curriculum: 'Study',
+        rapid: 'Rapid',
+        review: 'Review',
+      },
+      cadenceWeeksLabel: (weeks) => `${weeks}w rhythm streak`,
+      openBadgesBtn: (unlocked, total) => `Badges (${unlocked}/${total}) →`,
+      openSettingsBtn: 'Settings',
+      navBadges: '🏅 Trophy Cabinet',
+      navSettings: '⚙️ Training Settings',
+      fatigueWarningTitle: '60-Min Focus Check',
+      fatigueWarningBody: (minutes, cap) =>
+        `${minutes}m logged today. Take a short breather — daily credit pauses at ${cap}m to prevent burnout.`,
+      fatigueCapTitle: 'Daily Fatigue Cap Reached',
+      fatigueCapBody: (minutes, cap) =>
+        `${minutes}m / ${cap}m logged today. New streak & badge credit pauses until 04:00 local time — great work!`,
+      fatigueAdjustBtn: 'Schedule',
+      fatigueDismissAria: 'Dismiss fatigue notice',
+      settingsModalTitle: 'Training Schedule & Recovery',
+      settingsModalAria: 'Training schedule and recovery settings',
+      closeSettingsAria: 'Close settings modal',
+      settingsTimezoneLabel: 'Local Timezone (03:59 day cutoff)',
+      settingsTimezoneHint: 'Late-night sessions before 04:00 count toward the prior training day.',
+      settingsDetectTzBtn: 'Use browser',
+      settingsRestDaysLabel: 'Weekly Rest Days (choose 1–2)',
+      settingsRestDaysHint: 'Rest days freeze your streak automatically without spending a shield.',
+      settingsRestDaysMinError: 'Keep at least 1 weekly rest day selected for sustainable recovery.',
+      settingsRestDaysMaxError: 'You can schedule at most 2 weekly rest days.',
+      settingsDailyGoalLabel: 'Daily Goal (min)',
+      settingsFatigueCapLabel: 'Daily Fatigue Cap (min)',
+      settingsFatigueCapHint: 'Soft break prompt at 60 min; credit cap defaults to 90 min.',
+      settingsSaveBtn: 'Save Schedule',
+      settingsSavingBtn: 'Saving…',
+      settingsCancelBtn: 'Cancel',
+      settingsSaveError: 'Could not save training settings — check values and retry.',
+      weekdayShortNames: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      weekdayFullNames: [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
+      ],
+      badgeCabinetAria: 'Trophy Cabinet',
+      badgeCabinetTitle: 'Trophy Cabinet',
+      badgeCabinetSubtitle: (unlocked, total) => `${unlocked} / ${total} badges unlocked`,
+      badgeCabinetLoading: 'Loading streak telemetry and 32 badges…',
+      badgeCabinetLoadError: 'Could not load gamification summary.',
+      badgeCabinetRetryBtn: 'Retry',
+      badgeCabinetSummaryAria: 'Streak and weekly cadence summary',
+      badgeCabinetFiltersAria: 'Filter badges by family and rank',
+      badgeFamilyFilterAria: 'Filter by badge family',
+      badgeRankFilterAria: 'Filter by badge rank',
+      badgeFamilyLabels: {
+        ALL: 'All Families',
+        PHASE_GATE: 'Phase Gates',
+        COGNITIVE_SKILL: 'Cognitive 5D',
+        CONTINUITY_PROCESS: 'Process & Mastery',
+        STREAK_CADENCE: 'Streak & Cadence',
+      },
+      badgeFamilyShortLabels: {
+        PHASE_GATE: 'Phase Gate',
+        COGNITIVE_SKILL: 'Cognitive',
+        CONTINUITY_PROCESS: 'Process',
+        STREAK_CADENCE: 'Streak',
+      },
+      badgeRankLabels: {
+        ALL: 'All Ranks',
+        BRONZE: 'Bronze',
+        SILVER: 'Silver',
+        GOLD: 'Gold',
+        MASTER: 'Master',
+      },
+      badgeRankShortLabels: {
+        BRONZE: 'Bronze',
+        SILVER: 'Silver',
+        GOLD: 'Gold',
+        MASTER: 'Master',
+      },
+      badgeUnlockedLabel: 'Unlocked',
+      badgeLockedLabel: 'Locked',
+      badgeProgressLabel: (current, target) => `${current} / ${target}`,
+      badgeComingInV030: 'Coming in v0.3.0',
+      badgeEmptyTitle: 'No badges match the active family & rank filters.',
+      badgeResetFiltersBtn: 'Reset Filters',
+      badgeMatchesCount: (shown, total) => `Showing ${shown} of ${total} badges`,
+      summaryActiveDaysLabel: 'Active Days',
+      summaryRestDaysLabel: 'Rest Days',
+    },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
       signedInGoogle: (email) => `Signed in with Google as ${email}.`,
@@ -1129,6 +1327,11 @@ export const COPY: Record<Lang, CopyDictionary> = {
       copiedPgn: 'PGN transcript copied to clipboard.',
       copyFailed: 'Clipboard unavailable in this browser context.',
       adminRefreshed: 'Admin feedback refreshed.',
+      settingsSaved: 'Training schedule & recovery settings saved!',
+      settingsSaveError: 'Could not save training settings — please retry.',
+      badgeUnlockedSingle: (title) => `Badge unlocked: ${title}!`,
+      badgeUnlockedMultiple: (firstTitle, extraCount) =>
+        `Unlocked ${firstTitle} (+${extraCount} more badges)!`,
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -1761,6 +1964,116 @@ export const COPY: Record<Lang, CopyDictionary> = {
       mistakeVaultOpenSandboxBtn: 'Відкрити пісочницю →',
       mistakeVaultRefreshBtn: 'Оновити',
     },
+    gamification: {
+      streakPillAria: (streak, shields) =>
+        `Щоденна серія ${streak} дн., доступно щитів серії: ${shields}`,
+      streakPopoverTitle: 'Серія та ритм',
+      closeStreakPopoverAria: 'Закрити зведення серії',
+      currentStreakLabel: 'Серія',
+      longestStreakLabel: 'Рекорд',
+      shieldsLabel: 'Щити (14 дн.)',
+      shieldsValue: (available, max) => `${available}/${max}`,
+      todayQualifiedBadge: 'День зараховано',
+      todayPendingBadge: 'Ціль на сьогодні',
+      todayRuleHint: '1+ модуль або 10+ задач із 70%+ (межа 03:59)',
+      todayMinutesLabel: (minutes, goal) => `${minutes} хв / ціль ${goal} хв сьогодні`,
+      reboundWeekBanner: (done, target, peak) =>
+        `Тиждень відновлення: ${done}/${target} залікових днів для повернення серії ${peak} дн.`,
+      weeklyCadenceTitle: 'Тижневий баланс 50/30/20',
+      cadenceBalancedBadge: 'Збалансовано',
+      cadencePhase1GraceBadge: 'Пільга Етапу 1',
+      cadenceBuildingBadge: 'Формується',
+      cadenceSegments: {
+        curriculum: 'Курс',
+        rapid: 'Рапід',
+        review: 'Розбір',
+      },
+      cadenceWeeksLabel: (weeks) => `${weeks} тиж. у ритмі`,
+      openBadgesBtn: (unlocked, total) => `Відзнаки (${unlocked}/${total}) →`,
+      openSettingsBtn: 'Налаштування',
+      navBadges: '🏅 Кабінет відзнак',
+      navSettings: '⚙️ Графік тренувань',
+      fatigueWarningTitle: 'Перевірка фокусу (60 хв)',
+      fatigueWarningBody: (minutes, cap) =>
+        `Сьогодні вже ${minutes} хв тренувань. Зробіть паузу — денний ліміт заліку настає на ${cap} хв.`,
+      fatigueCapTitle: 'Досягнуто денного ліміту втоми',
+      fatigueCapBody: (minutes, cap) =>
+        `${minutes} / ${cap} хв сьогодні. Зарахування серії та відзнак на паузі до 04:00 — чудова робота!`,
+      fatigueAdjustBtn: 'Графік',
+      fatigueDismissAria: 'Приховати попередження про втому',
+      settingsModalTitle: 'Графік тренувань і відпочинку',
+      settingsModalAria: 'Налаштування графіка тренувань і відпочинку',
+      closeSettingsAria: 'Закрити вікно налаштувань',
+      settingsTimezoneLabel: 'Часовий пояс (межа дня 03:59)',
+      settingsTimezoneHint: 'Вечірні сесії до 04:00 зараховуються до попереднього навчального дня.',
+      settingsDetectTzBtn: 'З браузера',
+      settingsRestDaysLabel: 'Вихідні дні на тиждень (оберіть 1–2)',
+      settingsRestDaysHint: 'У вихідні серія заморожується автоматично без витрати щита.',
+      settingsRestDaysMinError: 'Залиште щонайменше 1 вихідний день для здорового відновлення.',
+      settingsRestDaysMaxError: 'Можна обрати не більше 2 вихідних днів на тиждень.',
+      settingsDailyGoalLabel: 'Денна ціль (хв)',
+      settingsFatigueCapLabel: 'Ліміт втоми (хв)',
+      settingsFatigueCapHint: 'Мʼяке нагадування на 60 хв; ліміт заліку за замовчуванням 90 хв.',
+      settingsSaveBtn: 'Зберегти графік',
+      settingsSavingBtn: 'Збереження…',
+      settingsCancelBtn: 'Скасувати',
+      settingsSaveError: 'Не вдалося зберегти налаштування — перевірте значення й повторіть.',
+      weekdayShortNames: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
+      weekdayFullNames: [
+        'Понеділок',
+        'Вівторок',
+        'Середа',
+        'Четвер',
+        'Пʼятниця',
+        'Субота',
+        'Неділя',
+      ],
+      badgeCabinetAria: 'Кабінет відзнак',
+      badgeCabinetTitle: 'Кабінет відзнак',
+      badgeCabinetSubtitle: (unlocked, total) => `Відкрито ${unlocked} / ${total} відзнак`,
+      badgeCabinetLoading: 'Завантаження телеметрії серії та 32 відзнак…',
+      badgeCabinetLoadError: 'Не вдалося завантажити зведення досягнень.',
+      badgeCabinetRetryBtn: 'Повторити',
+      badgeCabinetSummaryAria: 'Зведення серії та тижневого ритму',
+      badgeCabinetFiltersAria: 'Фільтр відзнак за категорією та рангом',
+      badgeFamilyFilterAria: 'Фільтр за категорією відзнак',
+      badgeRankFilterAria: 'Фільтр за рангом відзнак',
+      badgeFamilyLabels: {
+        ALL: 'Усі категорії',
+        PHASE_GATE: 'Рубежі етапів',
+        COGNITIVE_SKILL: 'Когнітивні 5D',
+        CONTINUITY_PROCESS: 'Процес і майстерність',
+        STREAK_CADENCE: 'Серія та ритм',
+      },
+      badgeFamilyShortLabels: {
+        PHASE_GATE: 'Рубіж',
+        COGNITIVE_SKILL: '5D-навичка',
+        CONTINUITY_PROCESS: 'Процес',
+        STREAK_CADENCE: 'Серія',
+      },
+      badgeRankLabels: {
+        ALL: 'Усі ранги',
+        BRONZE: 'Бронза',
+        SILVER: 'Срібло',
+        GOLD: 'Золото',
+        MASTER: 'Майстер',
+      },
+      badgeRankShortLabels: {
+        BRONZE: 'Бронза',
+        SILVER: 'Срібло',
+        GOLD: 'Золото',
+        MASTER: 'Майстер',
+      },
+      badgeUnlockedLabel: 'Отримано',
+      badgeLockedLabel: 'Закрито',
+      badgeProgressLabel: (current, target) => `${current} / ${target}`,
+      badgeComingInV030: 'Скоро у v0.3.0',
+      badgeEmptyTitle: 'За вибраними фільтрами категорії та рангу відзнак не знайдено.',
+      badgeResetFiltersBtn: 'Скинути фільтри',
+      badgeMatchesCount: (shown, total) => `Показано ${shown} із ${total} відзнак`,
+      summaryActiveDaysLabel: 'Активні дні',
+      summaryRestDaysLabel: 'Вихідні',
+    },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
       signedInGoogle: (email) => `Вхід через Google виконано: ${email}.`,
@@ -1843,6 +2156,11 @@ export const COPY: Record<Lang, CopyDictionary> = {
       copiedPgn: 'PGN-транскрипт скопійовано у буфер обміну.',
       copyFailed: 'Буфер обміну недоступний у цьому браузері.',
       adminRefreshed: 'Панель відгуків оновлено.',
+      settingsSaved: 'Графік тренувань і відпочинку збережено!',
+      settingsSaveError: 'Не вдалося зберегти графік — спробуйте ще раз.',
+      badgeUnlockedSingle: (title) => `Отримано відзнаку: ${title}!`,
+      badgeUnlockedMultiple: (firstTitle, extraCount) =>
+        `Отримано «${firstTitle}» (та ще +${extraCount})!`,
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

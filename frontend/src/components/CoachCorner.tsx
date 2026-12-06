@@ -6,12 +6,15 @@ import type {
   CoachCommentCard,
   CoachDeliveryMode,
   FeedbackReaction,
+  GamificationSummaryResponse,
   Lang,
   Persona,
   UserSession,
 } from '../shared/types';
 import { APP_VERSION } from '../shared/version';
 import type { GameFeedEntry, GameState } from '../state/gameStore';
+import { FatigueBanner } from './FatigueBanner';
+import { StreakHudPill } from './StreakHudPill';
 
 const REACTION_ORDER: readonly FeedbackReaction[] = [
   'helpful',
@@ -70,6 +73,8 @@ export interface CoachCornerProps {
   onNewGame: () => void;
   onFinishGame: () => void;
   onReact: (card: CoachCommentCard, reaction: FeedbackReaction) => void;
+  gamificationSummary?: GamificationSummaryResponse | null;
+  onOpenSettings?: () => void;
 }
 
 interface ReactionChipsBarProps {
@@ -168,6 +173,8 @@ export function CoachCorner({
   onNewGame,
   onFinishGame,
   onReact,
+  gamificationSummary = null,
+  onOpenSettings,
 }: CoachCornerProps) {
   return (
     <aside
@@ -184,6 +191,12 @@ export function CoachCorner({
           <span className="truncate">{t.coachNames[persona]}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <StreakHudPill
+            t={t}
+            summary={gamificationSummary}
+            onOpenBadges={() => onNavigate({ name: 'badges', family: 'ALL', rank: 'ALL' })}
+            onOpenSettings={() => onOpenSettings?.()}
+          />
           <button
             type="button"
             onClick={onTogglePersona}
@@ -255,6 +268,28 @@ export function CoachCorner({
           >
             🗺️ {t.navRoadmap}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              onCloseAccount();
+              onNavigate({ name: 'badges', family: 'ALL', rank: 'ALL' });
+            }}
+            className="rounded-lg bg-amber-500/15 px-2.5 py-1.5 text-left text-[11px] font-bold text-amber-100 hover:bg-amber-500/25"
+          >
+            {t.gamification.navBadges}
+          </button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={() => {
+                onCloseAccount();
+                onOpenSettings();
+              }}
+              className="rounded-lg bg-slate-700/80 px-2.5 py-1.5 text-left text-[11px] font-semibold text-slate-100 hover:bg-slate-700"
+            >
+              {t.gamification.navSettings}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -351,6 +386,8 @@ export function CoachCorner({
           </div>
         )}
       </div>
+
+      <FatigueBanner t={t} summary={gamificationSummary} onOpenSettings={onOpenSettings} />
 
       <div
         id={ANCHORS.coachCornerFeed}

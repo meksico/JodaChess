@@ -15,7 +15,9 @@ import type {
   GameCreateRequest,
   GameCreateResponse,
   GameSummary,
+  GamificationSummaryResponse,
   MistakeVaultResponse,
+  UserProfilePatchRequest,
   UserSession,
 } from '../shared/types';
 
@@ -57,6 +59,8 @@ export class CurriculumGateLockedError extends Error {
 
 export interface ApiPort {
   getMe(): Promise<UserSession>;
+  patchMe(payload: UserProfilePatchRequest): Promise<UserSession>;
+  getGamificationSummary(): Promise<GamificationSummaryResponse>;
   saveGame(payload: GameCreateRequest): Promise<GameCreateResponse>;
   getGame(gameId: string): Promise<GameSummary | null>;
   getAdminFeedback(

@@ -74,6 +74,8 @@ function createMockApi(
 ): ApiPort {
   return {
     getMe: vi.fn(),
+    patchMe: vi.fn(),
+    getGamificationSummary: vi.fn(),
     saveGame: vi.fn(),
     getGame: vi.fn(),
     getAdminFeedback: vi.fn(),

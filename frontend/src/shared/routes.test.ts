@@ -86,6 +86,28 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
       route: { name: 'mistakeVault', moduleId: 'st_2_4_6' },
       canonicalUrl: '/mistake-vault?moduleId=st_2_4_6',
     });
+
+    expect(parseRoute('/profile/badges', '')).toEqual({
+      route: { name: 'badges', family: 'ALL', rank: 'ALL' },
+      canonicalUrl: '/profile/badges',
+    });
+
+    expect(
+      parseRoute('/profile/badges', '?family=STREAK_CADENCE&rank=GOLD&phase=phase_2'),
+    ).toEqual({
+      route: { name: 'badges', family: 'STREAK_CADENCE', rank: 'GOLD' },
+      canonicalUrl: '/profile/badges?family=STREAK_CADENCE&rank=GOLD',
+    });
+
+    expect(parseRoute('/profile/badges', '?family=BOGUS&rank=UNKNOWN')).toEqual({
+      route: { name: 'badges', family: 'ALL', rank: 'ALL' },
+      canonicalUrl: '/profile/badges',
+    });
+
+    expect(parseRoute('/play', '?mode=sparring&level=1&settings=open')).toEqual({
+      route: { name: 'play', mode: 'sparring', level: 1, settings: 'open' },
+      canonicalUrl: '/play?mode=sparring&level=1&settings=open',
+    });
   });
 
   it('keeps query parameters strictly view-scoped', () => {

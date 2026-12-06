@@ -144,6 +144,8 @@ export interface GameCreateRequest {
 export interface GameCreateResponse {
   gameId: string;
   savedAt: string;
+  streakDelta?: StreakDeltaSummary | null;
+  newlyUnlockedBadges?: NewlyUnlockedBadge[];
 }
 
 export interface GameSummary {
@@ -229,12 +231,159 @@ export interface AdminFeedbackData {
   fromDate?: string | null;
 }
 
+export interface UserSettings {
+  timezone: string;
+  restDays: number[];
+  dailyGoalMin: number;
+  fatigueCapMin: number;
+}
+
+export interface UserSettingsPatch {
+  timezone?: string;
+  restDays?: number[];
+  dailyGoalMin?: number;
+  fatigueCapMin?: number;
+}
+
+export interface UserProfilePatchRequest {
+  preferredLang?: Lang;
+  preferredPersona?: Persona;
+  activePhaseId?: string;
+  activeModuleId?: string;
+  settings?: UserSettingsPatch;
+}
+
 export interface UserSession {
   uid: string;
   email: string;
   displayName: string;
   isAdmin: boolean;
+  preferredLang?: Lang;
+  preferredPersona?: Persona;
+  activePhaseId?: string;
+  activeModuleId?: string;
   latestScores5d?: Scores5D | null;
+  settings?: UserSettings;
+}
+
+export type AchievementFamily =
+  | 'PHASE_GATE'
+  | 'COGNITIVE_SKILL'
+  | 'CONTINUITY_PROCESS'
+  | 'STREAK_CADENCE';
+
+export type AchievementTierRank = 'BRONZE' | 'SILVER' | 'GOLD' | 'MASTER';
+
+export interface WeeklyLoopRatio {
+  curriculumPct: number;
+  rapidPct: number;
+  reviewPct: number;
+  balanced: boolean;
+  phase1GraceActive: boolean;
+  totalActiveMinutes7d: number;
+}
+
+export interface DailyActivityBucket {
+  curriculumMin: number;
+  rapidMin: number;
+  reviewMin: number;
+  woodpeckerSprintMin: number;
+  lessonsCompleted: number;
+  calibratedPuzzlesSolved: number;
+  calibratedPuzzlesCorrect: number;
+  qualified: boolean;
+}
+
+export interface UserStreakState {
+  uid: string;
+  currentDailyStreak: number;
+  longestDailyStreak: number;
+  totalActiveDays: number;
+  streakShieldsAvailable: number;
+  shieldsConsumedInRun: number;
+  shieldEarnedDates: string[];
+  pausedPeakStreak: number;
+  reboundWeekActive: boolean;
+  reboundQualifiedDays: number;
+  reboundWindowStartDate?: string | null;
+  reboundRestoredCount: number;
+  lastQualifiedLocalDate?: string | null;
+  lastEvaluatedLocalDate?: string | null;
+  weeklyCadenceStreak: number;
+  lastCadenceIsoWeek?: string | null;
+  weeklyLoopRatio: WeeklyLoopRatio;
+  dailyActiveMinutesToday: number;
+  fatigueWarningActive: boolean;
+  fatigueCapReachedToday: boolean;
+  distinctPhasesTouched: string[];
+  zeroHangPuzzleStreak: number;
+  bestZeroHangPuzzleStreak: number;
+  totalCalibratedPuzzlesSolved: number;
+  totalCalibratedPuzzlesCorrect: number;
+  validRapidGamesCount: number;
+  validSelfReviewsCount: number;
+  dailyBuckets?: Record<string, DailyActivityBucket>;
+  updatedAt: string;
+}
+
+export interface StreakDeltaSummary {
+  logicalDate: string;
+  qualifiedToday: boolean;
+  newlyQualifiedToday: boolean;
+  currentDailyStreak: number;
+  longestDailyStreak: number;
+  streakShieldsAvailable: number;
+  shieldEarnedToday: boolean;
+  shieldsConsumedOnGap: number;
+  softResetApplied: boolean;
+  reboundWeekActive: boolean;
+  reboundRestored: boolean;
+  dailyActiveMinutesToday: number;
+  fatigueWarningActive: boolean;
+  fatigueCapReachedToday: boolean;
+  creditFrozenByFatigue: boolean;
+  woodpeckerSprintExempt: boolean;
+  rapidGameValid?: boolean | null;
+  selfReviewValid?: boolean | null;
+}
+
+export interface NewlyUnlockedBadge {
+  badgeId: string;
+  family: AchievementFamily;
+  tierRank: AchievementTierRank;
+  title: LocalizedText;
+  description: LocalizedText;
+  iconKey: string;
+  unlockedAt: string;
+}
+
+export interface AchievementSummaryItem {
+  badgeId: string;
+  family: AchievementFamily;
+  tierRank: AchievementTierRank;
+  order: number;
+  title: LocalizedText;
+  description: LocalizedText;
+  criteriaCode: string;
+  targetThreshold: number;
+  playableInRelease: CurriculumReleaseTag;
+  iconKey: string;
+  progressValue: number;
+  unlocked: boolean;
+  unlockedAt?: string | null;
+}
+
+export interface GamificationSummaryResponse {
+  uid: string;
+  logicalDate: string;
+  timezone: string;
+  restDays: number[];
+  dailyGoalMin: number;
+  fatigueCapMin: number;
+  streak: UserStreakState;
+  achievements: AchievementSummaryItem[];
+  unlockedCount: number;
+  totalBadges: number;
 }
 
 export type CurriculumReleaseTag = 'v0.2.0' | 'v0.3.0';
@@ -541,6 +690,8 @@ export interface CurriculumSessionResponse {
   unlockedPhaseIds: string[];
   mistakeVaultUpdated: UserExerciseState[];
   remedialModuleIds: string[];
+  streakDelta?: StreakDeltaSummary | null;
+  newlyUnlockedBadges?: NewlyUnlockedBadge[];
   recordedAt: string;
 }
 

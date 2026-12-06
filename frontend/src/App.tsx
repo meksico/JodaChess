@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultAuthAdapter } from './adapters/firebaseAuthAdapter';
 import { defaultApiAdapter } from './adapters/httpApiAdapter';
 import { AdminFeedbackShell } from './components/AdminFeedbackShell';
+import { BadgeCabinetView } from './components/BadgeCabinetView';
 import { LessonCardRunner } from './components/LessonCardRunner';
 import { MistakeVaultView } from './components/MistakeVaultView';
 import { PlayArenaShell } from './components/PlayArenaShell';
 import { PortraitGuard } from './components/PortraitGuard';
 import { RoadmapView } from './components/RoadmapView';
 import { ScorecardViewShell } from './components/ScorecardViewShell';
+import { SettingsModal } from './components/SettingsModal';
 import { SignInView } from './components/SignInView';
 import { ToastBanner } from './components/ToastBanner';
+import { DEFAULT_USER_SETTINGS, getBadgeLocalizedTitle } from './domain/gamification';
 import { useAppRouter } from './hooks/useAppRouter';
 import { useLandscapeGuard } from './hooks/useLandscapeGuard';
 import { useToast } from './hooks/useToast';
@@ -32,11 +35,15 @@ import {
 import {
   DEFAULT_VISUAL_AIDS,
   type DebriefNote,
+  type GamificationSummaryResponse,
   type Lang,
+  type NewlyUnlockedBadge,
   type Persona,
   type Scores5D,
   type ToastTone,
   type UserSession,
+  type UserSettings,
+  type UserSettingsPatch,
   type VisualAidsState,
 } from './shared/types';
 
@@ -51,7 +58,40 @@ const DEFAULT_USER: UserSession = {
   email: 'player@jodachess.local',
   displayName: 'Local Tester',
   isAdmin: true,
+  settings: DEFAULT_USER_SETTINGS,
 };
+
+function stripSettingsParam(route: AppRoute): AppRoute {
+  if (route.name === 'play') {
+    if (route.mode === 'etude') {
+      return { name: 'play', mode: 'etude', id: route.id };
+    }
+    return { name: 'play', mode: 'sparring', level: route.level };
+  }
+  if (route.name === 'roadmap') {
+    return { name: 'roadmap', phase: route.phase };
+  }
+  if (route.name === 'badges') {
+    return { name: 'badges', family: route.family, rank: route.rank };
+  }
+  return route;
+}
+
+function withSettingsOpen(route: AppRoute): AppRoute | null {
+  if (route.name === 'play') {
+    if (route.mode === 'etude') {
+      return { name: 'play', mode: 'etude', id: route.id, settings: 'open' };
+    }
+    return { name: 'play', mode: 'sparring', level: route.level, settings: 'open' };
+  }
+  if (route.name === 'roadmap') {
+    return { name: 'roadmap', phase: route.phase, settings: 'open' };
+  }
+  if (route.name === 'badges') {
+    return { name: 'badges', family: route.family, rank: route.rank, settings: 'open' };
+  }
+  return null;
+}
 
 export function App({
   api = defaultApiAdapter,
@@ -71,10 +111,19 @@ export function App({
   const [debriefNotesByGameId, setDebriefNotesByGameId] = useState<
     Record<string, readonly DebriefNote[]>
   >({});
+  const [gamificationSummary, setGamificationSummary] =
+    useState<GamificationSummaryResponse | null>(null);
+  const [gamificationLoading, setGamificationLoading] = useState<boolean>(false);
+  const [gamificationError, setGamificationError] = useState<boolean>(false);
+  const [localSettingsOpen, setLocalSettingsOpen] = useState<boolean>(false);
+  const [settingsSaving, setSettingsSaving] = useState<boolean>(false);
+  const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null);
 
   const pendingRouteRef = useRef<AppRoute | null>(null);
   const langRef = useRef<Lang>(lang);
   langRef.current = lang;
+  const gamificationSummaryRef = useRef<GamificationSummaryResponse | null>(gamificationSummary);
+  gamificationSummaryRef.current = gamificationSummary;
   const isPortraitBlocked = useLandscapeGuard();
   const { toast, showToast, dismissToast } = useToast();
   const t = COPY[lang];
@@ -91,6 +140,109 @@ export function App({
   );
 
   const { route, navigate } = useAppRouter(handleRouteNotice);
+
+  const routeHasSettingsOpen =
+    (route.name === 'play' || route.name === 'roadmap' || route.name === 'badges') &&
+    route.settings === 'open';
+  const isSettingsOpen = routeHasSettingsOpen || localSettingsOpen;
+
+  const refreshGamificationSummary = useCallback(async () => {
+    setGamificationLoading(true);
+    setGamificationError(false);
+    try {
+      const summary = await api.getGamificationSummary();
+      setGamificationSummary(summary);
+      return summary;
+    } catch {
+      setGamificationError(true);
+      return null;
+    } finally {
+      setGamificationLoading(false);
+    }
+  }, [api]);
+
+  const handleBadgesUnlocked = useCallback(
+    (badges: readonly NewlyUnlockedBadge[]) => {
+      if (badges.length === 0) {
+        return;
+      }
+      const activeLang = langRef.current;
+      const activeCopy = COPY[activeLang];
+      const firstTitle = getBadgeLocalizedTitle(badges[0], activeLang);
+      const message =
+        badges.length === 1
+          ? activeCopy.toasts.badgeUnlockedSingle(firstTitle)
+          : activeCopy.toasts.badgeUnlockedMultiple(firstTitle, badges.length - 1);
+      showToast(message, 'success');
+      void refreshGamificationSummary();
+    },
+    [refreshGamificationSummary, showToast],
+  );
+
+  const handleOpenSettings = useCallback(() => {
+    setSettingsSaveError(null);
+    const nextRoute = withSettingsOpen(route);
+    if (nextRoute) {
+      navigate(nextRoute);
+    } else {
+      setLocalSettingsOpen(true);
+    }
+  }, [navigate, route]);
+
+  const handleCloseSettings = useCallback(() => {
+    setLocalSettingsOpen(false);
+    setSettingsSaveError(null);
+    if (routeHasSettingsOpen) {
+      navigate(stripSettingsParam(route), { replace: true });
+    }
+  }, [navigate, route, routeHasSettingsOpen]);
+
+  const handleSaveSettings = useCallback(
+    async (patch: Required<UserSettingsPatch>) => {
+      setSettingsSaving(true);
+      setSettingsSaveError(null);
+      const prevUnlockedIds = new Set(
+        (gamificationSummaryRef.current?.achievements ?? [])
+          .filter((item) => item.unlocked)
+          .map((item) => item.badgeId),
+      );
+      try {
+        const updatedUser = await api.patchMe({ settings: patch });
+        setUser(updatedUser);
+        const refreshed = await refreshGamificationSummary();
+        const newlyUnlocked = (refreshed?.achievements ?? []).filter(
+          (item) => item.unlocked && !prevUnlockedIds.has(item.badgeId),
+        );
+        const activeLang = langRef.current;
+        const activeCopy = COPY[activeLang];
+        if (newlyUnlocked.length > 0) {
+          const firstTitle = getBadgeLocalizedTitle(newlyUnlocked[0], activeLang);
+          const msg =
+            newlyUnlocked.length === 1
+              ? activeCopy.toasts.badgeUnlockedSingle(firstTitle)
+              : activeCopy.toasts.badgeUnlockedMultiple(firstTitle, newlyUnlocked.length - 1);
+          showToast(msg, 'success');
+        } else {
+          showToast(activeCopy.toasts.settingsSaved, 'success');
+        }
+        setLocalSettingsOpen(false);
+        if (routeHasSettingsOpen) {
+          navigate(stripSettingsParam(route), { replace: true });
+        }
+      } catch (err: unknown) {
+        const activeCopy = COPY[langRef.current];
+        const detail =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim()
+            : activeCopy.gamification.settingsSaveError;
+        setSettingsSaveError(detail);
+        showToast(activeCopy.toasts.settingsSaveError, 'error');
+      } finally {
+        setSettingsSaving(false);
+      }
+    },
+    [api, navigate, refreshGamificationSummary, route, routeHasSettingsOpen, showToast],
+  );
 
   // Initialize AuthPort and subscribe to auth state / ID-token transitions
   useEffect(() => {
@@ -141,7 +293,7 @@ export function App({
     }
   }, [authState.provider, authState.status, navigate, route]);
 
-  // Sync user profile via /api/me whenever authenticated (upserts Firestore users/{uid})
+  // Sync user profile via /api/me & gamification summary whenever authenticated
   useEffect(() => {
     if (!authInitialized) {
       return;
@@ -158,6 +310,7 @@ export function App({
         }
         setUser(loadedUser);
         setAuthError(null);
+        void refreshGamificationSummary();
         if (authState.provider === 'firebase' && route.name === 'signin' && !isSigningIn) {
           const target = pendingRouteRef.current ?? DEFAULT_PLAY_ROUTE;
           pendingRouteRef.current = null;
@@ -192,6 +345,7 @@ export function App({
     isSigningIn,
     lang,
     navigate,
+    refreshGamificationSummary,
     route.name,
   ]);
 
@@ -222,6 +376,7 @@ export function App({
       await auth.signInWithGoogle();
       const loadedUser = await api.getMe();
       setUser(loadedUser);
+      void refreshGamificationSummary();
       const toastMsg =
         auth.provider === 'firebase'
           ? t.toasts.signedInGoogle(loadedUser.email)
@@ -254,6 +409,8 @@ export function App({
     pendingRouteRef.current = null;
     void auth.signOut();
     setUser(DEFAULT_USER);
+    setGamificationSummary(null);
+    setLocalSettingsOpen(false);
     showToast(t.toasts.signedOut, 'info');
     navigate({ name: 'signin' });
   };
@@ -290,6 +447,16 @@ export function App({
     [lang, navigate, showToast],
   );
 
+  const effectiveSettings: UserSettings = user.settings ??
+    (gamificationSummary
+      ? {
+          timezone: gamificationSummary.timezone,
+          restDays: gamificationSummary.restDays,
+          dailyGoalMin: gamificationSummary.dailyGoalMin,
+          fatigueCapMin: gamificationSummary.fatigueCapMin,
+        }
+      : DEFAULT_USER_SETTINGS);
+
   return (
     <>
       {isPortraitBlocked ? (
@@ -318,6 +485,7 @@ export function App({
           engine={engine}
           solvedEtudes={solvedEtudes}
           lastSavedGameId={lastSavedGameId}
+          gamificationSummary={gamificationSummary}
           onEtudeSolved={handleEtudeSolved}
           onGameSaved={handleGameSaved}
           onNavigate={(next) => navigate(next)}
@@ -325,6 +493,9 @@ export function App({
           onTogglePersona={handleTogglePersona}
           onToggleVisualAid={handleToggleVisualAid}
           onSignOut={handleSignOut}
+          onOpenSettings={handleOpenSettings}
+          onBadgesUnlocked={handleBadgesUnlocked}
+          onRefreshGamification={() => void refreshGamificationSummary()}
           onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />
       ) : route.name === 'scorecard' ? (
@@ -346,6 +517,8 @@ export function App({
           lang={lang}
           selectedPhase={route.phase}
           api={api}
+          gamificationSummary={gamificationSummary}
+          settingsOpen={isSettingsOpen}
           onSelectPhase={(phase) => navigate({ name: 'roadmap', phase })}
           onOpenModule={(moduleId, tab = 'lesson') =>
             navigate({ name: 'learn', moduleId, tab })
@@ -353,6 +526,8 @@ export function App({
           onOpenMistakeVault={(moduleId) =>
             navigate(moduleId ? { name: 'mistakeVault', moduleId } : { name: 'mistakeVault' })
           }
+          onOpenBadges={() => navigate({ name: 'badges', family: 'ALL', rank: 'ALL' })}
+          onOpenSettings={handleOpenSettings}
           onToggleLang={handleToggleLang}
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
         />
@@ -365,6 +540,7 @@ export function App({
           visualAids={visualAids}
           api={api}
           engine={engine}
+          gamificationSummary={gamificationSummary}
           onChangeTab={(tab) => navigate({ name: 'learn', moduleId: route.moduleId, tab })}
           onToggleLang={handleToggleLang}
           onBackToRoadmap={(phase = 'phase_1') => navigate({ name: 'roadmap', phase })}
@@ -375,6 +551,9 @@ export function App({
           onOpenMistakeVault={(moduleId) =>
             navigate(moduleId ? { name: 'mistakeVault', moduleId } : { name: 'mistakeVault' })
           }
+          onOpenSettings={handleOpenSettings}
+          onBadgesUnlocked={handleBadgesUnlocked}
+          onRefreshGamification={() => void refreshGamificationSummary()}
           onMissingModule={handleMissingModule}
           onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />
@@ -392,7 +571,31 @@ export function App({
           onBackToRoadmap={(phase = 'phase_2') => navigate({ name: 'roadmap', phase })}
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
           onToggleLang={handleToggleLang}
+          onBadgesUnlocked={handleBadgesUnlocked}
+          onRefreshGamification={() => void refreshGamificationSummary()}
           onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
+        />
+      ) : route.name === 'badges' ? (
+        <BadgeCabinetView
+          t={t}
+          lang={lang}
+          family={route.family}
+          rank={route.rank}
+          summary={gamificationSummary}
+          loading={gamificationLoading}
+          loadError={gamificationError}
+          settingsOpen={isSettingsOpen}
+          onChangeFilters={(next) =>
+            navigate({
+              name: 'badges',
+              family: next.family,
+              rank: next.rank,
+            })
+          }
+          onRefresh={() => void refreshGamificationSummary()}
+          onOpenSettings={handleOpenSettings}
+          onToggleLang={handleToggleLang}
+          onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
         />
       ) : (
         <AdminFeedbackShell
@@ -422,6 +625,17 @@ export function App({
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
           onOpenScorecard={(gameId) => navigate({ name: 'scorecard', gameId })}
           onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
+        />
+      )}
+      {!isPortraitBlocked && !requiresFirebaseGate && route.name !== 'signin' && (
+        <SettingsModal
+          t={t}
+          isOpen={isSettingsOpen}
+          initialSettings={effectiveSettings}
+          isSaving={settingsSaving}
+          saveError={settingsSaveError}
+          onClose={handleCloseSettings}
+          onSave={handleSaveSettings}
         />
       )}
       <ToastBanner toast={toast} t={t} onDismiss={dismissToast} />

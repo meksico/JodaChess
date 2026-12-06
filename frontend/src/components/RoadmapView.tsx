@@ -6,19 +6,26 @@ import type { LearnTab, PhaseId } from '../shared/routes';
 import type {
   CurriculumPhasesResponse,
   CurriculumPhaseSummary,
+  GamificationSummaryResponse,
   Lang,
   ModuleProgressStatus,
   ModuleWithProgress,
 } from '../shared/types';
+import { FatigueBanner } from './FatigueBanner';
+import { StreakHudPill } from './StreakHudPill';
 
 export interface RoadmapViewProps {
   t: CopyDictionary;
   lang: Lang;
   selectedPhase: PhaseId;
   api: ApiPort;
+  gamificationSummary?: GamificationSummaryResponse | null;
+  settingsOpen?: boolean;
   onSelectPhase: (phase: PhaseId) => void;
   onOpenModule: (moduleId: string, tab?: LearnTab) => void;
   onOpenMistakeVault?: (moduleId?: string) => void;
+  onOpenBadges?: () => void;
+  onOpenSettings?: () => void;
   onToggleLang: () => void;
   onBackToBoard: () => void;
 }
@@ -79,9 +86,13 @@ export function RoadmapView({
   lang,
   selectedPhase,
   api,
+  gamificationSummary = null,
+  settingsOpen = false,
   onSelectPhase,
   onOpenModule,
   onOpenMistakeVault,
+  onOpenBadges,
+  onOpenSettings,
   onToggleLang,
   onBackToBoard,
 }: RoadmapViewProps) {
@@ -109,6 +120,9 @@ export function RoadmapView({
 
   // RULE-OVERLAY-DISMISS: Pressing Escape closes the Roadmap Drawer back to Play Arena
   useEffect(() => {
+    if (settingsOpen) {
+      return undefined;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onBackToBoard();
@@ -118,7 +132,7 @@ export function RoadmapView({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onBackToBoard]);
+  }, [onBackToBoard, settingsOpen]);
 
   const activePhaseSummary: CurriculumPhaseSummary | null = useMemo(() => {
     if (!data || data.phases.length === 0) {
@@ -202,6 +216,14 @@ export function RoadmapView({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {onOpenBadges && onOpenSettings && (
+            <StreakHudPill
+              t={t}
+              summary={gamificationSummary}
+              onOpenBadges={onOpenBadges}
+              onOpenSettings={onOpenSettings}
+            />
+          )}
           {onOpenMistakeVault && (
             <button
               type="button"
@@ -228,6 +250,8 @@ export function RoadmapView({
           </button>
         </div>
       </header>
+
+      <FatigueBanner t={t} summary={gamificationSummary} onOpenSettings={onOpenSettings} />
 
       {loading ? (
         <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-xs font-semibold text-slate-300">
