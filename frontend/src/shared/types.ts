@@ -467,6 +467,27 @@ export function isPhase1SandboxExercise(
   return exercise.mode === 'SANDBOX_DRILL' && 'sandboxConfig' in exercise;
 }
 
+export function isPhase2PuzzleExercise(
+  exercise: CurriculumExerciseItem,
+): exercise is Phase2ExerciseSpec {
+  return (
+    (exercise.mode === 'PUZZLE_GUIDED' || exercise.mode === 'PUZZLE_DIAGNOSTIC') &&
+    'solutionTree' in exercise
+  );
+}
+
+export interface MistakeVaultItem {
+  state: UserExerciseState;
+  exercise: CurriculumExerciseItem | null;
+  moduleTitle: LocalizedText | null;
+}
+
+export interface MistakeVaultResponse {
+  total: number;
+  limit: number;
+  items: MistakeVaultItem[];
+}
+
 export interface UserExerciseState {
   uid: string;
   exerciseId: string;

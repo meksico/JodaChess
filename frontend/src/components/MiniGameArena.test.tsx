@@ -82,6 +82,7 @@ function createMockApi(
     submitFeedbackPulse: vi.fn(),
     getCurriculumPhases: vi.fn(),
     getCurriculumModule: vi.fn(),
+    getMistakeVault: vi.fn(),
     submitCurriculumSession: vi.fn(
       submitImpl ??
         (async (payload): Promise<CurriculumSessionResponse> => ({

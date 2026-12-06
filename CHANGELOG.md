@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.7] - 2026-12-06
+
+### Added
+- Built pure TypeScript Phase 2 Steps Method Puzzle Runner domain engine (`frontend/src/domain/puzzleRunner.ts`) validating multi-ply UCI solution trees with forced opponent auto-replies, `altWinningMoves` on ply 0, pawn promotion resolution, per-item solve time, first-try accuracy, slow-solve (`>=85%` of limit / `45s`) & manual Mistake Vault flagging, deterministic 100-pt / `0–3★` scoring, and gate pass/reset evaluation matching `progression_gate.py` (`#40`, `REQ-CURR-002`, `REQ-CURR-003`).
+- Built bilingual (`EN`/`UK`) `PuzzleArena.tsx` plugged into `LessonCardRunner.tsx`'s `Practice` tab for all 24 Phase 2 modules: renders `PUZZLE_GUIDED` (bilingual theme tags visible, max 1 hint/puzzle with green SVG hint arrow, retry + reveal/skip) and `PUZZLE_DIAGNOSTIC` (`ST-2.1.6`–`ST-2.4.6`: theme tags hidden, hints disabled, danger halos suppressed, strict 1-try accuracy, dual 15:00 module + 00:45 item countdown timers, `GATE PASSED` / `GATE RESET` status, remedial module links, and idempotent `POST /api/curriculum/sessions` submission) (`#40`, `REQ-CURR-002`, `REQ-CURR-003`, `REQ-UX-008`, `REQ-NFR-002`).
+- Built bilingual (`EN`/`UK`) `MistakeVaultView.tsx` mapped to canonical deep-link route `/mistake-vault` (with view-scoped `?moduleId=` filter in `routes.ts`), wired `ApiPort.getMistakeVault` (`GET /api/curriculum/mistake-vault`) with interactive re-drill board, `0/2 -> 2/2` spaced-repetition graduation, Escape dismissal, and entry points from `RoadmapView` and `PuzzleArena` (`#40`, `REQ-CURR-003`, `REQ-UX-008`).
+- Registered BEM landmarks (`learn-arena__puzzle`, `learn-arena__puzzle-status`, `mistake-vault`, `mistake-vault__list`, `mistake-vault__board`, `mistake-vault__arrows`) in `frontend/src/shared/anchors.ts`, added Vitest suites (`puzzleRunner.test.ts`, `PuzzleArena.test.tsx`, `MistakeVaultView.test.tsx`), and added 9-viewport Playwright E2E suite (`frontend/e2e/puzzle-runner.spec.ts`), completing Feature `#37` (`21/21 SP`) and Epic `#33` Phase B (`34/34 SP`) (`#40`).
+
 ## [0.2.6] - 2026-12-06
 
 ### Added

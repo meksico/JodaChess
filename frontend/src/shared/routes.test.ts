@@ -76,6 +76,16 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
       route: { name: 'learn', moduleId: 'st_2_1_1', tab: 'practice' },
       canonicalUrl: '/learn/st_2_1_1?tab=practice',
     });
+
+    expect(parseRoute('/mistake-vault', '')).toEqual({
+      route: { name: 'mistakeVault' },
+      canonicalUrl: '/mistake-vault',
+    });
+
+    expect(parseRoute('/mistake-vault', '?moduleId=st_2_4_6&tab=practice&phase=phase_2')).toEqual({
+      route: { name: 'mistakeVault', moduleId: 'st_2_4_6' },
+      canonicalUrl: '/mistake-vault?moduleId=st_2_4_6',
+    });
   });
 
   it('keeps query parameters strictly view-scoped', () => {

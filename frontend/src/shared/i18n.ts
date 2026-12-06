@@ -293,6 +293,70 @@ export interface CopyDictionary {
     sandboxBlunderWarning: (moveSan: string) => string;
     sandboxMineBlockedNote: string;
     sandboxZeroHangTarget: (moves: number, target: number) => string;
+    puzzleBoardAria: string;
+    puzzleArenaAria: string;
+    puzzleProgressBadge: (current: number, total: number) => string;
+    puzzleItemTimerLabel: (formatted: string) => string;
+    puzzleModuleTimerLabel: (formatted: string) => string;
+    puzzleDiagnosticBlindBanner: string;
+    puzzleHintRemainingBtn: (remaining: number, max: number) => string;
+    puzzleHintUsedBadge: string;
+    puzzleSkipBtn: string;
+    puzzleNextBtn: string;
+    puzzleFinishBtn: string;
+    puzzleRestartBtn: string;
+    puzzleFlagVaultBtn: string;
+    puzzleFlaggedVaultBtn: string;
+    puzzleVaultPriorityBadge: string;
+    puzzleSolvedBanner: (moveSan: string, matchedAlt: boolean) => string;
+    puzzleStepBanner: (playerSan: string, replySan: string) => string;
+    puzzleWrongRetryBanner: (moveSan: string) => string;
+    puzzleDiagnosticMissedBanner: (moveSan: string, expectedUci: string) => string;
+    puzzleTimedOutBanner: (expectedUci: string) => string;
+    puzzleResultTitlePassed: string;
+    puzzleResultTitleReset: string;
+    puzzleAccuracyLine: (
+      accuracyPct: number,
+      solved: number,
+      total: number,
+      firstTryPct: number,
+    ) => string;
+    puzzleGatePassedBadge: string;
+    puzzleGateResetBadge: string;
+    puzzleGateDiagnosticRequirement: (minAcc: number, timeMin: number) => string;
+    puzzleGateLocalReasons: {
+      passed: string;
+      hints_exceeded: (used: number, max: number) => string;
+      time_exceeded: (elapsedSec: number, limitSec: number) => string;
+      accuracy_below_min: (actual: number, required: number) => string;
+      score_below_min: (actual: number, required: number) => string;
+    };
+    puzzleRemedialHeading: string;
+    puzzleVaultQueueSummary: (count: number) => string;
+    puzzleOpenVaultBtn: string;
+    puzzleItemTimeSec: (ms: number) => string;
+    puzzleStatusSolved: string;
+    puzzleStatusMissed: string;
+    puzzleStatusTimedOut: string;
+    puzzleSlowBadge: string;
+    mistakeVaultBtn: string;
+    mistakeVaultTitle: string;
+    mistakeVaultAria: string;
+    mistakeVaultBoardAria: string;
+    mistakeVaultLoading: string;
+    mistakeVaultLoadError: string;
+    mistakeVaultEmptyTitle: string;
+    mistakeVaultEmptyDesc: string;
+    mistakeVaultQueueCount: (count: number) => string;
+    mistakeVaultStreakBadge: (streak: number, target: number) => string;
+    mistakeVaultFilteredByModule: (moduleId: string) => string;
+    mistakeVaultClearFilterBtn: string;
+    mistakeVaultOpenModuleBtn: string;
+    mistakeVaultGraduatedBadge: string;
+    mistakeVaultNextReviewNote: string;
+    mistakeVaultSandboxNote: string;
+    mistakeVaultOpenSandboxBtn: string;
+    mistakeVaultRefreshBtn: string;
   };
   toasts: {
     signedIn: string;
@@ -335,6 +399,22 @@ export interface CopyDictionary {
     sandboxHangDetected: (moveSan: string) => string;
     sandboxGemCollected: (collected: number, total: number) => string;
     sandboxTimeExpired: string;
+    puzzleSolved: (moveSan: string) => string;
+    puzzleCorrectStep: (playerSan: string, replySan: string) => string;
+    puzzleWrongRetry: (moveSan: string) => string;
+    puzzleDiagnosticMissed: (moveSan: string) => string;
+    puzzleHintRevealed: string;
+    puzzleItemTimedOut: string;
+    puzzleModuleTimedOut: string;
+    puzzleVaultFlagged: (flagged: boolean) => string;
+    puzzleSessionSaved: (score: number, stars: number, passed: boolean) => string;
+    puzzleSessionLockedPreview: string;
+    puzzleSessionError: string;
+    puzzleRestarted: string;
+    vaultGraduated: string;
+    vaultProgressSaved: (streak: number, target: number) => string;
+    vaultRetryNeeded: string;
+    vaultSaveError: string;
     copiedFen: string;
     copiedPgn: string;
     copyFailed: string;
@@ -890,6 +970,83 @@ export const COPY: Record<Lang, CopyDictionary> = {
         `Hang alert on ${moveSan}: a valuable piece is undefended. Tap Rewind to fix it.`,
       sandboxMineBlockedNote: 'Mines (✹) block Rook paths — navigate around them to grab every gem (◆).',
       sandboxZeroHangTarget: (moves, target) => `Gauntlet ${moves}/${target} moves`,
+      puzzleBoardAria: 'Phase 2 tactical puzzle chessboard',
+      puzzleArenaAria: 'Phase 2 Steps Method puzzle runner',
+      puzzleProgressBadge: (current, total) => `Puzzle ${current}/${total}`,
+      puzzleItemTimerLabel: (formatted) => `Item ${formatted}`,
+      puzzleModuleTimerLabel: (formatted) => `Clock ${formatted}`,
+      puzzleDiagnosticBlindBanner:
+        'Unlabeled Mix Diagnostic: theme tags hidden, hints disabled, 1 try per puzzle.',
+      puzzleHintRemainingBtn: (remaining, max) => `Hint (${remaining}/${max})`,
+      puzzleHintUsedBadge: 'Hint used (1/1)',
+      puzzleSkipBtn: 'Reveal & Skip',
+      puzzleNextBtn: 'Next Puzzle →',
+      puzzleFinishBtn: 'Finish & Score →',
+      puzzleRestartBtn: 'Restart Set',
+      puzzleFlagVaultBtn: 'Flag Vault',
+      puzzleFlaggedVaultBtn: 'Vault Flagged ★',
+      puzzleVaultPriorityBadge: 'Mistake Vault Priority',
+      puzzleSolvedBanner: (moveSan, matchedAlt) =>
+        matchedAlt
+          ? `Exact alternate winning move ${moveSan}!`
+          : `Solved cleanly with ${moveSan}!`,
+      puzzleStepBanner: (playerSan, replySan) =>
+        `Good move ${playerSan}! Opponent replied ${replySan} — find the follow-up.`,
+      puzzleWrongRetryBanner: (moveSan) =>
+        `${moveSan} is not the best tactic — inspect captures/checks and try again.`,
+      puzzleDiagnosticMissedBanner: (moveSan, expectedUci) =>
+        `Missed (${moveSan}). Best line started with ${expectedUci} — saved to Mistake Vault.`,
+      puzzleTimedOutBanner: (expectedUci) =>
+        `Time expired! Expected ${expectedUci} — flagged for Mistake Vault.`,
+      puzzleResultTitlePassed: 'Module Passed — Gate Cleared!',
+      puzzleResultTitleReset: 'Gate Reset — Review & Retry',
+      puzzleAccuracyLine: (accuracyPct, solved, total, firstTryPct) =>
+        `Accuracy ${accuracyPct}% (${solved}/${total}) · First-try ${firstTryPct}%`,
+      puzzleGatePassedBadge: 'GATE PASSED',
+      puzzleGateResetBadge: 'GATE RESET',
+      puzzleGateDiagnosticRequirement: (minAcc, timeMin) =>
+        `Diagnostic Gate: >= ${minAcc}% accuracy within ${timeMin}m · 0 hints`,
+      puzzleGateLocalReasons: {
+        passed: 'Exit gate mastered — next roadmap module unlocked.',
+        hints_exceeded: (used, max) =>
+          `Gate reset: used ${used} hint(s), max allowed is ${max}.`,
+        time_exceeded: (elapsedSec, limitSec) =>
+          `Gate reset: time ${elapsedSec}s exceeded ${limitSec}s limit.`,
+        accuracy_below_min: (actual, required) =>
+          `Gate reset: diagnostic accuracy ${actual}% below ${required}% threshold.`,
+        score_below_min: (actual, required) =>
+          `Gate reset: score ${actual}/100 below ${required}/100 minimum.`,
+      },
+      puzzleRemedialHeading: 'Recommended Remedial Modules',
+      puzzleVaultQueueSummary: (count) =>
+        count > 0
+          ? `${count} puzzle(s) queued in your Mistake Vault for spaced re-drill.`
+          : 'Clean sweep — 0 puzzles added to Mistake Vault!',
+      puzzleOpenVaultBtn: 'Open Mistake Vault →',
+      puzzleItemTimeSec: (ms) => `${(ms / 1000).toFixed(1)}s`,
+      puzzleStatusSolved: 'Solved',
+      puzzleStatusMissed: 'Missed',
+      puzzleStatusTimedOut: 'Timed out',
+      puzzleSlowBadge: 'Slow',
+      mistakeVaultBtn: 'Mistake Vault',
+      mistakeVaultTitle: 'Mistake Vault Re-Drill Queue',
+      mistakeVaultAria: 'Mistake Vault tactical re-drill view',
+      mistakeVaultBoardAria: 'Mistake Vault puzzle board',
+      mistakeVaultLoading: 'Loading Mistake Vault queue…',
+      mistakeVaultLoadError: 'Could not load your Mistake Vault queue.',
+      mistakeVaultEmptyTitle: 'Mistake Vault is Clear!',
+      mistakeVaultEmptyDesc:
+        'Every missed, slow, or bookmarked puzzle from Phase 2 appears here until you solve it cleanly twice in a row.',
+      mistakeVaultQueueCount: (count) => `${count} due`,
+      mistakeVaultStreakBadge: (streak, target) => `Graduation ${streak}/${target}`,
+      mistakeVaultFilteredByModule: (moduleId) => `Filtered: ${moduleId.toUpperCase()}`,
+      mistakeVaultClearFilterBtn: 'Show All',
+      mistakeVaultOpenModuleBtn: 'Open Module →',
+      mistakeVaultGraduatedBadge: 'Graduated ✓',
+      mistakeVaultNextReviewNote: 'Solve cleanly 2× in a row within par time to graduate.',
+      mistakeVaultSandboxNote: 'This Mistake Vault entry is a Phase 1 sandbox mini-game.',
+      mistakeVaultOpenSandboxBtn: 'Launch Sandbox Drill →',
+      mistakeVaultRefreshBtn: 'Refresh',
     },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
@@ -942,6 +1099,32 @@ export const COPY: Record<Lang, CopyDictionary> = {
       sandboxGemCollected: (collected, total) =>
         `Gem collected (${collected}/${total})!`,
       sandboxTimeExpired: 'Drill timer expired — restart to try again.',
+      puzzleSolved: (moveSan) => `Puzzle solved with ${moveSan}!`,
+      puzzleCorrectStep: (playerSan, replySan) =>
+        `${playerSan} is right! Opponent plays ${replySan}.`,
+      puzzleWrongRetry: (moveSan) => `${moveSan} missed the tactic — try another move.`,
+      puzzleDiagnosticMissed: (moveSan) =>
+        `${moveSan} missed — recorded to Mistake Vault.`,
+      puzzleHintRevealed: 'Hint revealed (1/1 used on this puzzle).',
+      puzzleItemTimedOut: 'Puzzle timer expired — flagged for Mistake Vault.',
+      puzzleModuleTimedOut: 'Diagnostic clock expired — scoring completed puzzles.',
+      puzzleVaultFlagged: (flagged) =>
+        flagged
+          ? 'Puzzle flagged for Mistake Vault re-drill.'
+          : 'Removed manual Mistake Vault flag.',
+      puzzleSessionSaved: (score, stars, passed) =>
+        passed
+          ? `Module cleared: ${score}/100 (${stars}★)!`
+          : `Session recorded: ${score}/100 (${stars}★) — gate reset.`,
+      puzzleSessionLockedPreview:
+        'Preview set scored locally — unlock prior roadmap modules to record official mastery.',
+      puzzleSessionError: 'Could not submit puzzle session — retry to save progress.',
+      puzzleRestarted: 'Puzzle set restarted from item 1.',
+      vaultGraduated: 'Graduated from Mistake Vault (2/2 clean solves)!',
+      vaultProgressSaved: (streak, target) =>
+        `Clean solve recorded! Graduation streak ${streak}/${target}.`,
+      vaultRetryNeeded: 'Missed again — streak reset to 0/2 in Mistake Vault.',
+      vaultSaveError: 'Could not update Mistake Vault state — please retry.',
       copiedFen: 'FEN copied to clipboard.',
       copiedPgn: 'PGN transcript copied to clipboard.',
       copyFailed: 'Clipboard unavailable in this browser context.',
@@ -1500,6 +1683,83 @@ export const COPY: Record<Lang, CopyDictionary> = {
         `Увага на ході ${moveSan}: цінна фігура без захисту. Натисніть «Назад».`,
       sandboxMineBlockedNote: 'Міни (✹) блокують шлях тури — обходьте їх, щоб зібрати всі самоцвіти (◆).',
       sandboxZeroHangTarget: (moves, target) => `Гантлет ${moves}/${target} ходів`,
+      puzzleBoardAria: 'Шахова дошка тактичної задачі Етапу 2',
+      puzzleArenaAria: 'Тренажер задач Методу Кроків (Етап 2)',
+      puzzleProgressBadge: (current, total) => `Задача ${current}/${total}`,
+      puzzleItemTimerLabel: (formatted) => `Задача ${formatted}`,
+      puzzleModuleTimerLabel: (formatted) => `Таймер ${formatted}`,
+      puzzleDiagnosticBlindBanner:
+        'Діагностичний мікс без підказок: теги мотивів приховано, підказки вимкнено, 1 спроба на задачу.',
+      puzzleHintRemainingBtn: (remaining, max) => `Підказка (${remaining}/${max})`,
+      puzzleHintUsedBadge: 'Підказку використано (1/1)',
+      puzzleSkipBtn: 'Показати й далі',
+      puzzleNextBtn: 'Наступна задача →',
+      puzzleFinishBtn: 'Завершити й оцінити →',
+      puzzleRestartBtn: 'Почати знову',
+      puzzleFlagVaultBtn: 'У Сховище',
+      puzzleFlaggedVaultBtn: 'У Сховищі ★',
+      puzzleVaultPriorityBadge: 'Пріоритет Сховища помилок',
+      puzzleSolvedBanner: (moveSan, matchedAlt) =>
+        matchedAlt
+          ? `Точний альтернативний виграшний хід ${moveSan}!`
+          : `Задачу розвʼязано ходом ${moveSan}!`,
+      puzzleStepBanner: (playerSan, replySan) =>
+        `Точний хід ${playerSan}! Суперник відповів ${replySan} — знайдіть продовження.`,
+      puzzleWrongRetryBanner: (moveSan) =>
+        `${moveSan} — не найсильніша тактика. Перевірте шахи та взяття й спробуйте ще.`,
+      puzzleDiagnosticMissedBanner: (moveSan, expectedUci) =>
+        `Помилка (${moveSan}). Найкраща лінія: ${expectedUci} — додано до Сховища помилок.`,
+      puzzleTimedOutBanner: (expectedUci) =>
+        `Час вичерпано! Очікувався хід ${expectedUci} — додано до Сховища помилок.`,
+      puzzleResultTitlePassed: 'Модуль пройдено — ворота відкрито!',
+      puzzleResultTitleReset: 'Скидання прогресу — повторіть і спробуйте ще',
+      puzzleAccuracyLine: (accuracyPct, solved, total, firstTryPct) =>
+        `Точність ${accuracyPct}% (${solved}/${total}) · З 1-ї спроби ${firstTryPct}%`,
+      puzzleGatePassedBadge: 'ПРОЙДЕНО',
+      puzzleGateResetBadge: 'СКИНУТО',
+      puzzleGateDiagnosticRequirement: (minAcc, timeMin) =>
+        `Діагностика: >= ${minAcc}% точності за ${timeMin} хв · 0 підказок`,
+      puzzleGateLocalReasons: {
+        passed: 'Умову модуля виконано — відкрито наступний модуль.',
+        hints_exceeded: (used, max) =>
+          `Ворота не пройдено: використано ${used} підказ(ок), ліміт ${max}.`,
+        time_exceeded: (elapsedSec, limitSec) =>
+          `Ворота не пройдено: час ${elapsedSec}с перевищив ліміт ${limitSec}с.`,
+        accuracy_below_min: (actual, required) =>
+          `Ворота не пройдено: точність ${actual}% нижче порогу ${required}%.`,
+        score_below_min: (actual, required) =>
+          `Ворота не пройдено: бал ${actual}/100 нижче мінімуму ${required}/100.`,
+      },
+      puzzleRemedialHeading: 'Рекомендовані модулі для повторення',
+      puzzleVaultQueueSummary: (count) =>
+        count > 0
+          ? `${count} задач(і) додано до Сховища помилок для інтервального повторення.`
+          : 'Бездоганно — 0 задач додано до Сховища помилок!',
+      puzzleOpenVaultBtn: 'Відкрити Сховище помилок →',
+      puzzleItemTimeSec: (ms) => `${(ms / 1000).toFixed(1)}с`,
+      puzzleStatusSolved: 'Розвʼязано',
+      puzzleStatusMissed: 'Помилка',
+      puzzleStatusTimedOut: 'Час вийшов',
+      puzzleSlowBadge: 'Повільно',
+      mistakeVaultBtn: 'Сховище помилок',
+      mistakeVaultTitle: 'Сховище помилок — черга повторення',
+      mistakeVaultAria: 'Екран повторення Сховища помилок',
+      mistakeVaultBoardAria: 'Шахова дошка Сховища помилок',
+      mistakeVaultLoading: 'Завантаження черги Сховища помилок…',
+      mistakeVaultLoadError: 'Не вдалося завантажити Сховище помилок.',
+      mistakeVaultEmptyTitle: 'Сховище помилок порожнє!',
+      mistakeVaultEmptyDesc:
+        'Усі пропущені, повільні чи позначені задачі Етапу 2 потрапляють сюди, доки ви не розвʼяжете їх чисто двічі поспіль.',
+      mistakeVaultQueueCount: (count) => `Очікує: ${count}`,
+      mistakeVaultStreakBadge: (streak, target) => `Закріплення ${streak}/${target}`,
+      mistakeVaultFilteredByModule: (moduleId) => `Фільтр: ${moduleId.toUpperCase()}`,
+      mistakeVaultClearFilterBtn: 'Показати всі',
+      mistakeVaultOpenModuleBtn: 'Відкрити модуль →',
+      mistakeVaultGraduatedBadge: 'Закріплено ✓',
+      mistakeVaultNextReviewNote: 'Розвʼяжіть чисто 2 рази поспіль у межах часу, щоб випустити задачу.',
+      mistakeVaultSandboxNote: 'Цей запис Сховища помилок належить до міні-гри Етапу 1.',
+      mistakeVaultOpenSandboxBtn: 'Відкрити пісочницю →',
+      mistakeVaultRefreshBtn: 'Оновити',
     },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
@@ -1553,6 +1813,32 @@ export const COPY: Record<Lang, CopyDictionary> = {
       sandboxGemCollected: (collected, total) =>
         `Самоцвіт зібрано (${collected}/${total})!`,
       sandboxTimeExpired: 'Час вичерпано — почніть вправу спочатку.',
+      puzzleSolved: (moveSan) => `Задачу розвʼязано ходом ${moveSan}!`,
+      puzzleCorrectStep: (playerSan, replySan) =>
+        `${playerSan} — правильно! Суперник відповідає ${replySan}.`,
+      puzzleWrongRetry: (moveSan) => `${moveSan} не влучає в тактику — спробуйте інший хід.`,
+      puzzleDiagnosticMissed: (moveSan) =>
+        `Хід ${moveSan} помилковий — збережено у Сховище помилок.`,
+      puzzleHintRevealed: 'Підказку відкрито (1/1 використано для цієї задачі).',
+      puzzleItemTimedOut: 'Час на задачу вичерпано — додано до Сховища помилок.',
+      puzzleModuleTimedOut: 'Час діагностики вичерпано — підрахунок результатів.',
+      puzzleVaultFlagged: (flagged) =>
+        flagged
+          ? 'Задачу позначено для повторення у Сховищі помилок.'
+          : 'Ручну позначку Сховища помилок знято.',
+      puzzleSessionSaved: (score, stars, passed) =>
+        passed
+          ? `Модуль пройдено: ${score}/100 (${stars}★)!`
+          : `Сесію збережено: ${score}/100 (${stars}★) — ворота скинуто.`,
+      puzzleSessionLockedPreview:
+        'Перегляд оцінено локально — відкрийте попередні модулі для офіційного заліку.',
+      puzzleSessionError: 'Не вдалося зберегти сесію задач — спробуйте ще раз.',
+      puzzleRestarted: 'Набір задач розпочато спочатку.',
+      vaultGraduated: 'Задачу випущено зі Сховища помилок (2/2 чистих розвʼязання)!',
+      vaultProgressSaved: (streak, target) =>
+        `Чистий розвʼязок збережено! Серія закріплення ${streak}/${target}.`,
+      vaultRetryNeeded: 'Помилка — серію скинуто до 0/2 у Сховищі помилок.',
+      vaultSaveError: 'Не вдалося оновити Сховище помилок — спробуйте ще раз.',
       copiedFen: 'FEN скопійовано у буфер обміну.',
       copiedPgn: 'PGN-транскрипт скопійовано у буфер обміну.',
       copyFailed: 'Буфер обміну недоступний у цьому браузері.',

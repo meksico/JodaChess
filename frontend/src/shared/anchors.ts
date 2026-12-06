@@ -48,8 +48,14 @@ export const ANCHORS = {
   learnArenaPractice: 'learn-arena__practice',
   learnArenaSandbox: 'learn-arena__sandbox',
   learnArenaSandboxStatus: 'learn-arena__sandbox-status',
+  learnArenaPuzzle: 'learn-arena__puzzle',
+  learnArenaPuzzleStatus: 'learn-arena__puzzle-status',
   learnArenaTimer: 'learn-arena__timer',
   learnArenaResult: 'learn-arena__result',
+  mistakeVault: 'mistake-vault',
+  mistakeVaultList: 'mistake-vault__list',
+  mistakeVaultBoard: 'mistake-vault__board',
+  mistakeVaultArrows: 'mistake-vault__arrows',
   toastBanner: 'toast-banner',
 } as const;
 

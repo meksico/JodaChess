@@ -201,6 +201,7 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
     submitFeedbackPulse: vi.fn(),
     getCurriculumPhases: vi.fn(async () => SAMPLE_PHASES),
     getCurriculumModule: vi.fn(async () => null),
+    getMistakeVault: vi.fn(),
     submitCurriculumSession: vi.fn(),
     ...overrides,
   };

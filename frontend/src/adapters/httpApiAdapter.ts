@@ -31,6 +31,7 @@ import type {
   GameSummary,
   Lang,
   LessonBlock,
+  MistakeVaultResponse,
   Persona,
   PulseDistribution,
   PulseRating,
@@ -649,6 +650,34 @@ export class HttpApiAdapter implements ApiPort {
     return (await response.json()) as CurriculumModuleDetailResponse;
   }
 
+  async getMistakeVault(options?: {
+    limit?: number;
+    moduleId?: string;
+  }): Promise<MistakeVaultResponse> {
+    const params = new URLSearchParams();
+    if (options?.limit !== undefined) {
+      params.set('limit', String(options.limit));
+    }
+    if (options?.moduleId) {
+      params.set('moduleId', options.moduleId);
+    }
+    const query = params.toString() ? `?${params.toString()}` : '';
+    let response: Response;
+    try {
+      response = await this.authorizedFetch(`/api/curriculum/mistake-vault${query}`);
+    } catch {
+      return buildDemoMistakeVaultResponse(options?.limit ?? 25, options?.moduleId);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (!response.ok) {
+      throw new Error(`Mistake vault request failed (${response.status})`);
+    }
+    return (await response.json()) as MistakeVaultResponse;
+  }
+
   async submitCurriculumSession(
     payload: CurriculumSessionCreateRequest,
   ): Promise<CurriculumSessionResponse> {
@@ -1081,7 +1110,72 @@ const DEMO_EXERCISES_BY_MODULE: Readonly<Record<string, CurriculumExerciseItem[]
       },
     },
   ],
+  st_2_1_1: [
+    {
+      exerciseId: 'ex_st_2_1_1_001',
+      moduleId: 'st_2_1_1',
+      phaseId: 'phase_2',
+      mode: 'PUZZLE_GUIDED',
+      source: 'jodachess_original',
+      sourcePuzzleId: null,
+      fen: '6k1/5ppp/8/4r3/2N5/8/5PPP/6K1 w - - 0 1',
+      playerColor: 'w',
+      themeTags: ['hangingPiece'],
+      ratingBand: 760,
+      prompt: {
+        en: 'Capture the undefended black rook.',
+        uk: 'Заберіть незахищену чорну туру.',
+      },
+      hintText: {
+        en: 'Check what your knight on c4 attacks.',
+        uk: 'Перевірте, на що нападає ваш кінь із c4.',
+      },
+      timeLimitSec: 60,
+      solutionTree: {
+        uciMoves: ['c4e5'],
+        altWinningMoves: [],
+        maxPoints: 10,
+        remedialModuleId: null,
+      },
+    },
+  ],
 };
+
+function buildDemoMistakeVaultResponse(
+  limit: number,
+  moduleId?: string,
+): MistakeVaultResponse {
+  const demoEx = DEMO_EXERCISES_BY_MODULE.st_2_1_1?.[0] ?? null;
+  if (!demoEx || (moduleId && moduleId !== 'st_2_1_1')) {
+    return { total: 0, limit, items: [] };
+  }
+  return {
+    total: 1,
+    limit,
+    items: [
+      {
+        state: {
+          uid: 'dev-local-player',
+          exerciseId: demoEx.exerciseId,
+          moduleId: 'st_2_1_1',
+          attemptsCount: 1,
+          solvedCount: 0,
+          blunderCount: 1,
+          avgSolveTimeMs: 18500,
+          streakCount: 0,
+          inMistakeVault: true,
+          lastAttemptAt: '2026-12-06T08:00:00Z',
+          nextReviewAt: '2026-12-07T08:00:00Z',
+        },
+        exercise: demoEx,
+        moduleTitle: {
+          en: 'Double Attack & Forks',
+          uk: 'Подвійний удар та вилки',
+        },
+      },
+    ],
+  };
+}
 
 function buildDemoCurriculumSessionResponse(
   payload: CurriculumSessionCreateRequest,

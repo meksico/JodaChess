@@ -15,6 +15,7 @@ import type {
   GameCreateRequest,
   GameCreateResponse,
   GameSummary,
+  MistakeVaultResponse,
   UserSession,
 } from '../shared/types';
 
@@ -67,6 +68,10 @@ export interface ApiPort {
   submitFeedbackPulse(payload: FeedbackPulseRequest): Promise<FeedbackPulseResponse>;
   getCurriculumPhases(phaseId?: PhaseId): Promise<CurriculumPhasesResponse>;
   getCurriculumModule(moduleId: string): Promise<CurriculumModuleDetailResponse | null>;
+  getMistakeVault(options?: {
+    limit?: number;
+    moduleId?: string;
+  }): Promise<MistakeVaultResponse>;
   submitCurriculumSession(
     payload: CurriculumSessionCreateRequest,
   ): Promise<CurriculumSessionResponse>;

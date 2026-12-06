@@ -3,6 +3,7 @@ import { defaultAuthAdapter } from './adapters/firebaseAuthAdapter';
 import { defaultApiAdapter } from './adapters/httpApiAdapter';
 import { AdminFeedbackShell } from './components/AdminFeedbackShell';
 import { LessonCardRunner } from './components/LessonCardRunner';
+import { MistakeVaultView } from './components/MistakeVaultView';
 import { PlayArenaShell } from './components/PlayArenaShell';
 import { PortraitGuard } from './components/PortraitGuard';
 import { RoadmapView } from './components/RoadmapView';
@@ -349,6 +350,9 @@ export function App({
           onOpenModule={(moduleId, tab = 'lesson') =>
             navigate({ name: 'learn', moduleId, tab })
           }
+          onOpenMistakeVault={(moduleId) =>
+            navigate(moduleId ? { name: 'mistakeVault', moduleId } : { name: 'mistakeVault' })
+          }
           onToggleLang={handleToggleLang}
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
         />
@@ -368,7 +372,26 @@ export function App({
           onOpenModule={(nextModuleId, nextTab = 'lesson') =>
             navigate({ name: 'learn', moduleId: nextModuleId, tab: nextTab })
           }
+          onOpenMistakeVault={(moduleId) =>
+            navigate(moduleId ? { name: 'mistakeVault', moduleId } : { name: 'mistakeVault' })
+          }
           onMissingModule={handleMissingModule}
+          onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
+        />
+      ) : route.name === 'mistakeVault' ? (
+        <MistakeVaultView
+          t={t}
+          lang={lang}
+          moduleIdFilter={route.moduleId}
+          visualAids={visualAids}
+          api={api}
+          onClearModuleFilter={() => navigate({ name: 'mistakeVault' })}
+          onOpenModule={(nextModuleId, nextTab = 'practice') =>
+            navigate({ name: 'learn', moduleId: nextModuleId, tab: nextTab })
+          }
+          onBackToRoadmap={(phase = 'phase_2') => navigate({ name: 'roadmap', phase })}
+          onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
+          onToggleLang={handleToggleLang}
           onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />
       ) : (

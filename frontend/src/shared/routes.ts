@@ -12,7 +12,8 @@ export type AppRoute =
   | { name: 'scorecard'; gameId: string }
   | { name: 'admin'; filter: AdminFilter; fromDate?: string; limit?: number }
   | { name: 'roadmap'; phase: PhaseId }
-  | { name: 'learn'; moduleId: string; tab: LearnTab };
+  | { name: 'learn'; moduleId: string; tab: LearnTab }
+  | { name: 'mistakeVault'; moduleId?: string };
 
 export type RouteNoticeKey = 'invalidEtude' | 'missingGame' | 'missingModule' | 'unknownRoute';
 
@@ -24,6 +25,7 @@ export const ROUTE_PATHS = {
   adminFeedback: '/admin/feedback',
   roadmap: '/roadmap',
   learnBase: '/learn',
+  mistakeVault: '/mistake-vault',
 } as const;
 
 export const QUERY_KEYS = {
@@ -35,6 +37,7 @@ export const QUERY_KEYS = {
   limit: 'limit',
   phase: 'phase',
   tab: 'tab',
+  moduleId: 'moduleId',
 } as const;
 
 export const DEFAULT_ADMIN_LIMIT = 25;
@@ -189,6 +192,15 @@ export function buildRouteUrl(route: AppRoute): string {
       params.set(QUERY_KEYS.tab, route.tab);
       return `${ROUTE_PATHS.learnBase}/${encodeURIComponent(route.moduleId)}?${params.toString()}`;
     }
+    case 'mistakeVault': {
+      const moduleId = route.moduleId?.trim();
+      if (!moduleId) {
+        return ROUTE_PATHS.mistakeVault;
+      }
+      const params = new URLSearchParams();
+      params.set(QUERY_KEYS.moduleId, moduleId);
+      return `${ROUTE_PATHS.mistakeVault}?${params.toString()}`;
+    }
   }
 }
 
@@ -297,6 +309,16 @@ export function parseRoute(
       moduleId: decodedSegment,
       tab: parseLearnTab(params.get(QUERY_KEYS.tab)),
     };
+    return { route, canonicalUrl: buildRouteUrl(route) };
+  }
+
+  if (path === ROUTE_PATHS.mistakeVault) {
+    const rawModuleId = params.get(QUERY_KEYS.moduleId)?.trim() || undefined;
+    const validModuleId =
+      rawModuleId && /^[a-zA-Z0-9_-]{2,48}$/.test(rawModuleId) ? rawModuleId : undefined;
+    const route: AppRoute = validModuleId
+      ? { name: 'mistakeVault', moduleId: validModuleId }
+      : { name: 'mistakeVault' };
     return { route, canonicalUrl: buildRouteUrl(route) };
   }
 

@@ -18,6 +18,7 @@ export interface RoadmapViewProps {
   api: ApiPort;
   onSelectPhase: (phase: PhaseId) => void;
   onOpenModule: (moduleId: string, tab?: LearnTab) => void;
+  onOpenMistakeVault?: (moduleId?: string) => void;
   onToggleLang: () => void;
   onBackToBoard: () => void;
 }
@@ -80,6 +81,7 @@ export function RoadmapView({
   api,
   onSelectPhase,
   onOpenModule,
+  onOpenMistakeVault,
   onToggleLang,
   onBackToBoard,
 }: RoadmapViewProps) {
@@ -200,6 +202,15 @@ export function RoadmapView({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {onOpenMistakeVault && (
+            <button
+              type="button"
+              onClick={() => onOpenMistakeVault()}
+              className="min-h-[26px] rounded-md border border-amber-400/50 bg-amber-500/15 px-2 text-[10px] font-bold text-amber-100 hover:bg-amber-500/25"
+            >
+              {c.mistakeVaultBtn}
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleLang}

@@ -143,6 +143,7 @@ function createMockApi(detail: CurriculumModuleDetailResponse | null): ApiPort {
     submitFeedbackPulse: vi.fn(),
     getCurriculumPhases: vi.fn(),
     getCurriculumModule: vi.fn(async () => detail),
+    getMistakeVault: vi.fn(),
     submitCurriculumSession: vi.fn(),
   };
 }

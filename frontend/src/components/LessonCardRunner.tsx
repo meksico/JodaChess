@@ -18,6 +18,7 @@ import type { CopyDictionary } from '../shared/i18n';
 import type { LearnTab, PhaseId } from '../shared/routes';
 import {
   isPhase1SandboxExercise,
+  isPhase2PuzzleExercise,
   type CurriculumModuleDetailResponse,
   type Lang,
   type LessonBlock,
@@ -27,6 +28,7 @@ import {
 } from '../shared/types';
 import { BoardArrowsOverlay } from './BoardArrowsOverlay';
 import { MiniGameArena } from './MiniGameArena';
+import { PuzzleArena } from './PuzzleArena';
 
 export interface LessonCardRunnerProps {
   t: CopyDictionary;
@@ -41,6 +43,7 @@ export interface LessonCardRunnerProps {
   onBackToRoadmap: (phase?: PhaseId) => void;
   onBackToBoard: () => void;
   onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
+  onOpenMistakeVault?: (moduleId?: string) => void;
   onMissingModule: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
 }
@@ -131,6 +134,7 @@ export function LessonCardRunner({
   onBackToRoadmap,
   onBackToBoard,
   onOpenModule,
+  onOpenMistakeVault,
   onMissingModule,
   onNotify,
 }: LessonCardRunnerProps) {
@@ -304,6 +308,17 @@ export function LessonCardRunner({
     onNotify(t.toasts.lessonBoardReset, 'info');
   };
 
+  const activePhase2Exercises = useMemo(
+    () =>
+      tab === 'practice' &&
+      detail &&
+      (detail.module.primaryMode === 'PUZZLE_GUIDED' ||
+        detail.module.primaryMode === 'PUZZLE_DIAGNOSTIC')
+        ? detail.exercises.filter(isPhase2PuzzleExercise)
+        : [],
+    [detail, tab],
+  );
+
   const c = t.curriculum;
 
   if (loading || !detail) {
@@ -346,6 +361,30 @@ export function LessonCardRunner({
         onBackToRoadmap={onBackToRoadmap}
         onBackToBoard={onBackToBoard}
         onOpenModule={onOpenModule}
+        onProgressUpdated={handleProgressUpdated}
+        onNotify={onNotify}
+      />
+    );
+  }
+
+  if (activePhase2Exercises.length > 0) {
+    return (
+      <PuzzleArena
+        t={t}
+        lang={lang}
+        phase={phase}
+        module={mod}
+        progress={progress}
+        exercises={activePhase2Exercises}
+        mistakeVaultExerciseIds={mistakeVaultExerciseIds}
+        visualAids={visualAids}
+        api={api}
+        onChangeTab={onChangeTab}
+        onToggleLang={onToggleLang}
+        onBackToRoadmap={onBackToRoadmap}
+        onBackToBoard={onBackToBoard}
+        onOpenModule={onOpenModule}
+        onOpenMistakeVault={onOpenMistakeVault}
         onProgressUpdated={handleProgressUpdated}
         onNotify={onNotify}
       />
