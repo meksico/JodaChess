@@ -14,6 +14,8 @@ import type {
   FeedbackReactionResponse,
   GameCreateRequest,
   GameCreateResponse,
+  GameSessionCreateRequest,
+  GameSessionResponse,
   GameSummary,
   GamificationSummaryResponse,
   MistakeVaultResponse,
@@ -61,6 +63,7 @@ export interface ApiPort {
   getMe(): Promise<UserSession>;
   patchMe(payload: UserProfilePatchRequest): Promise<UserSession>;
   getGamificationSummary(): Promise<GamificationSummaryResponse>;
+  createGameSession?(payload?: GameSessionCreateRequest): Promise<GameSessionResponse>;
   saveGame(payload: GameCreateRequest): Promise<GameCreateResponse>;
   getGame(gameId: string): Promise<GameSummary | null>;
   getAdminFeedback(

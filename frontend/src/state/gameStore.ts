@@ -25,7 +25,8 @@ import {
   validateAndApplyMove,
 } from '../domain/tacticalFacts';
 import type { ChessEnginePort } from '../ports/chessEnginePort';
-import type { AppRoute, EtudeId, PlayMode, SparringLevel } from '../shared/routes';
+import type { AppRoute, EtudeId, PlayMode, RapidTimeControl } from '../shared/routes';
+import type { BotLevel } from '../shared/types';
 
 export type GameStatus =
   | 'idle'
@@ -70,13 +71,15 @@ export interface PendingBlunderState {
   arrows: ArrowHint[];
 }
 
+export type GameOverReason = 'checkmate' | 'draw' | 'timeout' | 'resignation';
+
 export type GameFeedEntry =
   | {
       id: string;
       kind: 'ai_move';
       moveSan: string;
       moveUci: string;
-      level: SparringLevel;
+      level: BotLevel;
       motif: TacticalMotif;
     }
   | {
@@ -89,6 +92,7 @@ export type GameFeedEntry =
       id: string;
       kind: 'game_over';
       outcome: 'white_win' | 'black_win' | 'draw';
+      reason?: GameOverReason;
     }
   | {
       id: string;
@@ -106,7 +110,8 @@ export type GameFeedEntry =
 
 export interface GameState {
   mode: PlayMode;
-  level: SparringLevel;
+  level: BotLevel;
+  timeControl: RapidTimeControl | null;
   etudeId: EtudeId | null;
   fen: string;
   status: GameStatus;
@@ -120,6 +125,8 @@ export interface GameState {
   blundersDetected: number;
   blundersRewound: number;
   blundersNotRewound: number;
+  resignedAtMove: number | null;
+  gameOverReason: GameOverReason | null;
   canRewind: boolean;
   errorMessage: string | null;
 }
@@ -129,16 +136,21 @@ export type GameStoreEvent =
       type: 'blunder_detected';
       blunder: PendingBlunderState;
       record: MoveHistoryRecord;
-      level: SparringLevel;
+      level: BotLevel;
     }
   | { type: 'engine_error'; message: string }
+  | {
+      type: 'move_committed';
+      side: 'w' | 'b';
+      ply: number;
+    }
   | {
       type: 'move_played';
       playedBy: 'player' | 'ai';
       captured: boolean;
       isCheckmate: boolean;
       record: MoveHistoryRecord;
-      level: SparringLevel;
+      level: BotLevel;
       feedEntryId?: string;
     }
   | { type: 'etude_solved'; etudeId: EtudeId; moveSan: string }
@@ -169,6 +181,9 @@ function computeCanRewind(
   pendingBlunder: PendingBlunderState | null,
   etudeAttempt: EtudeAttemptState | null,
 ): boolean {
+  if (mode === 'rapid_training') {
+    return false;
+  }
   if (mode === 'etude') {
     return etudeAttempt !== null;
   }
@@ -183,7 +198,10 @@ function createInitialState(
   etudeFen?: string,
 ): GameState {
   const mode: PlayMode = route.mode;
-  const level: SparringLevel = route.mode === 'sparring' ? route.level : 1;
+  const level: BotLevel =
+    route.mode === 'sparring' || route.mode === 'rapid_training' ? route.level : 1;
+  const timeControl: RapidTimeControl | null =
+    route.mode === 'rapid_training' ? route.tc : null;
   const etudeId: EtudeId | null = route.mode === 'etude' ? route.id : null;
   const fen =
     route.mode === 'etude'
@@ -193,6 +211,7 @@ function createInitialState(
   return {
     mode,
     level,
+    timeControl,
     etudeId,
     fen,
     status: 'idle',
@@ -206,6 +225,8 @@ function createInitialState(
     blundersDetected: 0,
     blundersRewound: 0,
     blundersNotRewound: 0,
+    resignedAtMove: null,
+    gameOverReason: null,
     canRewind: false,
     errorMessage: null,
   };
@@ -338,6 +359,17 @@ export class GameStore {
     }
 
     if (
+      route.mode === 'rapid_training' &&
+      this.state.mode === 'rapid_training' &&
+      this.state.timeControl === route.tc
+    ) {
+      if (this.state.level !== route.level) {
+        this.updateState({ level: route.level });
+      }
+      return;
+    }
+
+    if (
       route.mode === 'etude' &&
       this.state.mode === 'etude' &&
       this.state.etudeId === route.id
@@ -369,12 +401,84 @@ export class GameStore {
       return;
     }
     this.cancelInFlightWork();
+    if (this.state.mode === 'rapid_training') {
+      this.state = createInitialState({
+        name: 'play',
+        mode: 'rapid_training',
+        tc: this.state.timeControl ?? '15+10',
+        level: this.state.level,
+      });
+      this.emitChange();
+      return;
+    }
+    const sparringLevel = (
+      this.state.level === 2 || this.state.level === 3 ? this.state.level : 1
+    ) as 1 | 2 | 3;
     this.state = createInitialState({
       name: 'play',
       mode: 'sparring',
-      level: this.state.level,
+      level: sparringLevel,
     });
     this.emitChange();
+  }
+
+  resignGame(): number | null {
+    if (
+      (this.state.mode !== 'sparring' && this.state.mode !== 'rapid_training') ||
+      this.state.status === 'game_over'
+    ) {
+      return null;
+    }
+    this.cancelInFlightWork();
+    const fullMove = Math.max(1, Math.ceil(this.state.history.length / 2));
+    this.updateState({
+      status: 'game_over',
+      selectedSquare: null,
+      legalTargets: [],
+      pendingBlunder: null,
+      resignedAtMove: fullMove,
+      gameOverReason: 'resignation',
+      errorMessage: null,
+      feed: [
+        {
+          id: this.nextFeedId('over'),
+          kind: 'game_over',
+          outcome: 'black_win',
+          reason: 'resignation',
+        },
+        ...this.state.feed,
+      ],
+    });
+    return fullMove;
+  }
+
+  declareFlag(flaggedSide: 'w' | 'b'): boolean {
+    if (
+      this.state.mode !== 'rapid_training' ||
+      this.state.status === 'game_over'
+    ) {
+      return false;
+    }
+    this.cancelInFlightWork();
+    const outcome = flaggedSide === 'w' ? 'black_win' : 'white_win';
+    this.updateState({
+      status: 'game_over',
+      selectedSquare: null,
+      legalTargets: [],
+      pendingBlunder: null,
+      gameOverReason: 'timeout',
+      errorMessage: null,
+      feed: [
+        {
+          id: this.nextFeedId('over'),
+          kind: 'game_over',
+          outcome,
+          reason: 'timeout',
+        },
+        ...this.state.feed,
+      ],
+    });
+    return true;
   }
 
   clearSelection(): void {
@@ -552,7 +656,9 @@ export class GameStore {
     to: SquareCoord,
     promotion?: 'q' | 'r' | 'b' | 'n',
   ): Promise<boolean> {
-    if (this.state.mode !== 'sparring' || this.state.status !== 'idle') {
+    const isPlayableMatch =
+      this.state.mode === 'sparring' || this.state.mode === 'rapid_training';
+    if (!isPlayableMatch || this.state.status !== 'idle') {
       return false;
     }
 
@@ -575,6 +681,13 @@ export class GameStore {
 
     const generation = this.generationId;
     const afterChess = new Chess(applied.afterFen);
+    const nextPly = this.state.history.length + 1;
+
+    this.onEvent?.({
+      type: 'move_committed',
+      side: 'w',
+      ply: nextPly,
+    });
 
     if (afterChess.isGameOver()) {
       const facts = analyzeMoveTacticalFacts({
@@ -582,7 +695,7 @@ export class GameStore {
         move: applied.moveUci,
       });
       const record: MoveHistoryRecord = {
-        ply: this.state.history.length + 1,
+        ply: nextPly,
         playedBy: 'player',
         beforeFen: preMoveFen,
         afterFen: applied.afterFen,
@@ -593,6 +706,7 @@ export class GameStore {
         facts,
       };
       const outcome = getGameOverOutcome(afterChess, 'player');
+      const reason: GameOverReason = afterChess.isCheckmate() ? 'checkmate' : 'draw';
       this.updateState({
         fen: applied.afterFen,
         status: 'game_over',
@@ -601,12 +715,14 @@ export class GameStore {
         lastMove: { from: applied.from, to: applied.to },
         history: [...this.state.history, record],
         pendingBlunder: null,
+        gameOverReason: reason,
         errorMessage: null,
         feed: [
           {
             id: this.nextFeedId('over'),
             kind: 'game_over',
             outcome,
+            reason,
           },
           ...this.state.feed,
         ],
@@ -684,7 +800,7 @@ export class GameStore {
       engineAfter,
     });
 
-    if (blunder.isBlunder) {
+    if (blunder.isBlunder && this.state.mode === 'sparring') {
       const pendingBlunder: PendingBlunderState = {
         preBlunderFen: preMoveFen,
         blunderFen: applied.afterFen,
@@ -715,6 +831,12 @@ export class GameStore {
     this.updateState({
       history: [...this.state.history, record],
       status: 'ai_thinking',
+      blundersDetected: blunder.isBlunder
+        ? this.state.blundersDetected + 1
+        : this.state.blundersDetected,
+      blundersNotRewound: blunder.isBlunder
+        ? this.state.blundersNotRewound + 1
+        : this.state.blundersNotRewound,
     });
     this.onEvent?.({
       type: 'move_played',
@@ -751,6 +873,9 @@ export class GameStore {
   }
 
   rewind(): boolean {
+    if (this.state.mode === 'rapid_training') {
+      return false;
+    }
     if (this.state.mode === 'etude') {
       if (!this.state.etudeAttempt || !this.state.etudeId) {
         return false;
@@ -921,13 +1046,22 @@ export class GameStore {
         ...this.state.feed,
       ];
 
+      let nextGameOverReason: GameOverReason | null = this.state.gameOverReason;
       if (isGameOver) {
+        nextGameOverReason = afterChess.isCheckmate() ? 'checkmate' : 'draw';
         nextFeed.unshift({
           id: this.nextFeedId('over'),
           kind: 'game_over',
           outcome: getGameOverOutcome(afterChess, 'ai'),
+          reason: nextGameOverReason,
         });
       }
+
+      this.onEvent?.({
+        type: 'move_committed',
+        side: 'b',
+        ply: record.ply,
+      });
 
       this.updateState({
         fen: applied.afterFen,
@@ -937,6 +1071,7 @@ export class GameStore {
         lastMove: { from: applied.from, to: applied.to },
         history: [...this.state.history, record],
         pendingBlunder: null,
+        gameOverReason: nextGameOverReason,
         errorMessage: null,
         feed: nextFeed,
       });

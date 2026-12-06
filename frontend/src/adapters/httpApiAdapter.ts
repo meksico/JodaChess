@@ -32,6 +32,8 @@ import type {
   FeedbackReactionResponse,
   GameCreateRequest,
   GameCreateResponse,
+  GameSessionCreateRequest,
+  GameSessionResponse,
   GameSummary,
   GamificationSummaryResponse,
   Lang,
@@ -462,6 +464,42 @@ export class HttpApiAdapter implements ApiPort {
     }
   }
 
+  async createGameSession(
+    payload: GameSessionCreateRequest = {},
+  ): Promise<GameSessionResponse> {
+    try {
+      const response = await this.authorizedFetch('/api/games/session', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) {
+        return (await response.json()) as GameSessionResponse;
+      }
+      if (response.status === 401) {
+        throw new AuthUnauthorizedError();
+      }
+    } catch (err) {
+      if (err instanceof AuthUnauthorizedError) {
+        throw err;
+      }
+      // Offline preview fallback below
+    }
+
+    const hex12 = Array.from({ length: 12 }, () =>
+      Math.floor(Math.random() * 16).toString(16),
+    ).join('');
+    return {
+      gameId: `game-${hex12}`,
+      uid: 'dev-local-player',
+      mode: payload.mode ?? 'sparring',
+      moduleId: payload.moduleId ?? null,
+      etudeId: payload.etudeId ?? null,
+      level: payload.level ?? 1,
+      timeControl: payload.timeControl ?? null,
+      issuedAt: new Date().toISOString(),
+    };
+  }
+
   async saveGame(payload: GameCreateRequest): Promise<GameCreateResponse> {
     try {
       const response = await this.authorizedFetch('/api/games', {
@@ -473,8 +511,14 @@ export class HttpApiAdapter implements ApiPort {
         this.localGames.set(created.gameId, {
           gameId: created.gameId,
           mode: payload.mode,
+          moduleId: payload.moduleId ?? null,
           etudeId: payload.etudeId,
           level: payload.level,
+          timeControl: payload.timeControl ?? null,
+          result: payload.result ?? null,
+          movesCount: payload.movesCount ?? 0,
+          resignedAtMove: payload.resignedAtMove ?? null,
+          minClockRemainingSec: payload.minClockRemainingSec ?? null,
           pgn: payload.pgn,
           scores5d: payload.scores5d,
           highlightMove: payload.highlightMove,
@@ -487,13 +531,22 @@ export class HttpApiAdapter implements ApiPort {
       // Offline preview fallback below
     }
 
-    const fallbackId = `local-game-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const fallbackHex = Array.from({ length: 12 }, () =>
+      Math.floor(Math.random() * 16).toString(16),
+    ).join('');
+    const fallbackId = payload.gameId ?? `game-${fallbackHex}`;
     const savedAt = new Date().toISOString();
     this.localGames.set(fallbackId, {
       gameId: fallbackId,
       mode: payload.mode,
+      moduleId: payload.moduleId ?? null,
       etudeId: payload.etudeId,
       level: payload.level,
+      timeControl: payload.timeControl ?? null,
+      result: payload.result ?? null,
+      movesCount: payload.movesCount ?? 0,
+      resignedAtMove: payload.resignedAtMove ?? null,
+      minClockRemainingSec: payload.minClockRemainingSec ?? null,
       pgn: payload.pgn,
       scores5d: payload.scores5d,
       highlightMove: payload.highlightMove,

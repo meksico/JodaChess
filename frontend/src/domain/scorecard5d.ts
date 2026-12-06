@@ -1,5 +1,5 @@
-import type { EtudeId, PlayMode, SparringLevel } from '../shared/routes';
-import type { Lang, Scores5D } from '../shared/types';
+import type { EtudeId, PlayMode } from '../shared/routes';
+import type { BotLevel, Lang, Scores5D } from '../shared/types';
 import type {
   EtudeAttemptState,
   GameFeedEntry,
@@ -29,7 +29,7 @@ export interface ScorecardTelemetry {
 
 export interface ScorecardExtractionInput {
   mode: PlayMode;
-  level: SparringLevel;
+  level: BotLevel;
   etudeId: EtudeId | null;
   history: readonly MoveHistoryRecord[];
   blundersRewound: number;

@@ -5,8 +5,8 @@ import type {
   BadgeFamilyFilter,
   BadgeRankFilter,
   EtudeId,
+  RapidTimeControl,
   RouteNoticeKey,
-  SparringLevel,
 } from './routes';
 import type {
   AchievementFamily,
@@ -55,6 +55,7 @@ export interface CopyDictionary {
   playArenaAria: string;
   scenarioAria: string;
   sparringOption: string;
+  rapidOption: (tc: RapidTimeControl) => string;
   materialLabel: string;
   formatMaterialBalance: (balance: number) => string;
   formatAdPill: (
@@ -124,9 +125,29 @@ export interface CopyDictionary {
   formatBlunderSuggestion: (bestMoveSan: string | null, bestMoveUci: string) => string;
   statusEvaluating: string;
   statusAiThinking: string;
-  formatAiMoveFeed: (moveSan: string, level: SparringLevel) => string;
+  formatAiMoveFeed: (moveSan: string, level: BotLevel) => string;
   formatRewindFeed: (moveSan: string | null) => string;
   gameOverOutcomes: Record<'white_win' | 'black_win' | 'draw', string>;
+  rapid: {
+    clockAria: (whiteClock: string, blackClock: string, tc: RapidTimeControl) => string;
+    toggleTimeControlAria: (nextTc: RapidTimeControl) => string;
+    cycleRapidLevelAria: (level: BotLevel, eloLabel: string) => string;
+    objectiveLine: (tc: RapidTimeControl, level: BotLevel, eloLabel: string, moves: number) => string;
+    welcomeText: (tc: RapidTimeControl, level: BotLevel, eloLabel: string) => string;
+    welcomeSimpler: string;
+    resignBtn: string;
+    resignAria: string;
+    pauseBtn: string;
+    resumeBtn: string;
+    clockTroubleBadge: string;
+    timeoutWhiteLoss: string;
+    timeoutWhiteWin: string;
+    resignedOutcome: (moveNum: number) => string;
+    scorecardRapidBadge: (tc: string, level: number) => string;
+    strk07Qualified: string;
+    strk07NeedsMoves: (moves: number) => string;
+    strk07EarlyResign: (moveNum: number) => string;
+  };
   scorecardAria: string;
   scorecardTitle: string;
   scorecardRadarAria: (overall: number) => string;
@@ -513,6 +534,17 @@ export interface CopyDictionary {
     settingsSaveError: string;
     badgeUnlockedSingle: (title: string) => string;
     badgeUnlockedMultiple: (firstTitle: string, extraCount: number) => string;
+    rapidStarted: (tc: RapidTimeControl, level: BotLevel) => string;
+    rapidLevelChanged: (level: BotLevel, eloLabel: string) => string;
+    rapidTimeControlChanged: (tc: RapidTimeControl) => string;
+    rapidClockPaused: (paused: boolean) => string;
+    rapidFlagWhite: string;
+    rapidFlagBlack: string;
+    rapidResigned: (moveNum: number) => string;
+    rapidResignedEarly: (moveNum: number) => string;
+    rapidSavedQualified: (tc: RapidTimeControl, moves: number) => string;
+    rapidSavedUnqualified: (tc: RapidTimeControl, moves: number) => string;
+    rapidRewindDisabled: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -550,6 +582,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
     playArenaAria: 'Play Arena',
     scenarioAria: 'Select Mode or Etude',
     sparringOption: 'Mode B: Street Sparring (Standard)',
+    rapidOption: (tc) => `Rapid Training (${tc})`,
     materialLabel: 'Even (0)',
     formatMaterialBalance: (balance) => {
       if (balance > 0) {
@@ -683,6 +716,31 @@ export const COPY: Record<Lang, CopyDictionary> = {
       white_win: 'Checkmate! You win the sparring game.',
       black_win: 'Checkmate — Coach wins this round.',
       draw: 'Game drawn.',
+    },
+    rapid: {
+      clockAria: (whiteClock, blackClock, tc) =>
+        `Rapid Fischer clock (${tc}): White ${whiteClock}, Black ${blackClock}`,
+      toggleTimeControlAria: (nextTc) => `Switch Rapid time control to ${nextTc}`,
+      cycleRapidLevelAria: (level, eloLabel) =>
+        `Cycle Rapid opponent level (currently Lv${level} ${eloLabel}, Lv1 to Lv8)`,
+      objectiveLine: (tc, level, eloLabel, moves) =>
+        `Rapid ${tc} · Lv${level} (${eloLabel}) · M${moves}/30`,
+      welcomeText: (tc, level, eloLabel) =>
+        `Live Rapid Training (${tc}) vs Stockfish Lv${level} (${eloLabel}). Play at least 30 moves without early resignation (< move 15) to qualify for STRK-07.`,
+      welcomeSimpler:
+        'Manage your Fischer clock, avoid hanging pieces, and play 30+ moves for Rapid streak credit.',
+      resignBtn: 'Resign',
+      resignAria: 'Resign current Rapid game',
+      pauseBtn: 'Pause',
+      resumeBtn: 'Resume',
+      clockTroubleBadge: 'Low time',
+      timeoutWhiteLoss: 'Flag fell — your Rapid clock reached 00:00.',
+      timeoutWhiteWin: 'Opponent flagged — you win on time!',
+      resignedOutcome: (moveNum) => `You resigned on move ${moveNum}.`,
+      scorecardRapidBadge: (tc, level) => `Rapid ${tc} · Lv${level}`,
+      strk07Qualified: 'STRK-07 Qualified',
+      strk07NeedsMoves: (moves) => `${moves}/30 moves`,
+      strk07EarlyResign: (moveNum) => `Early resign (move ${moveNum} < 15)`,
     },
     scorecardAria: '5D Skill Scorecard',
     scorecardTitle: 'Post-Game 5D Skill Scorecard',
@@ -1348,6 +1406,23 @@ export const COPY: Record<Lang, CopyDictionary> = {
       badgeUnlockedSingle: (title) => `Badge unlocked: ${title}!`,
       badgeUnlockedMultiple: (firstTitle, extraCount) =>
         `Unlocked ${firstTitle} (+${extraCount} more badges)!`,
+      rapidStarted: (tc, level) => `Rapid Training ${tc} started vs Lv${level}.`,
+      rapidLevelChanged: (level, eloLabel) =>
+        `Rapid opponent set to Lv${level} (${eloLabel}).`,
+      rapidTimeControlChanged: (tc) => `Rapid time control switched to ${tc}.`,
+      rapidClockPaused: (paused) =>
+        paused ? 'Rapid clock paused.' : 'Rapid clock resumed.',
+      rapidFlagWhite: 'Time expired — your Rapid clock flagged (00:00).',
+      rapidFlagBlack: 'Opponent flagged on time — you win!',
+      rapidResigned: (moveNum) =>
+        `Resigned on move ${moveNum}. Save scorecard to record Rapid telemetry.`,
+      rapidResignedEarly: (moveNum) =>
+        `Resigned early on move ${moveNum} (< 15) — does not qualify for STRK-07.`,
+      rapidSavedQualified: (tc, moves) =>
+        `Rapid ${tc} saved (${moves} moves · STRK-07 qualified)!`,
+      rapidSavedUnqualified: (tc, moves) =>
+        `Rapid ${tc} saved (${moves} moves · <30 moves or early resign for STRK-07).`,
+      rapidRewindDisabled: 'Rewind is disabled in live Rapid Training mode.',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -1388,6 +1463,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
     playArenaAria: 'Ігрова арена',
     scenarioAria: 'Обрати режим або етюд',
     sparringOption: 'Режим B: Вуличний спаринг (Стандарт)',
+    rapidOption: (tc) => `Рапід-тренування (${tc})`,
     materialLabel: 'Рівно (0)',
     formatMaterialBalance: (balance) => {
       if (balance > 0) {
@@ -1521,6 +1597,31 @@ export const COPY: Record<Lang, CopyDictionary> = {
       white_win: 'Мат! Ви перемогли у спарингу.',
       black_win: 'Мат — тренер переміг у цій партії.',
       draw: 'Партія завершилась унічию.',
+    },
+    rapid: {
+      clockAria: (whiteClock, blackClock, tc) =>
+        `Годинник Фішера (${tc}): Білі ${whiteClock}, Чорні ${blackClock}`,
+      toggleTimeControlAria: (nextTc) => `Перемкнути контроль часу Рапіду на ${nextTc}`,
+      cycleRapidLevelAria: (level, eloLabel) =>
+        `Змінити рівень суперника Рапіду (зараз Lv${level} ${eloLabel}, Lv1–Lv8)`,
+      objectiveLine: (tc, level, eloLabel, moves) =>
+        `Рапід ${tc} · Lv${level} (${eloLabel}) · Хід ${moves}/30`,
+      welcomeText: (tc, level, eloLabel) =>
+        `Живе Рапід-тренування (${tc}) проти Stockfish Lv${level} (${eloLabel}). Зіграйте щонайменше 30 ходів без ранньої здачі (< 15 ходу), щоб зарахувати STRK-07.`,
+      welcomeSimpler:
+        'Стежте за годинником Фішера, уникайте позіхів і зіграйте 30+ ходів для заліку Рапіду.',
+      resignBtn: 'Здатися',
+      resignAria: 'Здатися в поточній партії Рапіду',
+      pauseBtn: 'Пауза',
+      resumeBtn: 'Далі',
+      clockTroubleBadge: 'Цейтнот',
+      timeoutWhiteLoss: 'Час вичерпано — ваш годинник Рапіду досяг 00:00.',
+      timeoutWhiteWin: 'У суперника впав прапорець — ви перемогли за часом!',
+      resignedOutcome: (moveNum) => `Ви здалися на ${moveNum}-му ході.`,
+      scorecardRapidBadge: (tc, level) => `Рапід ${tc} · Lv${level}`,
+      strk07Qualified: 'STRK-07 зараховано',
+      strk07NeedsMoves: (moves) => `${moves}/30 ходів`,
+      strk07EarlyResign: (moveNum) => `Рання здача (хід ${moveNum} < 15)`,
     },
     scorecardAria: '5D-картка навичок',
     scorecardTitle: 'Післяматчева 5D-картка навичок',
@@ -2187,6 +2288,23 @@ export const COPY: Record<Lang, CopyDictionary> = {
       badgeUnlockedSingle: (title) => `Отримано відзнаку: ${title}!`,
       badgeUnlockedMultiple: (firstTitle, extraCount) =>
         `Отримано «${firstTitle}» (та ще +${extraCount})!`,
+      rapidStarted: (tc, level) => `Розпочато Рапід-тренування ${tc} проти Lv${level}.`,
+      rapidLevelChanged: (level, eloLabel) =>
+        `Суперника Рапіду змінено на Lv${level} (${eloLabel}).`,
+      rapidTimeControlChanged: (tc) => `Контроль часу Рапіду змінено на ${tc}.`,
+      rapidClockPaused: (paused) =>
+        paused ? 'Годинник Рапіду на паузі.' : 'Годинник Рапіду відновлено.',
+      rapidFlagWhite: 'Час вичерпано — ваш годинник Рапіду впав (00:00).',
+      rapidFlagBlack: 'У суперника вичерпався час — перемога за вами!',
+      rapidResigned: (moveNum) =>
+        `Партію здано на ${moveNum}-му ході. Збережіть 5D-картку для запису телеметрії.`,
+      rapidResignedEarly: (moveNum) =>
+        `Рання здача на ${moveNum}-му ході (< 15) — не зараховується для STRK-07.`,
+      rapidSavedQualified: (tc, moves) =>
+        `Рапід ${tc} збережено (${moves} ходів · STRK-07 зараховано)!`,
+      rapidSavedUnqualified: (tc, moves) =>
+        `Рапід ${tc} збережено (${moves} ходів · <30 ходів або рання здача для STRK-07).`,
+      rapidRewindDisabled: 'Скасування ходу вимкнено в живому Рапід-тренуванні.',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

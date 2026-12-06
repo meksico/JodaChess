@@ -10,6 +10,7 @@ export const ANCHORS = {
   playArena: 'play-arena',
   playArenaHud: 'play-arena__hud',
   playArenaScenarioSelect: 'play-arena__scenario-select',
+  playArenaClock: 'play-arena__clock',
   playArenaMaterialBar: 'play-arena__material-bar',
   playArenaCapturedStrip: 'play-arena__captured-strip',
   playArenaBoard: 'play-arena__board',

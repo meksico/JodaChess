@@ -78,7 +78,9 @@ export function ScorecardViewShell({
   const scenarioBadge = summary
     ? summary.mode === 'etude' && summary.etudeId
       ? t.etudes[summary.etudeId].title
-      : t.scorecardSparringBadge(summary.level)
+      : summary.mode === 'rapid_training'
+        ? t.rapid.scorecardRapidBadge(summary.timeControl ?? '15+10', summary.level)
+        : t.scorecardSparringBadge(summary.level)
     : null;
 
   const handleSubmitPulse = async (event: FormEvent<HTMLFormElement>) => {

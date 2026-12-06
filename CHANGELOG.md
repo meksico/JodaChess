@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-06
+
+### Added
+- Extended `frontend/src/shared/routes.ts` with view-scoped `mode='rapid_training'`, `tc` (`'15+10' | '10+5'`), and `level` (`1..8`) query parameters (normalizing both `+` and `%2B`), and registered `play-arena__clock` in `frontend/src/shared/anchors.ts` (`#52`, `REQ-UX-009`).
+- Implemented pure Fischer increment clock engine (`frontend/src/domain/rapidClock.ts`) supporting `15+10` and `10+5` specs, active-turn decrement, `+increment` on move commit, White/Black flag detection, pause/resume, clock-trouble detection (`<= 2:00`), and pre-increment `minClockRemainingSec` low-water tracking (`#52`, `REQ-RAPID-001`).
+- Wired live Rapid Training Mode across `GameStore`, `PlayArenaShell.tsx`, `ArenaHudBar.tsx`, `CoachCorner.tsx`, `ScorecardViewShell.tsx`, and `HttpApiAdapter` (`POST /api/games/session` server-issued `gameId` allocation + full `POST /api/games` telemetry persistence: `mode='rapid_training'`, `timeControl`, `level 1..8`, `result`, `movesCount`, `resignedAtMove`, `minClockRemainingSec`, `durationSec`) with Pause/Resume, Resign (including early-resign `< move 15` `STRK-07` warning), and bilingual EN/UK `role="status"` toasts (`#52`, `REQ-RAPID-001`, `REQ-GAME-001`).
+- Added Vitest unit & component suites (`rapidClock.test.ts`, `RapidTraining.test.tsx`, extended `routes.test.ts`) and 9-viewport Playwright E2E + layout audit (`frontend/e2e/rapid-training.spec.ts`) verifying live Stockfish Lv5 play, clock/telemetry persistence, and zero horizontal/vertical overflow at `568×320` (`#52`, `REQ-UX-009`).
+
 ## [0.3.1] - 2026-12-06
 
 ### Added

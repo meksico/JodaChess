@@ -66,6 +66,9 @@ function stripSettingsParam(route: AppRoute): AppRoute {
     if (route.mode === 'etude') {
       return { name: 'play', mode: 'etude', id: route.id };
     }
+    if (route.mode === 'rapid_training') {
+      return { name: 'play', mode: 'rapid_training', tc: route.tc, level: route.level };
+    }
     return { name: 'play', mode: 'sparring', level: route.level };
   }
   if (route.name === 'roadmap') {
@@ -81,6 +84,15 @@ function withSettingsOpen(route: AppRoute): AppRoute | null {
   if (route.name === 'play') {
     if (route.mode === 'etude') {
       return { name: 'play', mode: 'etude', id: route.id, settings: 'open' };
+    }
+    if (route.mode === 'rapid_training') {
+      return {
+        name: 'play',
+        mode: 'rapid_training',
+        tc: route.tc,
+        level: route.level,
+        settings: 'open',
+      };
     }
     return { name: 'play', mode: 'sparring', level: route.level, settings: 'open' };
   }
@@ -435,13 +447,18 @@ export function App({
   };
 
   const handleGameSaved = useCallback(
-    (gameId: string, scores5d: Scores5D, debriefNotes: readonly DebriefNote[]) => {
+    (
+      gameId: string,
+      scores5d: Scores5D,
+      debriefNotes: readonly DebriefNote[],
+      customToast?: { message: string; tone?: ToastTone },
+    ) => {
       setLastSavedGameId(gameId);
       setUser((prev) => ({ ...prev, latestScores5d: scores5d }));
       if (debriefNotes.length > 0) {
         setDebriefNotesByGameId((prev) => ({ ...prev, [gameId]: debriefNotes }));
       }
-      showToast(COPY[lang].toasts.gameSaved, 'success');
+      showToast(customToast?.message ?? COPY[lang].toasts.gameSaved, customToast?.tone ?? 'success');
       navigate({ name: 'scorecard', gameId });
     },
     [lang, navigate, showToast],

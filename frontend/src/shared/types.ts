@@ -1,10 +1,12 @@
 import type { ArrowHint, BackendTacticalFactsPayload } from '../domain/chessTypes';
-import type { EtudeId, SparringLevel } from './routes';
+import type { EtudeId } from './routes';
 
 export type Lang = 'en' | 'uk';
 export type Persona = 'academy' | 'hustler';
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 export type BotLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type GameMode = 'sparring' | 'etude' | 'rapid_training' | 'sandbox';
+export type GameResult = 'win' | 'loss' | 'draw';
 
 export type CoachActor = 'player' | 'ai';
 export type CoachTrigger =
@@ -32,7 +34,7 @@ export interface CoachCommentRequest {
   trigger: CoachTrigger;
   persona: Persona;
   lang: Lang;
-  level: SparringLevel;
+  level: BotLevel;
   tacticalFacts: BackendTacticalFactsPayload;
 }
 
@@ -85,7 +87,7 @@ export interface CoachCommentCard {
   kind: 'ai_move' | 'blunder' | 'missed' | 'brilliant' | 'hint' | 'why' | 'welcome' | 'etude';
   moveSan: string;
   fen: string;
-  level: SparringLevel;
+  level: BotLevel;
   actor: CoachActor;
   trigger: CoachTrigger;
   persona: Persona;
@@ -131,14 +133,42 @@ export interface Scores5D {
   tempo: number;
 }
 
+export interface GameSessionCreateRequest {
+  mode?: GameMode;
+  moduleId?: string | null;
+  etudeId?: EtudeId | null;
+  level?: BotLevel;
+  timeControl?: string | null;
+}
+
+export interface GameSessionResponse {
+  gameId: string;
+  uid: string;
+  mode: GameMode;
+  moduleId?: string | null;
+  etudeId?: EtudeId | null;
+  level: BotLevel;
+  timeControl?: string | null;
+  issuedAt: string;
+}
+
 export interface GameCreateRequest {
-  mode: 'sparring' | 'etude';
+  gameId?: string | null;
+  mode: GameMode;
+  moduleId?: string | null;
   etudeId: EtudeId | null;
-  level: SparringLevel;
+  level: BotLevel;
+  timeControl?: string | null;
+  result?: GameResult | null;
+  movesCount?: number;
+  resignedAtMove?: number | null;
+  minClockRemainingSec?: number | null;
+  voidDisconnect?: boolean;
   pgn: string;
   scores5d: Scores5D;
   highlightMove: string;
   turningPoint: string;
+  durationSec?: number | null;
 }
 
 export interface GameCreateResponse {
@@ -150,9 +180,15 @@ export interface GameCreateResponse {
 
 export interface GameSummary {
   gameId: string;
-  mode: 'sparring' | 'etude';
+  mode: GameMode;
+  moduleId?: string | null;
   etudeId: EtudeId | null;
-  level: 1 | 2 | 3;
+  level: BotLevel;
+  timeControl?: string | null;
+  result?: GameResult | null;
+  movesCount?: number;
+  resignedAtMove?: number | null;
+  minClockRemainingSec?: number | null;
   pgn?: string;
   scores5d: Scores5D;
   highlightMove: string;
@@ -178,9 +214,15 @@ export interface AdminGameTranscript {
   gameId: string;
   uid: string;
   userEmail?: string | null;
-  mode: 'sparring' | 'etude';
+  mode: GameMode;
+  moduleId?: string | null;
   etudeId: EtudeId | null;
-  level: 1 | 2 | 3;
+  level: BotLevel;
+  timeControl?: string | null;
+  result?: GameResult | null;
+  movesCount?: number;
+  resignedAtMove?: number | null;
+  minClockRemainingSec?: number | null;
   pgn: string;
   scores5d: Scores5D;
   highlightMove: string;

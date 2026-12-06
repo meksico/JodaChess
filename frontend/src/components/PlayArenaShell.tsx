@@ -5,8 +5,19 @@ import {
   computeCapturedSinceStart,
   resolveActiveBoardArrows,
 } from '../domain/boardGeometry';
+import { BOT_LEVEL_ELO_LABELS } from '../domain/calibrator';
 import type { ArrowHint, BackendTacticalFactsPayload } from '../domain/chessTypes';
 import { getEtudeDefinition, getNextEtudeId } from '../domain/etudes';
+import {
+  commitRapidMove,
+  createRapidClockState,
+  getElapsedDurationSec,
+  getMinClockRemainingSec,
+  pauseRapidClock,
+  resumeRapidClock,
+  tickRapidClock,
+  type RapidClockState,
+} from '../domain/rapidClock';
 import { extractScorecardFromGame } from '../domain/scorecard5d';
 import {
   analyzePosition,
@@ -21,14 +32,24 @@ import type { ApiPort } from '../ports/apiPort';
 import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
-import { ETUDE_IDS, type AppRoute, type EtudeId, type SparringLevel } from '../shared/routes';
+import {
+  DEFAULT_RAPID_LEVEL,
+  ETUDE_IDS,
+  type AppRoute,
+  type EtudeId,
+  type RapidLevel,
+  type RapidTimeControl,
+  type SparringLevel,
+} from '../shared/routes';
 import type {
+  BotLevel,
   CoachCommentCard,
   CoachCommentRequest,
   CoachDeliveryMode,
   CoachTrigger,
   DebriefNote,
   FeedbackReaction,
+  GameResult,
   GamificationSummaryResponse,
   Lang,
   NewlyUnlockedBadge,
@@ -60,6 +81,7 @@ interface PlayArenaShellProps {
     gameId: string,
     scores5d: Scores5D,
     debriefNotes: readonly DebriefNote[],
+    customToast?: { message: string; tone?: ToastTone },
   ) => void;
   onNavigate: (next: AppRoute) => void;
   onToggleLang: () => void;
@@ -87,10 +109,26 @@ interface LastCoachRequestContext {
 
 function buildGameSessionId(route: Extract<AppRoute, { name: 'play' }>): string {
   const rand = Math.random().toString(36).slice(2, 8);
-  return route.mode === 'etude'
-    ? `etude-${route.id}-${Date.now()}-${rand}`
-    : `sparring-${Date.now()}-${rand}`;
+  if (route.mode === 'etude') {
+    return `etude-${route.id}-${Date.now()}-${rand}`;
+  }
+  if (route.mode === 'rapid_training') {
+    return `rapid-${route.tc}-${Date.now()}-${rand}`;
+  }
+  return `sparring-${Date.now()}-${rand}`;
 }
+
+function getScenarioKey(route: Extract<AppRoute, { name: 'play' }>): string {
+  if (route.mode === 'etude') {
+    return route.id;
+  }
+  if (route.mode === 'rapid_training') {
+    return `rapid:${route.tc}`;
+  }
+  return 'sparring';
+}
+
+const SERVER_GAME_ID_RE = /^game-[a-f0-9]{12}$/;
 
 function resolvePlayerMoveTrigger(record: MoveHistoryRecord): CoachTrigger | null {
   const { motif, capturedValue } = record.facts;
@@ -154,6 +192,9 @@ export function PlayArenaShell({
     simplerExpanded: false,
     reactions: {},
   });
+  const [rapidClock, setRapidClock] = useState<RapidClockState | null>(() =>
+    route.mode === 'rapid_training' ? createRapidClockState(route.tc) : null,
+  );
 
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -162,20 +203,26 @@ export function PlayArenaShell({
   const hintRequestIdRef = useRef(0);
   const coachRequestCounterRef = useRef(0);
   const refreshRequestCounterRef = useRef(0);
+  const sessionRequestCounterRef = useRef(0);
   const mountedRef = useRef(true);
   const seqRef = useRef(0);
   const feedSeqMapRef = useRef<Record<string, number>>({});
   const gameIdRef = useRef<string>(buildGameSessionId(route));
+  const serverGameIdRef = useRef<string | null>(null);
+  const rapidClockRef = useRef<RapidClockState | null>(rapidClock);
+  const lastClockTickAtRef = useRef<number>(Date.now());
+  const flagHandledRef = useRef<boolean>(false);
   const lastCoachRequestRef = useRef<LastCoachRequestContext | null>(null);
   const langRef = useRef<Lang>(lang);
   const personaRef = useRef<Persona>(persona);
   const deliveryModeRef = useRef<CoachDeliveryMode>(deliveryMode);
-  const prevScenarioKeyRef = useRef<string>(route.mode === 'etude' ? route.id : 'sparring');
+  const prevScenarioKeyRef = useRef<string>(getScenarioKey(route));
   const prevLangPersonaRef = useRef<{ lang: Lang; persona: Persona }>({ lang, persona });
 
   langRef.current = lang;
   personaRef.current = persona;
   deliveryModeRef.current = deliveryMode;
+  rapidClockRef.current = rapidClock;
 
   if (!engine && !ownedEngineRef.current) {
     ownedEngineRef.current = createStockfishEngine();
@@ -204,11 +251,60 @@ export function PlayArenaShell({
     };
   }, []);
 
+  const allocateGameSession = useCallback(
+    (targetRoute: Extract<AppRoute, { name: 'play' }>) => {
+      serverGameIdRef.current = null;
+      gameIdRef.current = buildGameSessionId(targetRoute);
+      if (!api.createGameSession) {
+        return;
+      }
+      const reqId = sessionRequestCounterRef.current + 1;
+      sessionRequestCounterRef.current = reqId;
+      void api
+        .createGameSession({
+          mode: targetRoute.mode,
+          etudeId: targetRoute.mode === 'etude' ? targetRoute.id : null,
+          level: targetRoute.mode === 'etude' ? 1 : targetRoute.level,
+          timeControl: targetRoute.mode === 'rapid_training' ? targetRoute.tc : null,
+        })
+        .then((session) => {
+          if (!mountedRef.current || sessionRequestCounterRef.current !== reqId) {
+            return;
+          }
+          if (SERVER_GAME_ID_RE.test(session.gameId)) {
+            serverGameIdRef.current = session.gameId;
+            gameIdRef.current = session.gameId;
+          }
+        })
+        .catch(() => {
+          // Keep local session ID if backend session allocation is unreachable
+        });
+    },
+    [api],
+  );
+
+  const resetRapidClockForRoute = useCallback(
+    (nextRoute: Extract<AppRoute, { name: 'play' }>) => {
+      flagHandledRef.current = false;
+      lastClockTickAtRef.current = Date.now();
+      if (nextRoute.mode === 'rapid_training') {
+        const fresh = createRapidClockState(nextRoute.tc);
+        rapidClockRef.current = fresh;
+        setRapidClock(fresh);
+      } else {
+        rapidClockRef.current = null;
+        setRapidClock(null);
+      }
+    },
+    [],
+  );
+
   const resetCoachSessionState = useCallback(
     (nextRoute: Extract<AppRoute, { name: 'play' }>) => {
       coachRequestCounterRef.current += 1;
       refreshRequestCounterRef.current += 1;
-      gameIdRef.current = buildGameSessionId(nextRoute);
+      allocateGameSession(nextRoute);
+      resetRapidClockForRoute(nextRoute);
       lastCoachRequestRef.current = null;
       feedSeqMapRef.current = {};
       setCoachArrows([]);
@@ -220,10 +316,16 @@ export function PlayArenaShell({
       setWelcomeState({ simplerExpanded: false, reactions: {} });
       setEtudeReactionState({ simplerExpanded: false, reactions: {} });
     },
-    [],
+    [allocateGameSession, resetRapidClockForRoute],
   );
 
-  const scenarioKey = route.mode === 'etude' ? route.id : 'sparring';
+  useEffect(() => {
+    allocateGameSession(route);
+    // Allocate once on initial mount; scenario transitions allocate via resetCoachSessionState
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const scenarioKey = getScenarioKey(route);
   useEffect(() => {
     if (prevScenarioKeyRef.current !== scenarioKey) {
       prevScenarioKeyRef.current = scenarioKey;
@@ -345,6 +447,18 @@ export function PlayArenaShell({
         case 'engine_error':
           onNotify(t.toasts.aiError, 'error');
           break;
+        case 'move_committed': {
+          const currentClock = rapidClockRef.current;
+          if (currentClock && currentClock.flaggedSide === null) {
+            const now = Date.now();
+            const elapsed = Math.max(0, now - lastClockTickAtRef.current);
+            lastClockTickAtRef.current = now;
+            const nextClock = commitRapidMove(currentClock, event.side, elapsed);
+            rapidClockRef.current = nextClock;
+            setRapidClock(nextClock);
+          }
+          break;
+        }
         case 'move_played': {
           activeSoundFx.play(
             event.isCheckmate ? 'win' : event.captured ? 'capture' : 'move',
@@ -452,6 +566,64 @@ export function PlayArenaShell({
     etudeFen,
     handleStoreEvent,
   );
+
+  // Live Rapid Training Fischer clock tick loop (250ms cadence)
+  const isRapidRunning =
+    route.mode === 'rapid_training' &&
+    rapidClock !== null &&
+    rapidClock.running &&
+    rapidClock.flaggedSide === null &&
+    gameState.status !== 'game_over';
+
+  useEffect(() => {
+    if (!isRapidRunning) {
+      return;
+    }
+    lastClockTickAtRef.current = Date.now();
+    const timerId = window.setInterval(() => {
+      const current = rapidClockRef.current;
+      if (!current || !current.running || current.flaggedSide !== null) {
+        return;
+      }
+      const now = Date.now();
+      const deltaMs = Math.max(0, now - lastClockTickAtRef.current);
+      lastClockTickAtRef.current = now;
+      const next = tickRapidClock(current, deltaMs);
+      if (next !== current) {
+        rapidClockRef.current = next;
+        setRapidClock(next);
+      }
+    }, 250);
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [isRapidRunning]);
+
+  // Pause clock automatically when Rapid game ends (checkmate/draw/resign/flag)
+  useEffect(() => {
+    if (gameState.status === 'game_over' && rapidClockRef.current?.running) {
+      const paused = pauseRapidClock(rapidClockRef.current);
+      rapidClockRef.current = paused;
+      setRapidClock(paused);
+    }
+  }, [gameState.status]);
+
+  // Handle Fischer clock flag detection -> game_over + toast + sound
+  const flaggedSide = rapidClock?.flaggedSide ?? null;
+  useEffect(() => {
+    if (route.mode !== 'rapid_training' || !flaggedSide || flagHandledRef.current) {
+      return;
+    }
+    flagHandledRef.current = true;
+    const declared = store.declareFlag(flaggedSide);
+    if (declared) {
+      activeSoundFx.play(flaggedSide === 'w' ? 'blunder' : 'win');
+      onNotify(
+        flaggedSide === 'w' ? t.toasts.rapidFlagWhite : t.toasts.rapidFlagBlack,
+        flaggedSide === 'w' ? 'warning' : 'success',
+      );
+    }
+  }, [activeSoundFx, flaggedSide, onNotify, route.mode, store, t]);
 
   const closeAids = useCallback(() => setAidsOpen(false), []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
@@ -608,7 +780,8 @@ export function PlayArenaShell({
     ],
   );
 
-  const displayLevel: SparringLevel = route.mode === 'sparring' ? route.level : 1;
+  const displayLevel: BotLevel =
+    route.mode === 'sparring' || route.mode === 'rapid_training' ? route.level : 1;
 
   const handleHintClick = async () => {
     if (route.mode === 'etude') {
@@ -764,8 +937,14 @@ export function PlayArenaShell({
             text:
               route.mode === 'etude'
                 ? t.etudes[route.id].intro[persona]
-                : t.coachWelcome[persona],
-            simplerText: prev.simplerTextOverride ?? t.coachWelcomeSimpler[persona],
+                : route.mode === 'rapid_training'
+                  ? t.rapid.welcomeText(route.tc, route.level, BOT_LEVEL_ELO_LABELS[route.level])
+                  : t.coachWelcome[persona],
+            simplerText:
+              prev.simplerTextOverride ??
+              (route.mode === 'rapid_training'
+                ? t.rapid.welcomeSimpler
+                : t.coachWelcomeSimpler[persona]),
             arrows: tacticalSummary.arrows,
             simplerExpanded: prev.simplerExpanded,
             reactions: prev.reactions,
@@ -952,7 +1131,54 @@ export function PlayArenaShell({
     setHintArrows([]);
     resetCoachSessionState(route);
     store.resetGame();
-    onNotify(t.toasts.newGameStarted, 'info');
+    if (route.mode === 'rapid_training') {
+      onNotify(t.toasts.rapidStarted(route.tc, route.level), 'info');
+    } else {
+      onNotify(t.toasts.newGameStarted, 'info');
+    }
+  };
+
+  const handleToggleRapidTc = () => {
+    if (route.mode !== 'rapid_training') {
+      return;
+    }
+    const nextTc: RapidTimeControl = route.tc === '15+10' ? '10+5' : '15+10';
+    setHintArrows([]);
+    onNavigate({ name: 'play', mode: 'rapid_training', tc: nextTc, level: route.level });
+    onNotify(t.toasts.rapidTimeControlChanged(nextTc), 'info');
+  };
+
+  const handleToggleRapidPause = () => {
+    const current = rapidClockRef.current;
+    if (!current || current.flaggedSide !== null || gameState.status === 'game_over') {
+      return;
+    }
+    lastClockTickAtRef.current = Date.now();
+    const next = current.running ? pauseRapidClock(current) : resumeRapidClock(current);
+    rapidClockRef.current = next;
+    setRapidClock(next);
+    onNotify(t.toasts.rapidClockPaused(!next.running), 'info');
+  };
+
+  const handleResignRapid = () => {
+    if (route.mode !== 'rapid_training' || gameState.status === 'game_over') {
+      return;
+    }
+    const resignedAt = store.resignGame();
+    if (resignedAt === null) {
+      return;
+    }
+    if (rapidClockRef.current) {
+      const paused = pauseRapidClock(rapidClockRef.current);
+      rapidClockRef.current = paused;
+      setRapidClock(paused);
+    }
+    activeSoundFx.play('blunder');
+    if (resignedAt < 15) {
+      onNotify(t.toasts.rapidResignedEarly(resignedAt), 'warning');
+    } else {
+      onNotify(t.toasts.rapidResigned(resignedAt), 'info');
+    }
   };
 
   const handleFinishGame = async () => {
@@ -972,10 +1198,38 @@ export function PlayArenaShell({
         feed: gameState.feed,
         lang,
       });
+      const isRapid = route.mode === 'rapid_training';
+      const movesCount = Math.ceil(gameState.history.length / 2);
+      const resolvedResult: GameResult | null =
+        gameState.resignedAtMove !== null
+          ? 'loss'
+          : computed.outcome === 'white_win'
+            ? 'win'
+            : computed.outcome === 'black_win'
+              ? 'loss'
+              : computed.outcome === 'draw'
+                ? 'draw'
+                : null;
+      const minClockRemainingSec =
+        isRapid && rapidClockRef.current
+          ? getMinClockRemainingSec(rapidClockRef.current)
+          : null;
+      const durationSec =
+        isRapid && rapidClockRef.current
+          ? getElapsedDurationSec(rapidClockRef.current)
+          : null;
+
       const saved = await api.saveGame({
+        ...(serverGameIdRef.current ? { gameId: serverGameIdRef.current } : {}),
         mode: gameState.mode,
         etudeId: gameState.etudeId,
         level: displayLevel,
+        timeControl: isRapid ? route.tc : null,
+        result: resolvedResult,
+        movesCount,
+        resignedAtMove: gameState.resignedAtMove,
+        minClockRemainingSec,
+        durationSec,
         pgn: computed.pgn,
         scores5d: computed.scores5d,
         highlightMove: computed.highlightMove,
@@ -989,10 +1243,24 @@ export function PlayArenaShell({
       } else {
         onRefreshGamification?.();
       }
+      const rapidQualified =
+        isRapid &&
+        (saved.streakDelta?.rapidGameValid ??
+          (movesCount >= 30 &&
+            (gameState.resignedAtMove === null || gameState.resignedAtMove >= 15)));
+      const customToast = isRapid
+        ? {
+            message: rapidQualified
+              ? t.toasts.rapidSavedQualified(route.tc, movesCount)
+              : t.toasts.rapidSavedUnqualified(route.tc, movesCount),
+            tone: (rapidQualified ? 'success' : 'info') as ToastTone,
+          }
+        : undefined;
+
       if (onGameSaved) {
-        onGameSaved(saved.gameId, computed.scores5d, debriefNotes);
+        onGameSaved(saved.gameId, computed.scores5d, debriefNotes, customToast);
       } else {
-        onNotify(t.toasts.gameSaved, 'success');
+        onNotify(customToast?.message ?? t.toasts.gameSaved, customToast?.tone ?? 'success');
         onNavigate({ name: 'scorecard', gameId: saved.gameId });
       }
     } catch {
@@ -1006,13 +1274,20 @@ export function PlayArenaShell({
     }
   };
 
-  const currentScenarioValue =
-    route.mode === 'etude' ? route.id : 'sparring';
+  const currentScenarioValue = getScenarioKey(route);
 
   const handleScenarioChange = (value: string) => {
     setHintArrows([]);
     if (value === 'sparring') {
       onNavigate({ name: 'play', mode: 'sparring', level: 1 });
+      return;
+    }
+    if (value === 'rapid:15+10' || value === 'rapid:10+5') {
+      const nextTc: RapidTimeControl = value === 'rapid:10+5' ? '10+5' : '15+10';
+      const nextLevel: RapidLevel =
+        route.mode === 'rapid_training' ? route.level : DEFAULT_RAPID_LEVEL;
+      onNavigate({ name: 'play', mode: 'rapid_training', tc: nextTc, level: nextLevel });
+      onNotify(t.toasts.rapidStarted(nextTc, nextLevel), 'info');
       return;
     }
     if ((ETUDE_IDS as readonly string[]).includes(value)) {
@@ -1021,6 +1296,15 @@ export function PlayArenaShell({
   };
 
   const handleCycleLevel = () => {
+    if (route.mode === 'rapid_training') {
+      const nextLevel = ((route.level % 8) + 1) as RapidLevel;
+      onNavigate({ name: 'play', mode: 'rapid_training', tc: route.tc, level: nextLevel });
+      onNotify(
+        t.toasts.rapidLevelChanged(nextLevel, BOT_LEVEL_ELO_LABELS[nextLevel]),
+        'info',
+      );
+      return;
+    }
     const currentLevel: SparringLevel =
       route.mode === 'sparring' ? route.level : 1;
     const nextLevel = ((currentLevel % 3) + 1) as SparringLevel;
@@ -1029,10 +1313,18 @@ export function PlayArenaShell({
   };
 
   const nextEtudeId = route.mode === 'etude' ? getNextEtudeId(route.id) : null;
+  const rapidMovesPlayed = Math.ceil(gameState.history.length / 2);
   const objectiveText =
     route.mode === 'etude'
       ? t.etudes[route.id].objective
-      : t.sparringObjective;
+      : route.mode === 'rapid_training'
+        ? t.rapid.objectiveLine(
+            route.tc,
+            route.level,
+            BOT_LEVEL_ELO_LABELS[route.level],
+            rapidMovesPlayed,
+          )
+        : t.sparringObjective;
   const isBusy =
     gameState.status === 'evaluating_player' ||
     gameState.status === 'ai_thinking';
@@ -1076,8 +1368,14 @@ export function PlayArenaShell({
     text:
       route.mode === 'etude'
         ? t.etudes[route.id].intro[persona]
-        : t.coachWelcome[persona],
-    simplerText: welcomeState.simplerTextOverride ?? t.coachWelcomeSimpler[persona],
+        : route.mode === 'rapid_training'
+          ? t.rapid.welcomeText(route.tc, route.level, BOT_LEVEL_ELO_LABELS[route.level])
+          : t.coachWelcome[persona],
+    simplerText:
+      welcomeState.simplerTextOverride ??
+      (route.mode === 'rapid_training'
+        ? t.rapid.welcomeSimpler
+        : t.coachWelcomeSimpler[persona]),
     arrows: tacticalSummary.arrows,
     simplerExpanded: welcomeState.simplerExpanded,
     reactions: welcomeState.reactions,
@@ -1119,6 +1417,7 @@ export function PlayArenaShell({
           capturedByWhite={captured.capturedByWhite}
           visualAids={visualAids}
           solvedEtudes={solvedEtudes}
+          rapidClock={route.mode === 'rapid_training' ? rapidClock : null}
           aidsOpen={aidsOpen}
           onToggleAids={() => setAidsOpen((prev) => !prev)}
           onCloseAids={closeAids}
@@ -1151,6 +1450,7 @@ export function PlayArenaShell({
         gameState={gameState}
         solvedEtudes={solvedEtudes}
         displayLevel={displayLevel}
+        rapidClock={route.mode === 'rapid_training' ? rapidClock : null}
         nextEtudeId={nextEtudeId}
         objectiveText={objectiveText}
         isBusy={isBusy}
@@ -1191,6 +1491,9 @@ export function PlayArenaShell({
         onFinishGame={() => {
           void handleFinishGame();
         }}
+        onToggleRapidTc={handleToggleRapidTc}
+        onToggleRapidPause={handleToggleRapidPause}
+        onResignRapid={handleResignRapid}
         onReact={(card, reaction) => {
           void handleReact(card, reaction);
         }}

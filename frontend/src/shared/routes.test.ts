@@ -108,19 +108,38 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
       route: { name: 'play', mode: 'sparring', level: 1, settings: 'open' },
       canonicalUrl: '/play?mode=sparring&level=1&settings=open',
     });
+
+    // Rapid Training routes (handles both literal '+' decoded as space and '%2B')
+    expect(parseRoute('/play', '?mode=rapid_training&tc=15+10&level=4')).toEqual({
+      route: { name: 'play', mode: 'rapid_training', tc: '15+10', level: 4 },
+      canonicalUrl: '/play?mode=rapid_training&tc=15%2B10&level=4',
+    });
+
+    expect(parseRoute('/play', '?mode=rapid_training&tc=10%2B5&level=8&settings=open')).toEqual({
+      route: { name: 'play', mode: 'rapid_training', tc: '10+5', level: 8, settings: 'open' },
+      canonicalUrl: '/play?mode=rapid_training&tc=10%2B5&level=8&settings=open',
+    });
+
+    // Invalid Rapid tc/level sanitize cleanly to defaults (15+10, Lv4)
+    expect(parseRoute('/play', '?mode=rapid_training&tc=3+0&level=99')).toEqual({
+      route: { name: 'play', mode: 'rapid_training', tc: '15+10', level: 4 },
+      canonicalUrl: '/play?mode=rapid_training&tc=15%2B10&level=4',
+    });
   });
 
   it('keeps query parameters strictly view-scoped', () => {
     const adminUrl = buildRouteUrl({ name: 'admin', filter: 'pulse' });
     expect(adminUrl).toBe('/admin/feedback?filter=pulse');
     expect(adminUrl).not.toContain('mode=');
+    expect(adminUrl).not.toContain('tc=');
     expect(adminUrl).not.toContain('id=');
 
     const playParsed = parseRoute(
       '/play',
-      '?mode=sparring&level=2&filter=confusing&fromDate=2026-12-01&limit=10&phase=phase_2&tab=practice',
+      '?mode=sparring&level=2&tc=15+10&filter=confusing&fromDate=2026-12-01&limit=10&phase=phase_2&tab=practice',
     );
     expect(playParsed.canonicalUrl).toBe('/play?mode=sparring&level=2');
+    expect(playParsed.canonicalUrl).not.toContain('tc=');
     expect(playParsed.canonicalUrl).not.toContain('filter=');
     expect(playParsed.canonicalUrl).not.toContain('fromDate=');
     expect(playParsed.canonicalUrl).not.toContain('limit=');

@@ -1,5 +1,7 @@
-export type PlayMode = 'sparring' | 'etude';
+export type PlayMode = 'sparring' | 'etude' | 'rapid_training';
 export type SparringLevel = 1 | 2 | 3;
+export type RapidLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type RapidTimeControl = '15+10' | '10+5';
 export type EtudeId = 'etude-1' | 'etude-2' | 'etude-3' | 'etude-4' | 'etude-5';
 export type AdminFilter = 'all' | 'confusing' | 'pulse';
 export type PhaseId = 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
@@ -15,6 +17,13 @@ export type BadgeRankFilter = 'ALL' | 'BRONZE' | 'SILVER' | 'GOLD' | 'MASTER';
 export type AppRoute =
   | { name: 'signin' }
   | { name: 'play'; mode: 'sparring'; level: SparringLevel; settings?: 'open' }
+  | {
+      name: 'play';
+      mode: 'rapid_training';
+      tc: RapidTimeControl;
+      level: RapidLevel;
+      settings?: 'open';
+    }
   | { name: 'play'; mode: 'etude'; id: EtudeId; settings?: 'open' }
   | { name: 'scorecard'; gameId: string }
   | { name: 'admin'; filter: AdminFilter; fromDate?: string; limit?: number }
@@ -45,6 +54,7 @@ export const ROUTE_PATHS = {
 export const QUERY_KEYS = {
   mode: 'mode',
   level: 'level',
+  tc: 'tc',
   id: 'id',
   filter: 'filter',
   fromDate: 'fromDate',
@@ -60,6 +70,11 @@ export const QUERY_KEYS = {
 export const DEFAULT_ADMIN_LIMIT = 25;
 export const MAX_ADMIN_LIMIT = 100;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export const RAPID_TIME_CONTROLS: readonly RapidTimeControl[] = ['15+10', '10+5'] as const;
+export const RAPID_LEVELS: readonly RapidLevel[] = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const DEFAULT_RAPID_TC: RapidTimeControl = '15+10';
+export const DEFAULT_RAPID_LEVEL: RapidLevel = 4;
 
 export const ETUDE_IDS: readonly EtudeId[] = [
   'etude-1',
@@ -132,6 +147,29 @@ function parseSparringLevel(value: string | null): SparringLevel {
     return 3;
   }
   return 1;
+}
+
+function parseRapidLevel(value: string | null): RapidLevel {
+  if (!value) {
+    return DEFAULT_RAPID_LEVEL;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 8) {
+    return parsed as RapidLevel;
+  }
+  return DEFAULT_RAPID_LEVEL;
+}
+
+function parseRapidTimeControl(value: string | null): RapidTimeControl {
+  if (!value) {
+    return DEFAULT_RAPID_TC;
+  }
+  // URLSearchParams decodes '+' in query strings as space; normalize both '15+10' and '15 10'.
+  const normalized = value.trim().replace(/\s+/g, '+');
+  if (normalized === '10+5') {
+    return '10+5';
+  }
+  return DEFAULT_RAPID_TC;
 }
 
 function parseAdminFilter(value: string | null): AdminFilter {
@@ -216,6 +254,9 @@ export function buildRouteUrl(route: AppRoute): string {
       params.set(QUERY_KEYS.mode, route.mode);
       if (route.mode === 'etude') {
         params.set(QUERY_KEYS.id, route.id);
+      } else if (route.mode === 'rapid_training') {
+        params.set(QUERY_KEYS.tc, route.tc);
+        params.set(QUERY_KEYS.level, String(route.level));
       } else {
         params.set(QUERY_KEYS.level, String(route.level));
       }
@@ -326,6 +367,17 @@ export function parseRoute(
         notice: 'invalidEtude',
         canonicalUrl: buildRouteUrl(fallbackEtude),
       };
+    }
+
+    if (rawMode === 'rapid_training') {
+      const route: AppRoute = {
+        name: 'play',
+        mode: 'rapid_training',
+        tc: parseRapidTimeControl(params.get(QUERY_KEYS.tc)),
+        level: parseRapidLevel(params.get(QUERY_KEYS.level)),
+        ...(settings ? { settings } : {}),
+      };
+      return { route, canonicalUrl: buildRouteUrl(route) };
     }
 
     const route: AppRoute = {

@@ -1,8 +1,11 @@
 import type { RefObject } from 'react';
+import { BOT_LEVEL_ELO_LABELS } from '../domain/calibrator';
+import type { RapidClockState } from '../domain/rapidClock';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
-import type { AppRoute, EtudeId, SparringLevel } from '../shared/routes';
+import type { AppRoute, EtudeId, RapidTimeControl } from '../shared/routes';
 import type {
+  BotLevel,
   CoachCommentCard,
   CoachDeliveryMode,
   FeedbackReaction,
@@ -39,7 +42,8 @@ export interface CoachCornerProps {
   user: UserSession;
   gameState: GameState;
   solvedEtudes: readonly EtudeId[];
-  displayLevel: SparringLevel;
+  displayLevel: BotLevel;
+  rapidClock?: RapidClockState | null;
   nextEtudeId: EtudeId | null;
   objectiveText: string;
   isBusy: boolean;
@@ -72,6 +76,9 @@ export interface CoachCornerProps {
   onKeepBlunder: () => void;
   onNewGame: () => void;
   onFinishGame: () => void;
+  onToggleRapidTc?: () => void;
+  onToggleRapidPause?: () => void;
+  onResignRapid?: () => void;
   onReact: (card: CoachCommentCard, reaction: FeedbackReaction) => void;
   gamificationSummary?: GamificationSummaryResponse | null;
   onOpenSettings?: () => void;
@@ -140,6 +147,7 @@ export function CoachCorner({
   gameState,
   solvedEtudes,
   displayLevel,
+  rapidClock = null,
   nextEtudeId,
   objectiveText,
   isBusy,
@@ -172,6 +180,9 @@ export function CoachCorner({
   onKeepBlunder,
   onNewGame,
   onFinishGame,
+  onToggleRapidTc,
+  onToggleRapidPause,
+  onResignRapid,
   onReact,
   gamificationSummary = null,
   onOpenSettings,
@@ -217,7 +228,11 @@ export function CoachCorner({
           <button
             type="button"
             onClick={onCycleLevel}
-            aria-label={t.cycleDifficultyAria}
+            aria-label={
+              route.mode === 'rapid_training'
+                ? t.rapid.cycleRapidLevelAria(displayLevel, BOT_LEVEL_ELO_LABELS[displayLevel])
+                : t.cycleDifficultyAria
+            }
             className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-1.5 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
           >
             Lv{displayLevel}
@@ -364,6 +379,35 @@ export function CoachCorner({
                 {t.nextEtudeBtn}
               </button>
             )}
+          </div>
+        ) : route.mode === 'rapid_training' ? (
+          <div className="flex shrink-0 items-center gap-1">
+            {(() => {
+              const nextTc: RapidTimeControl = route.tc === '15+10' ? '10+5' : '15+10';
+              return (
+                <button
+                  type="button"
+                  onClick={onToggleRapidTc}
+                  aria-label={t.rapid.toggleTimeControlAria(nextTc)}
+                  className="rounded border border-emerald-500/60 bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-900/70"
+                >
+                  {route.tc}
+                </button>
+              );
+            })()}
+            <button
+              type="button"
+              aria-pressed={deliveryMode === 'debrief'}
+              aria-label={t.toggleDeliveryModeAria}
+              onClick={onToggleDeliveryMode}
+              className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                deliveryMode === 'debrief'
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                  : 'border-slate-600 bg-slate-800 text-sky-300 hover:bg-slate-700'
+              }`}
+            >
+              {t.deliveryModeLabels[deliveryMode]}
+            </button>
           </div>
         ) : (
           <div className="flex shrink-0 items-center gap-1">
@@ -556,7 +600,8 @@ export function CoachCorner({
           </div>
         )}
 
-        {route.mode === 'sparring' && deliveryMode === 'debrief' && (
+        {(route.mode === 'sparring' || route.mode === 'rapid_training') &&
+          deliveryMode === 'debrief' && (
           <div
             role="status"
             className="rounded-lg border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 text-[11px] text-amber-100"
@@ -611,13 +656,21 @@ export function CoachCorner({
           }
 
           if (entry.kind === 'game_over') {
+            const outcomeText =
+              entry.reason === 'timeout'
+                ? entry.outcome === 'white_win'
+                  ? t.rapid.timeoutWhiteWin
+                  : t.rapid.timeoutWhiteLoss
+                : entry.reason === 'resignation'
+                  ? t.rapid.resignedOutcome(gameState.resignedAtMove ?? 1)
+                  : t.gameOverOutcomes[entry.outcome];
             return (
               <article
                 key={entry.id}
                 className="rounded-xl border border-emerald-500/60 bg-emerald-950/50 px-2.5 py-2 text-xs leading-snug text-slate-100"
               >
                 <p className="m-0 font-semibold">
-                  {t.gameOverOutcomes[entry.outcome]}
+                  {outcomeText}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   <button
@@ -705,7 +758,13 @@ export function CoachCorner({
         >
           <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-slate-400">
             <span>{t.coachNames[persona]}</span>
-            <span>{route.mode === 'etude' ? route.id : `Lv${displayLevel}`}</span>
+            <span>
+              {route.mode === 'etude'
+                ? route.id
+                : route.mode === 'rapid_training'
+                  ? `${route.tc} · Lv${displayLevel}`
+                  : `Lv${displayLevel}`}
+            </span>
           </div>
           <p className="m-0">{welcomeCard.text}</p>
           {welcomeCard.simplerExpanded && welcomeCard.simplerText && (
@@ -721,45 +780,88 @@ export function CoachCorner({
         id={ANCHORS.coachCornerFooter}
         className="compact-coach-footer grid shrink-0 grid-cols-4 gap-1 border-t border-slate-700/60 bg-slate-800 px-2 py-1.5"
       >
-        <button
-          type="button"
-          aria-busy={isAnalyzingHint}
-          disabled={isAnalyzingHint || isBusy}
-          onClick={onHint}
-          className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-60"
-        >
-          {t.hintBtn}
-        </button>
-        <button
-          type="button"
-          aria-busy={isAskingWhy}
-          disabled={isAskingWhy || isBusy}
-          onClick={onWhy}
-          className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-60"
-        >
-          {t.whyBtn}
-        </button>
-        <button
-          type="button"
-          disabled={!gameState.canRewind}
-          onClick={onRewind}
-          className={`flex min-h-[32px] items-center justify-center rounded-lg border px-1 text-[10px] font-bold disabled:opacity-50 ${
-            gameState.pendingBlunder
-              ? 'border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-300'
-              : 'border-slate-600 bg-slate-700 text-slate-100 hover:bg-slate-600'
-          }`}
-        >
-          {t.rewindBtn}
-        </button>
-        <button
-          type="button"
-          disabled={isFinishingGame}
-          aria-busy={isFinishingGame}
-          onClick={onFinishGame}
-          className="flex min-h-[32px] items-center justify-center rounded-lg border border-sky-400 bg-sky-600 px-1 text-[10px] font-bold text-white hover:bg-sky-500 disabled:opacity-60"
-        >
-          {t.finishBtn}
-        </button>
+        {route.mode === 'rapid_training' ? (
+          <>
+            <button
+              type="button"
+              aria-pressed={rapidClock ? !rapidClock.running : false}
+              disabled={gameState.status === 'game_over' || !rapidClock || rapidClock.flaggedSide !== null}
+              onClick={onToggleRapidPause}
+              className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-50"
+            >
+              {rapidClock?.running ? t.rapid.pauseBtn : t.rapid.resumeBtn}
+            </button>
+            <button
+              type="button"
+              aria-busy={isAskingWhy}
+              disabled={isAskingWhy || isBusy}
+              onClick={onWhy}
+              className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-60"
+            >
+              {t.whyBtn}
+            </button>
+            <button
+              type="button"
+              aria-label={t.rapid.resignAria}
+              disabled={gameState.status === 'game_over' || isFinishingGame}
+              onClick={onResignRapid}
+              className="flex min-h-[32px] items-center justify-center rounded-lg border border-rose-500/60 bg-rose-950/70 px-1 text-[10px] font-bold text-rose-100 hover:bg-rose-900/80 disabled:opacity-50"
+            >
+              {t.rapid.resignBtn}
+            </button>
+            <button
+              type="button"
+              disabled={isFinishingGame}
+              aria-busy={isFinishingGame}
+              onClick={onFinishGame}
+              className="flex min-h-[32px] items-center justify-center rounded-lg border border-sky-400 bg-sky-600 px-1 text-[10px] font-bold text-white hover:bg-sky-500 disabled:opacity-60"
+            >
+              {t.finishBtn}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-busy={isAnalyzingHint}
+              disabled={isAnalyzingHint || isBusy}
+              onClick={onHint}
+              className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-60"
+            >
+              {t.hintBtn}
+            </button>
+            <button
+              type="button"
+              aria-busy={isAskingWhy}
+              disabled={isAskingWhy || isBusy}
+              onClick={onWhy}
+              className="flex min-h-[32px] items-center justify-center rounded-lg border border-slate-600 bg-slate-700 px-1 text-[10px] font-bold text-slate-100 hover:bg-slate-600 disabled:opacity-60"
+            >
+              {t.whyBtn}
+            </button>
+            <button
+              type="button"
+              disabled={!gameState.canRewind}
+              onClick={onRewind}
+              className={`flex min-h-[32px] items-center justify-center rounded-lg border px-1 text-[10px] font-bold disabled:opacity-50 ${
+                gameState.pendingBlunder
+                  ? 'border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-300'
+                  : 'border-slate-600 bg-slate-700 text-slate-100 hover:bg-slate-600'
+              }`}
+            >
+              {t.rewindBtn}
+            </button>
+            <button
+              type="button"
+              disabled={isFinishingGame}
+              aria-busy={isFinishingGame}
+              onClick={onFinishGame}
+              className="flex min-h-[32px] items-center justify-center rounded-lg border border-sky-400 bg-sky-600 px-1 text-[10px] font-bold text-white hover:bg-sky-500 disabled:opacity-60"
+            >
+              {t.finishBtn}
+            </button>
+          </>
+        )}
       </div>
     </aside>
   );
