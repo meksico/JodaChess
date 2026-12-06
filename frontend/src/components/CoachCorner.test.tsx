@@ -73,6 +73,7 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
       phases: [],
     })),
     getCurriculumModule: vi.fn(async () => null),
+    submitCurriculumSession: vi.fn(),
     ...overrides,
   };
 }

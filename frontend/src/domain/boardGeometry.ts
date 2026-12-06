@@ -84,28 +84,36 @@ const CAPTURE_ORDER: readonly Exclude<PieceType, 'k'>[] = ['q', 'r', 'b', 'n', '
 const ARROW_START_TRIM = 2.0;
 const ARROW_END_TRIM = 3.4;
 
-export function squareToBoardCenter(square: SquareCoord): BoardPoint | null {
+export function squareToBoardCenter(
+  square: SquareCoord,
+  visibleFiles: readonly string[] = FILES,
+  visibleRanks: readonly number[] = RANKS,
+): BoardPoint | null {
   if (square.length !== 2) {
     return null;
   }
-  const fileIdx = FILES.indexOf(square[0].toLowerCase() as (typeof FILES)[number]);
+  const fileIdx = visibleFiles.indexOf(square[0].toLowerCase());
   const rankNum = Number.parseInt(square[1], 10);
-  if (fileIdx < 0 || !Number.isInteger(rankNum) || rankNum < 1 || rankNum > 8) {
+  const rankIdx = visibleRanks.indexOf(rankNum);
+  if (fileIdx < 0 || rankIdx < 0 || visibleFiles.length === 0 || visibleRanks.length === 0) {
     return null;
   }
-  const rankIdx = 8 - rankNum;
   return {
-    x: (fileIdx + 0.5) * 12.5,
-    y: (rankIdx + 0.5) * 12.5,
+    x: ((fileIdx + 0.5) * 100) / visibleFiles.length,
+    y: ((rankIdx + 0.5) * 100) / visibleRanks.length,
   };
 }
 
-export function computeArrowGeometry(arrow: ArrowHint): RenderedArrowGeometry | null {
+export function computeArrowGeometry(
+  arrow: ArrowHint,
+  visibleFiles: readonly string[] = FILES,
+  visibleRanks: readonly number[] = RANKS,
+): RenderedArrowGeometry | null {
   if (arrow.from === arrow.to) {
     return null;
   }
-  const p1 = squareToBoardCenter(arrow.from);
-  const p2 = squareToBoardCenter(arrow.to);
+  const p1 = squareToBoardCenter(arrow.from, visibleFiles, visibleRanks);
+  const p2 = squareToBoardCenter(arrow.to, visibleFiles, visibleRanks);
   if (!p1 || !p2) {
     return null;
   }

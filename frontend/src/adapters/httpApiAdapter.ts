@@ -2,6 +2,7 @@ import {
   AdminForbiddenError,
   AuthForbiddenError,
   AuthUnauthorizedError,
+  CurriculumGateLockedError,
   type ApiPort,
 } from '../ports/apiPort';
 import type { AuthPort } from '../ports/authPort';
@@ -13,9 +14,12 @@ import type {
   AdminGameTranscript,
   CoachCommentRequest,
   CoachCommentResponse,
+  CurriculumExerciseItem,
   CurriculumModuleDetailResponse,
   CurriculumPhasesResponse,
   CurriculumPhaseSummary,
+  CurriculumSessionCreateRequest,
+  CurriculumSessionResponse,
   FeedbackEventItem,
   FeedbackPulseRequest,
   FeedbackPulseResponse,
@@ -644,6 +648,40 @@ export class HttpApiAdapter implements ApiPort {
     }
     return (await response.json()) as CurriculumModuleDetailResponse;
   }
+
+  async submitCurriculumSession(
+    payload: CurriculumSessionCreateRequest,
+  ): Promise<CurriculumSessionResponse> {
+    let response: Response;
+    try {
+      response = await this.authorizedFetch('/api/curriculum/sessions', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return buildDemoCurriculumSessionResponse(payload);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (response.status === 403) {
+      let detail = 'This curriculum module is locked until prior gates are cleared.';
+      try {
+        const body = (await response.json()) as { detail?: string };
+        if (body.detail) {
+          detail = body.detail;
+        }
+      } catch {
+        // Keep default detail
+      }
+      throw new CurriculumGateLockedError(detail);
+    }
+    if (!response.ok) {
+      throw new Error(`Curriculum session request failed (${response.status})`);
+    }
+    return (await response.json()) as CurriculumSessionResponse;
+  }
 }
 
 const DEFAULT_STAR_RUBRIC = { oneStarMin: 60, twoStarMin: 75, threeStarMin: 90 } as const;
@@ -1014,6 +1052,106 @@ const DEMO_LESSONS_BY_MODULE: Readonly<Record<string, LessonBlock[]>> = {
   ],
 };
 
+const DEMO_EXERCISES_BY_MODULE: Readonly<Record<string, CurriculumExerciseItem[]>> = {
+  mg_1_1_1: [
+    {
+      exerciseId: 'ex_mg_1_1_1_01',
+      moduleId: 'mg_1_1_1',
+      phaseId: 'phase_1',
+      mode: 'SANDBOX_DRILL',
+      fen: '4k3/ppp5/8/8/8/8/PPP5/4K3 w - - 0 1',
+      playerColor: 'w',
+      themeTags: ['standard_8x8', 'promotion'],
+      ratingBand: 512,
+      prompt: {
+        en: 'Promote a pawn safely while guarding every advance.',
+        uk: 'Проведіть пішака у ферзі, контролюючи безпеку кожного ходу.',
+      },
+      sandboxConfig: {
+        engineType: 'standard_8x8',
+        boardDimensions: { files: 8, ranks: 8 },
+        botLevel: 1,
+        winCondition: 'promotion',
+        parMoves: 10,
+        maxMovesLimit: 24,
+        boardMask: [],
+        gemSquares: [],
+        mineSquares: [],
+        scriptedOpponentMoves: [],
+      },
+    },
+  ],
+};
+
+function buildDemoCurriculumSessionResponse(
+  payload: CurriculumSessionCreateRequest,
+): CurriculumSessionResponse {
+  const solvedCount = payload.attempts.filter((a) => a.solved && !a.timedOut).length;
+  const accuracyPct =
+    payload.attempts.length > 0
+      ? Math.round((10000 * solvedCount) / payload.attempts.length) / 100
+      : 0;
+  const itemScores = payload.attempts.map((attempt) => {
+    if (!attempt.solved || attempt.timedOut) {
+      return 0;
+    }
+    let raw = 100 - 15 * attempt.mistakesCount - 10 * attempt.hintsUsed;
+    if (attempt.blundered) {
+      raw -= 10;
+    }
+    if (
+      attempt.parMoves !== null &&
+      attempt.parMoves !== undefined &&
+      attempt.movesPlayed !== null &&
+      attempt.movesPlayed !== undefined &&
+      attempt.movesPlayed > attempt.parMoves
+    ) {
+      raw -= Math.min(25, 5 * (attempt.movesPlayed - attempt.parMoves));
+    }
+    return Math.max(35, Math.min(100, raw));
+  });
+  const score100 =
+    itemScores.length > 0
+      ? Math.round(itemScores.reduce((acc, s) => acc + s, 0) / itemScores.length)
+      : 0;
+  const stars = score100 >= 90 ? 3 : score100 >= 75 ? 2 : score100 >= 60 ? 1 : 0;
+  const passedGate = stars >= 1;
+  const nowIso = new Date().toISOString();
+
+  return {
+    sessionId: payload.sessionId,
+    moduleId: payload.moduleId,
+    phaseId: 'phase_1',
+    idempotentReplay: false,
+    score100,
+    stars,
+    accuracyPct,
+    passedGate,
+    gateReason: passedGate
+      ? 'Exit gate mastered (offline preview).'
+      : `Score ${score100} below required minimum (60).`,
+    progress: {
+      uid: 'dev-local-player',
+      moduleId: payload.moduleId,
+      phaseId: 'phase_1',
+      status: passedGate ? 'mastered' : 'in_progress',
+      bestScore100: score100,
+      stars,
+      currentStreak: passedGate ? 1 : 0,
+      bestStreak: passedGate ? 1 : 0,
+      attemptsCount: 1,
+      lastSessionId: payload.sessionId,
+      completedAt: passedGate ? nowIso : null,
+      updatedAt: nowIso,
+    },
+    unlockedModuleIds: [],
+    unlockedPhaseIds: [],
+    mistakeVaultUpdated: [],
+    remedialModuleIds: [],
+    recordedAt: nowIso,
+  };
+}
+
 function buildDemoCurriculumPhases(phaseId?: PhaseId): CurriculumPhasesResponse {
   const phases = phaseId
     ? DEMO_CURRICULUM_PHASES.filter((item) => item.phase.phaseId === phaseId)
@@ -1036,7 +1174,7 @@ function buildDemoCurriculumModule(moduleId: string): CurriculumModuleDetailResp
         module: entry.module,
         progress: entry.progress,
         lessons: DEMO_LESSONS_BY_MODULE[moduleId] ?? [],
-        exercises: [],
+        exercises: DEMO_EXERCISES_BY_MODULE[moduleId] ?? [],
         mistakeVaultExerciseIds: [],
       };
     }

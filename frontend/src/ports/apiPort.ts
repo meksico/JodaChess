@@ -6,6 +6,8 @@ import type {
   CoachCommentResponse,
   CurriculumModuleDetailResponse,
   CurriculumPhasesResponse,
+  CurriculumSessionCreateRequest,
+  CurriculumSessionResponse,
   FeedbackPulseRequest,
   FeedbackPulseResponse,
   FeedbackReactionRequest,
@@ -43,6 +45,15 @@ export class AdminForbiddenError extends Error {
   }
 }
 
+export class CurriculumGateLockedError extends Error {
+  readonly status = 403;
+
+  constructor(message = 'This curriculum module is locked until prior gates are cleared.') {
+    super(message);
+    this.name = 'CurriculumGateLockedError';
+  }
+}
+
 export interface ApiPort {
   getMe(): Promise<UserSession>;
   saveGame(payload: GameCreateRequest): Promise<GameCreateResponse>;
@@ -56,4 +67,7 @@ export interface ApiPort {
   submitFeedbackPulse(payload: FeedbackPulseRequest): Promise<FeedbackPulseResponse>;
   getCurriculumPhases(phaseId?: PhaseId): Promise<CurriculumPhasesResponse>;
   getCurriculumModule(moduleId: string): Promise<CurriculumModuleDetailResponse | null>;
+  submitCurriculumSession(
+    payload: CurriculumSessionCreateRequest,
+  ): Promise<CurriculumSessionResponse>;
 }

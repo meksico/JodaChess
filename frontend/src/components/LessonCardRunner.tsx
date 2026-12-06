@@ -12,17 +12,21 @@ import {
   type MarkdownInlineRun,
 } from '../domain/lessonMarkdown';
 import type { ApiPort } from '../ports/apiPort';
+import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
 import type { LearnTab, PhaseId } from '../shared/routes';
-import type {
-  CurriculumModuleDetailResponse,
-  Lang,
-  LessonBlock,
-  ToastTone,
-  VisualAidsState,
+import {
+  isPhase1SandboxExercise,
+  type CurriculumModuleDetailResponse,
+  type Lang,
+  type LessonBlock,
+  type ToastTone,
+  type UserModuleProgress,
+  type VisualAidsState,
 } from '../shared/types';
 import { BoardArrowsOverlay } from './BoardArrowsOverlay';
+import { MiniGameArena } from './MiniGameArena';
 
 export interface LessonCardRunnerProps {
   t: CopyDictionary;
@@ -31,10 +35,12 @@ export interface LessonCardRunnerProps {
   tab: LearnTab;
   visualAids: VisualAidsState;
   api: ApiPort;
+  engine?: ChessEnginePort;
   onChangeTab: (tab: LearnTab) => void;
   onToggleLang: () => void;
   onBackToRoadmap: (phase?: PhaseId) => void;
   onBackToBoard: () => void;
+  onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
   onMissingModule: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
 }
@@ -119,10 +125,12 @@ export function LessonCardRunner({
   tab,
   visualAids,
   api,
+  engine,
   onChangeTab,
   onToggleLang,
   onBackToRoadmap,
   onBackToBoard,
+  onOpenModule,
   onMissingModule,
   onNotify,
 }: LessonCardRunnerProps) {
@@ -312,6 +320,37 @@ export function LessonCardRunner({
 
   const { module: mod, phase, progress, lessons, exercises, mistakeVaultExerciseIds } = detail;
   const totalLessons = lessons.length;
+  const activeSandboxExercise =
+    tab === 'practice' && mod.primaryMode === 'SANDBOX_DRILL'
+      ? exercises.find(isPhase1SandboxExercise) ?? null
+      : null;
+
+  const handleProgressUpdated = (nextProgress: UserModuleProgress) => {
+    setDetail((prev) => (prev ? { ...prev, progress: nextProgress } : prev));
+  };
+
+  if (activeSandboxExercise) {
+    return (
+      <MiniGameArena
+        t={t}
+        lang={lang}
+        phase={phase}
+        module={mod}
+        progress={progress}
+        exercise={activeSandboxExercise}
+        visualAids={visualAids}
+        api={api}
+        engine={engine}
+        onChangeTab={onChangeTab}
+        onToggleLang={onToggleLang}
+        onBackToRoadmap={onBackToRoadmap}
+        onBackToBoard={onBackToBoard}
+        onOpenModule={onOpenModule}
+        onProgressUpdated={handleProgressUpdated}
+        onNotify={onNotify}
+      />
+    );
+  }
 
   return (
     <main

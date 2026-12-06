@@ -360,10 +360,14 @@ export function App({
           tab={route.tab}
           visualAids={visualAids}
           api={api}
+          engine={engine}
           onChangeTab={(tab) => navigate({ name: 'learn', moduleId: route.moduleId, tab })}
           onToggleLang={handleToggleLang}
           onBackToRoadmap={(phase = 'phase_1') => navigate({ name: 'roadmap', phase })}
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
+          onOpenModule={(nextModuleId, nextTab = 'lesson') =>
+            navigate({ name: 'learn', moduleId: nextModuleId, tab: nextTab })
+          }
           onMissingModule={handleMissingModule}
           onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />

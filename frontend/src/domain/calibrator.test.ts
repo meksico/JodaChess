@@ -58,6 +58,63 @@ describe('Beginner Move Calibrator (REQ-CORE-002)', () => {
     expect(getCalibratorProfile(2)).toBe(CALIBRATOR_PROFILES[2]);
   });
 
+  it('extends calibrator profiles across Stockfish Lv4, Lv5, and Lv6 (600-2200 Elo) (#39)', async () => {
+    expect(CALIBRATOR_PROFILES[4]).toEqual({
+      level: 4,
+      skillLevel: 9,
+      depth: 8,
+      multiPv: 2,
+      weights: [0.88, 0.12],
+      filterSelfMateIn1: false,
+    });
+    expect(CALIBRATOR_PROFILES[5]).toEqual({
+      level: 5,
+      skillLevel: 12,
+      depth: 10,
+      multiPv: 1,
+      weights: [1.0],
+      filterSelfMateIn1: false,
+    });
+    expect(CALIBRATOR_PROFILES[6]).toEqual({
+      level: 6,
+      skillLevel: 16,
+      depth: 12,
+      multiPv: 1,
+      weights: [1.0],
+      filterSelfMateIn1: false,
+    });
+
+    const analyzeMock = vi.fn<ChessEnginePort['analyze']>().mockResolvedValue({
+      fen: STANDARD_START_FEN,
+      depth: 12,
+      bestMove: 'd2d4',
+      ponderMove: null,
+      lines: [makePvLine(1, 'd2d4', 35)],
+      elapsedMs: 18,
+    });
+    const fakeEngine: ChessEnginePort = {
+      init: vi.fn().mockResolvedValue(undefined),
+      analyze: analyzeMock,
+      stop: vi.fn(),
+      terminate: vi.fn(),
+      isReady: vi.fn().mockReturnValue(true),
+    };
+
+    const selection = await selectCalibratedEngineMove(
+      fakeEngine,
+      STANDARD_START_FEN,
+      6,
+      () => 0.5,
+    );
+    expect(analyzeMock).toHaveBeenCalledWith({
+      fen: STANDARD_START_FEN,
+      depth: 12,
+      multiPv: 1,
+      skillLevel: 16,
+    });
+    expect(selection?.moveUci).toBe('d2d4');
+  });
+
   it('samples weighted MultiPV candidates deterministically across Lv1, Lv2, and Lv3', () => {
     const lines: EnginePvLine[] = [
       makePvLine(1, 'e7e5', 10),

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { BOARD_COORDS, PIECE_GLYPHS } from '../domain/boardGeometry';
+import { FILES, PIECE_GLYPHS, RANKS } from '../domain/boardGeometry';
 import type {
   ArrowHint,
   PositionTacticalSummary,
@@ -24,6 +24,13 @@ interface ChessBoardProps {
   onTapSquare: (square: SquareCoord) => void;
   onClearSelection: () => void;
   suppressEscape?: boolean;
+  boardId?: string;
+  arrowsId?: string;
+  ariaLabel?: string;
+  visibleFiles?: readonly string[];
+  visibleRanks?: readonly number[];
+  gemSquares?: readonly SquareCoord[];
+  mineSquares?: readonly SquareCoord[];
 }
 
 const OUTCOME_PILL_CLASSES: Record<TradeOutcome, string> = {
@@ -46,6 +53,13 @@ export function ChessBoard({
   onTapSquare,
   onClearSelection,
   suppressEscape = false,
+  boardId = ANCHORS.playArenaBoard,
+  arrowsId = ANCHORS.playArenaArrows,
+  ariaLabel,
+  visibleFiles = FILES,
+  visibleRanks = RANKS,
+  gemSquares = [],
+  mineSquares = [],
 }: ChessBoardProps) {
   useEffect(() => {
     if (!selectedSquare || suppressEscape) {
@@ -63,6 +77,8 @@ export function ChessBoard({
   }, [selectedSquare, suppressEscape, onClearSelection]);
 
   const legalTargetSet = useMemo(() => new Set(legalTargets), [legalTargets]);
+  const gemSet = useMemo(() => new Set(gemSquares), [gemSquares]);
+  const mineSet = useMemo(() => new Set(mineSquares), [mineSquares]);
 
   const hangingSquareSet = useMemo(() => {
     const set = new Set(tacticalSummary.hangingSquares);
@@ -94,30 +110,33 @@ export function ChessBoard({
 
   const squares = useMemo(
     () =>
-      BOARD_COORDS.map((coord, index) => {
-        const row = Math.floor(index / 8);
-        const col = index % 8;
-        const control = tacticalSummary.attackerDefenderMap[coord];
-        const occupant = control?.occupant ?? null;
-        const glyphKey = occupant
-          ? occupant.color === 'w'
-            ? occupant.type.toUpperCase()
-            : occupant.type
-          : null;
-        return {
-          coord,
-          row,
-          col,
-          fileLabel: coord[0],
-          rankLabel: coord[1],
-          isLight: (row + col) % 2 === 0,
-          glyph: glyphKey ? PIECE_GLYPHS[glyphKey] ?? null : null,
-          pieceCode: glyphKey,
-          pieceColor: occupant?.color ?? null,
-          value: occupant?.value ?? 0,
-        };
-      }),
-    [tacticalSummary],
+      visibleRanks.flatMap((rankNum, row) =>
+        visibleFiles.map((fileLetter, col) => {
+          const coord = `${fileLetter}${rankNum}`;
+          const globalFileIdx = FILES.indexOf(fileLetter as (typeof FILES)[number]);
+          const globalRowIdx = 8 - rankNum;
+          const control = tacticalSummary.attackerDefenderMap[coord];
+          const occupant = control?.occupant ?? null;
+          const glyphKey = occupant
+            ? occupant.color === 'w'
+              ? occupant.type.toUpperCase()
+              : occupant.type
+            : null;
+          return {
+            coord,
+            row,
+            col,
+            fileLabel: fileLetter,
+            rankLabel: String(rankNum),
+            isLight: ((globalRowIdx + Math.max(0, globalFileIdx)) % 2) === 0,
+            glyph: glyphKey ? PIECE_GLYPHS[glyphKey] ?? null : null,
+            pieceCode: glyphKey,
+            pieceColor: occupant?.color ?? null,
+            value: occupant?.value ?? 0,
+          };
+        }),
+      ),
+    [tacticalSummary, visibleFiles, visibleRanks],
   );
 
   const showAdPill =
@@ -127,17 +146,37 @@ export function ChessBoard({
       selectedControl.attackers > 0 ||
       selectedControl.defenders > 0);
 
+  const filesCount = visibleFiles.length;
+  const ranksCount = visibleRanks.length;
+  const lastRowIndex = ranksCount - 1;
+  const isStandard8x8 = filesCount === 8 && ranksCount === 8;
+
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
       <div
-        id={ANCHORS.playArenaBoard}
+        id={boardId}
         role="grid"
-        aria-label={t.chessboardAria}
-        className="relative grid aspect-square h-full max-h-full max-w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-md border-2 border-slate-700 select-none"
+        aria-label={ariaLabel ?? t.chessboardAria}
+        data-board-cols={filesCount}
+        data-board-rows={ranksCount}
+        style={
+          isStandard8x8
+            ? undefined
+            : {
+                gridTemplateColumns: `repeat(${filesCount}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${ranksCount}, minmax(0, 1fr))`,
+                aspectRatio: `${filesCount} / ${ranksCount}`,
+              }
+        }
+        className={`relative grid h-full max-h-full max-w-full overflow-hidden rounded-md border-2 border-slate-700 select-none ${
+          isStandard8x8 ? 'aspect-square grid-cols-8 grid-rows-8' : ''
+        }`}
       >
         {squares.map((sq) => {
           const isSelected = selectedSquare === sq.coord;
           const isLegalTarget = legalTargetSet.has(sq.coord);
+          const isGem = gemSet.has(sq.coord);
+          const isMine = mineSet.has(sq.coord);
           const isLastMove =
             lastMove !== null &&
             (lastMove.from === sq.coord || lastMove.to === sq.coord);
@@ -150,7 +189,9 @@ export function ChessBoard({
               : undefined;
 
           let ringClass = '';
-          if (isSelected) {
+          if (isMine) {
+            ringClass = 'ring-2 ring-inset ring-rose-500/90';
+          } else if (isSelected) {
             ringClass = 'ring-2 ring-inset ring-sky-400';
           } else if (showDangerHalo && pendingBlunder?.hangingSquares.includes(sq.coord)) {
             ringClass = 'ring-2 ring-inset ring-rose-500';
@@ -158,11 +199,17 @@ export function ChessBoard({
             ringClass = 'ring-2 ring-inset ring-emerald-400/80';
           } else if (adRole === 'defender') {
             ringClass = 'ring-2 ring-inset ring-sky-400/80';
+          } else if (isGem) {
+            ringClass = 'ring-2 ring-inset ring-emerald-400/90';
           } else if (isLastMove) {
             ringClass = 'square-last-move';
           }
 
-          const coordTextColor = sq.isLight ? 'text-slate-700/75' : 'text-slate-950/70';
+          const coordTextColor = isMine
+            ? 'text-rose-200/80'
+            : sq.isLight
+              ? 'text-slate-700/75'
+              : 'text-slate-950/70';
 
           return (
             <button
@@ -182,11 +229,15 @@ export function ChessBoard({
                   : undefined
               }
               data-ad-role={adRole}
+              data-gem={isGem ? 'true' : undefined}
+              data-mine={isMine ? 'true' : undefined}
               onClick={() => onTapSquare(sq.coord)}
               className={`relative flex h-full w-full items-center justify-center overflow-hidden text-[clamp(14px,4.4vh,34px)] leading-none ${
-                sq.isLight
-                  ? 'bg-[#e8dcc4] text-slate-900'
-                  : 'bg-[#7d9468] text-slate-950'
+                isMine
+                  ? 'bg-rose-950/90 text-rose-200'
+                  : sq.isLight
+                    ? 'bg-[#e8dcc4] text-slate-900'
+                    : 'bg-[#7d9468] text-slate-950'
               } ${ringClass}`}
             >
               {sq.col === 0 && (
@@ -197,7 +248,7 @@ export function ChessBoard({
                   {sq.rankLabel}
                 </span>
               )}
-              {sq.row === 7 && (
+              {sq.row === lastRowIndex && (
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute right-0.5 bottom-0.5 z-0 text-[7px] leading-none font-bold ${coordTextColor}`}
@@ -211,6 +262,22 @@ export function ChessBoard({
                   data-danger-halo="true"
                   className="danger-halo-ring pointer-events-none absolute inset-0.5 z-10 rounded-full border-2 border-rose-500 shadow-[0_0_8px_rgba(239,68,68,0.85)]"
                 />
+              )}
+              {isMine && !sq.glyph && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none relative z-10 text-[0.72em] font-black text-rose-300"
+                >
+                  ✹
+                </span>
+              )}
+              {isGem && !sq.glyph && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none relative z-10 text-[0.72em] font-black text-emerald-300 drop-shadow-[0_1px_2px_rgba(6,78,59,0.95)]"
+                >
+                  ◆
+                </span>
               )}
               {sq.glyph && (
                 <span
@@ -228,7 +295,7 @@ export function ChessBoard({
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute z-10 rounded-full ${
-                    sq.glyph
+                    sq.glyph || isGem
                       ? 'inset-1 border-2 border-sky-400/85'
                       : 'h-2.5 w-2.5 bg-sky-500/75'
                   }`}
@@ -247,7 +314,14 @@ export function ChessBoard({
           );
         })}
 
-        {visualAids.arrows && <BoardArrowsOverlay arrows={arrows} />}
+        {visualAids.arrows && (
+          <BoardArrowsOverlay
+            id={arrowsId}
+            arrows={arrows}
+            visibleFiles={visibleFiles}
+            visibleRanks={visibleRanks}
+          />
+        )}
       </div>
 
       {showAdPill && selectedControl && (

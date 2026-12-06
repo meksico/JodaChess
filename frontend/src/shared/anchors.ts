@@ -46,6 +46,10 @@ export const ANCHORS = {
   learnArenaLesson: 'learn-arena__lesson',
   learnArenaMicrocheck: 'learn-arena__microcheck',
   learnArenaPractice: 'learn-arena__practice',
+  learnArenaSandbox: 'learn-arena__sandbox',
+  learnArenaSandboxStatus: 'learn-arena__sandbox-status',
+  learnArenaTimer: 'learn-arena__timer',
+  learnArenaResult: 'learn-arena__result',
   toastBanner: 'toast-banner',
 } as const;
 

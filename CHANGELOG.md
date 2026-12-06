@@ -2,6 +2,15 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.6] - 2026-12-06
+
+### Added
+- Built pure TypeScript Phase 1 Mini-Games Dual-Rule Sandbox Engine (`frontend/src/domain/miniGameEngine.ts`) supporting all 24 Phase 1 catalog drills across all 8 engine types: `standard_8x8`, kingless 8v8 pawn clashes (`MG-1.1.2`), Rook Gem Maze with mine path-blocking and optimal BFS hint search (`MG-1.1.3`), scripted advancing pawns (`MG-1.1.4`), Queen/2-Rook vs 8 pawns (`MG-1.3.2`, `1.3.3`), `6×6` Los Alamos micro-chess (`MG-1.4.1`, `1.4.2`, `1.4.5`), and `4×8` half-boards (`MG-1.4.3`, `1.4.4`), plus 30-move `MG-1.4.6` Zero-Hang Gauntlet evaluation and move par/max-limit enforcement (`#39`, `REQ-CURR-002`).
+- Extended `chess.js` + Stockfish MultiPV calibrator (`frontend/src/domain/calibrator.ts`) from `Lv 1–3` to unified `Lv 1–6` (`600–2200` Elo, plus `Lv 7–8` profiles) for standard `8×8` Phase 1 drills (`#39`, `REQ-CURR-002`).
+- Extended `ChessBoard.tsx`, `BoardArrowsOverlay.tsx`, and `boardGeometry.ts` with custom board dimensions (`6×6`, `4×8`, `8×8`) and accessible gem (`data-gem`) & mine (`data-mine`) hazard tiles while preserving 100% Play Arena visual aids parity (`#39`, `REQ-UX-008`).
+- Built bilingual (`EN`/`UK`) `MiniGameArena.tsx` plugged directly into `LessonCardRunner.tsx`'s `Practice` tab for all `SANDBOX_DRILL` modules, featuring live elapsed/countdown timer (`#learn-arena__timer`), move par/limit & zero-hang badges, consecutive-win streak gate progression (`Streak X/3`), 1-tap `Rewind`, `Hint` SVG arrows, Web Audio sound effects, and idempotent `POST /api/curriculum/sessions` submission (`ApiPort` / `HttpApiAdapter` with graceful `403` locked preview handling) + `role="status"` toasts (`#39`, `REQ-CURR-003`, `REQ-NFR-002`).
+- Added BEM landmarks (`learn-arena__sandbox`, `learn-arena__sandbox-status`, `learn-arena__timer`, `learn-arena__result`) in `frontend/src/shared/anchors.ts`, Vitest unit suites (`miniGameEngine.test.ts` validating all 24 real Phase 1 catalog drills, `MiniGameArena.test.tsx`, extended `calibrator.test.ts`), and 9-viewport Playwright E2E suite (`frontend/e2e/minigame-sandbox.spec.ts`) (`#39`).
+
 ## [0.2.5] - 2026-12-06
 
 ### Added

@@ -3,6 +3,7 @@ import type { TradeOutcome } from '../domain/chessTypes';
 import { CURATED_ETUDES, type EtudeFeedbackKey } from '../domain/etudes';
 import type { EtudeId, RouteNoticeKey, SparringLevel } from './routes';
 import type {
+  BotLevel,
   CoachDeliveryMode,
   ExerciseMode,
   FeedbackReaction,
@@ -11,8 +12,10 @@ import type {
   LessonContentType,
   ModuleProgressStatus,
   Persona,
+  VariantEngineType,
   VisualAidsState,
 } from './types';
+import type { MiniGameOutcomeReason } from '../domain/miniGameEngine';
 
 export interface EtudeMeta {
   id: EtudeId;
@@ -265,6 +268,31 @@ export interface CopyDictionary {
     practiceReviewLessonBtn: string;
     practiceOpenSparringBtn: string;
     turnToMoveLabel: (turn: 'w' | 'b') => string;
+    sandboxBoardAria: string;
+    sandboxEngineLabels: Record<VariantEngineType, string>;
+    sandboxMovesBadge: (played: number, par?: number | null, max?: number | null) => string;
+    sandboxGemsBadge: (collected: number, total: number) => string;
+    sandboxHangsBadge: (count: number) => string;
+    sandboxBotBadge: (level: BotLevel, elo: string) => string;
+    sandboxStreakBadge: (current: number, required: number) => string;
+    sandboxTimerLabel: (formatted: string, hasLimit: boolean) => string;
+    sandboxBotThinking: string;
+    sandboxYourTurn: string;
+    sandboxRewindBtn: string;
+    sandboxRestartBtn: string;
+    sandboxPlayAgainBtn: string;
+    sandboxNextRunBtn: (nextIndex: number, required: number) => string;
+    sandboxNextModuleBtn: string;
+    sandboxSavingResult: string;
+    sandboxResultWon: string;
+    sandboxResultLost: string;
+    sandboxResultDraw: string;
+    sandboxOutcomeReasons: Record<MiniGameOutcomeReason, string>;
+    sandboxScoreSummary: (score: number, stars: number) => string;
+    sandboxLockedPreviewNote: string;
+    sandboxBlunderWarning: (moveSan: string) => string;
+    sandboxMineBlockedNote: string;
+    sandboxZeroHangTarget: (moves: number, target: number) => string;
   };
   toasts: {
     signedIn: string;
@@ -300,6 +328,13 @@ export interface CopyDictionary {
     lessonMicroCheckSolved: (moveSan: string) => string;
     lessonMicroCheckRetry: (moveSan: string) => string;
     lessonBoardReset: string;
+    sandboxSessionSaved: (score: number, stars: number) => string;
+    sandboxSessionLockedPreview: string;
+    sandboxSessionError: string;
+    sandboxRestarted: string;
+    sandboxHangDetected: (moveSan: string) => string;
+    sandboxGemCollected: (collected: number, total: number) => string;
+    sandboxTimeExpired: string;
     copiedFen: string;
     copiedPgn: string;
     copyFailed: string;
@@ -795,6 +830,66 @@ export const COPY: Record<Lang, CopyDictionary> = {
       practiceReviewLessonBtn: '← Review Lesson',
       practiceOpenSparringBtn: 'Street Sparring →',
       turnToMoveLabel: (turn) => (turn === 'w' ? 'White to move' : 'Black to move'),
+      sandboxBoardAria: 'Phase 1 mini-game sandbox chessboard',
+      sandboxEngineLabels: {
+        standard_8x8: '8×8 Stockfish',
+        kingless_pawns: '8×8 Kingless Pawns',
+        rook_gem_maze: 'Rook Gem Maze',
+        advancing_pawns: 'Scripted Pawn Hunter',
+        queen_vs_pawns: 'Queen vs 8 Pawns',
+        rooks_vs_pawns: '2 Rooks vs 8 Pawns',
+        micro_6x6: '6×6 Micro-Chess',
+        half_board_4x8: '4×8 Half-Board',
+      },
+      sandboxMovesBadge: (played, par, max) => {
+        const parts = [`Moves ${played}`];
+        if (par) {
+          parts.push(`par ${par}`);
+        }
+        if (max) {
+          parts.push(`max ${max}`);
+        }
+        return parts.join(' · ');
+      },
+      sandboxGemsBadge: (collected, total) => `Gems ${collected}/${total}`,
+      sandboxHangsBadge: (count) => `Hangs ${count}`,
+      sandboxBotBadge: (level, elo) => `Lv${level} (${elo})`,
+      sandboxStreakBadge: (current, required) => `Streak ${current}/${required}`,
+      sandboxTimerLabel: (formatted, hasLimit) => (hasLimit ? `Left ${formatted}` : formatted),
+      sandboxBotThinking: 'Opponent thinking…',
+      sandboxYourTurn: 'Your move',
+      sandboxRewindBtn: 'Rewind',
+      sandboxRestartBtn: 'Restart',
+      sandboxPlayAgainBtn: 'Play Again',
+      sandboxNextRunBtn: (nextIndex, required) => `Next Run (${nextIndex}/${required}) →`,
+      sandboxNextModuleBtn: 'Next Module →',
+      sandboxSavingResult: 'Recording run & evaluating gate…',
+      sandboxResultWon: 'Drill Cleared!',
+      sandboxResultLost: 'Drill Missed — Try Again',
+      sandboxResultDraw: 'Draw — Try for a Win',
+      sandboxOutcomeReasons: {
+        in_progress: 'In progress',
+        checkmate: 'Checkmate delivered cleanly!',
+        promotion: 'Pawn promoted safely!',
+        collect_gems: 'All gems collected without hitting a mine!',
+        eliminate_all: 'All opponent targets cleared!',
+        zero_hang_clear: 'Zero-hang survival gauntlet cleared!',
+        stalemate: 'Stalemate — leave the enemy King a legal move until mate.',
+        draw: 'Game ended in a draw.',
+        opponent_promotion: 'An opponent pawn reached the back rank.',
+        player_eliminated: 'Your pieces were captured — protect every move.',
+        player_checkmated: 'Your King was checkmated.',
+        mine_hit: 'Blocked by a hazard mine.',
+        max_moves_exceeded: 'Move limit reached before completing the objective.',
+        time_expired: 'Time limit expired before finishing the drill.',
+      },
+      sandboxScoreSummary: (score, stars) => `Score ${score}/100 · ${'★'.repeat(stars)}${'☆'.repeat(Math.max(0, 3 - stars))}`,
+      sandboxLockedPreviewNote:
+        'Preview run scored locally — clear prior roadmap modules to record official mastery.',
+      sandboxBlunderWarning: (moveSan) =>
+        `Hang alert on ${moveSan}: a valuable piece is undefended. Tap Rewind to fix it.`,
+      sandboxMineBlockedNote: 'Mines (✹) block Rook paths — navigate around them to grab every gem (◆).',
+      sandboxZeroHangTarget: (moves, target) => `Gauntlet ${moves}/${target} moves`,
     },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
@@ -836,6 +931,17 @@ export const COPY: Record<Lang, CopyDictionary> = {
       lessonMicroCheckSolved: (moveSan) => `Micro-check solved with ${moveSan}!`,
       lessonMicroCheckRetry: (moveSan) => `${moveSan} missed the target — check the hint arrow and retry.`,
       lessonBoardReset: 'Lesson board reset to starting position.',
+      sandboxSessionSaved: (score, stars) =>
+        `Drill recorded: ${score}/100 (${stars}★)!`,
+      sandboxSessionLockedPreview:
+        'Preview drill finished — clear prior modules to unlock official recording.',
+      sandboxSessionError: 'Could not submit drill session — retry to save progress.',
+      sandboxRestarted: 'Mini-game reset to starting position.',
+      sandboxHangDetected: (moveSan) =>
+        `Undefended piece after ${moveSan} — tap Rewind or guard it!`,
+      sandboxGemCollected: (collected, total) =>
+        `Gem collected (${collected}/${total})!`,
+      sandboxTimeExpired: 'Drill timer expired — restart to try again.',
       copiedFen: 'FEN copied to clipboard.',
       copiedPgn: 'PGN transcript copied to clipboard.',
       copyFailed: 'Clipboard unavailable in this browser context.',
@@ -1334,6 +1440,66 @@ export const COPY: Record<Lang, CopyDictionary> = {
       practiceReviewLessonBtn: '← Повторити урок',
       practiceOpenSparringBtn: 'Вуличний спаринг →',
       turnToMoveLabel: (turn) => (turn === 'w' ? 'Хід білих' : 'Хід чорних'),
+      sandboxBoardAria: 'Шахова дошка пісочниці міні-гри Етапу 1',
+      sandboxEngineLabels: {
+        standard_8x8: '8×8 Stockfish',
+        kingless_pawns: '8×8 Без королів',
+        rook_gem_maze: 'Лабіринт самоцвітів',
+        advancing_pawns: 'Перехоплення пішаків',
+        queen_vs_pawns: 'Ферзь проти 8 пішаків',
+        rooks_vs_pawns: '2 Тури проти 8 пішаків',
+        micro_6x6: '6×6 Мікро-шахи',
+        half_board_4x8: '4×8 Півдошки',
+      },
+      sandboxMovesBadge: (played, par, max) => {
+        const parts = [`Ходи ${played}`];
+        if (par) {
+          parts.push(`пар ${par}`);
+        }
+        if (max) {
+          parts.push(`макс ${max}`);
+        }
+        return parts.join(' · ');
+      },
+      sandboxGemsBadge: (collected, total) => `Самоцвіти ${collected}/${total}`,
+      sandboxHangsBadge: (count) => `Зівки ${count}`,
+      sandboxBotBadge: (level, elo) => `Lv${level} (${elo})`,
+      sandboxStreakBadge: (current, required) => `Серія ${current}/${required}`,
+      sandboxTimerLabel: (formatted, hasLimit) => (hasLimit ? `Лиш. ${formatted}` : formatted),
+      sandboxBotThinking: 'Суперник думає…',
+      sandboxYourTurn: 'Ваш хід',
+      sandboxRewindBtn: 'Назад',
+      sandboxRestartBtn: 'Спочатку',
+      sandboxPlayAgainBtn: 'Грати знову',
+      sandboxNextRunBtn: (nextIndex, required) => `Наступна партія (${nextIndex}/${required}) →`,
+      sandboxNextModuleBtn: 'Наступний модуль →',
+      sandboxSavingResult: 'Збереження результату та перевірка умов…',
+      sandboxResultWon: 'Вправу пройдено!',
+      sandboxResultLost: 'Спробуйте ще раз',
+      sandboxResultDraw: 'Нічия — спробуйте виграти',
+      sandboxOutcomeReasons: {
+        in_progress: 'У процесі',
+        checkmate: 'Чистий мат!',
+        promotion: 'Пішака успішно проведено!',
+        collect_gems: 'Усі самоцвіти зібрано без жодної міни!',
+        eliminate_all: 'Усі цілі суперника захоплено!',
+        zero_hang_clear: 'Серію без зівків успішно пройдено!',
+        stalemate: 'Пат — залишайте королю хід до самого мату.',
+        draw: 'Партія завершилася внічию.',
+        opponent_promotion: 'Пішак суперника дійшов до останньої лінії.',
+        player_eliminated: 'Ваші фігури втрачено — захищайте кожен хід.',
+        player_checkmated: 'Вашому королю поставили мат.',
+        mine_hit: 'Шлях перекрито міною.',
+        max_moves_exceeded: 'Перевищено ліміт ходів для цієї вправи.',
+        time_expired: 'Час на виконання вправи вичерпано.',
+      },
+      sandboxScoreSummary: (score, stars) => `Бали ${score}/100 · ${'★'.repeat(stars)}${'☆'.repeat(Math.max(0, 3 - stars))}`,
+      sandboxLockedPreviewNote:
+        'Тренувальний перегляд оцінено локально — пройдіть попередні модулі для офіційного заліку.',
+      sandboxBlunderWarning: (moveSan) =>
+        `Увага на ході ${moveSan}: цінна фігура без захисту. Натисніть «Назад».`,
+      sandboxMineBlockedNote: 'Міни (✹) блокують шлях тури — обходьте їх, щоб зібрати всі самоцвіти (◆).',
+      sandboxZeroHangTarget: (moves, target) => `Гантлет ${moves}/${target} ходів`,
     },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
@@ -1376,6 +1542,17 @@ export const COPY: Record<Lang, CopyDictionary> = {
       lessonMicroCheckRetry: (moveSan) =>
         `Хід ${moveSan} не збігається з ціллю — перегляньте стрілку підказки та спробуйте ще.`,
       lessonBoardReset: 'Навчальну дошку скинуто до початкової позиції.',
+      sandboxSessionSaved: (score, stars) =>
+        `Результат збережено: ${score}/100 (${stars}★)!`,
+      sandboxSessionLockedPreview:
+        'Перегляд завершено — відкрийте попередні модулі для офіційного збереження.',
+      sandboxSessionError: 'Не вдалося зберегти результат вправи — спробуйте ще раз.',
+      sandboxRestarted: 'Міні-гру скинуто до початкової позиції.',
+      sandboxHangDetected: (moveSan) =>
+        `Незахищена фігура після ${moveSan} — натисніть «Назад» або прикрийте її!`,
+      sandboxGemCollected: (collected, total) =>
+        `Самоцвіт зібрано (${collected}/${total})!`,
+      sandboxTimeExpired: 'Час вичерпано — почніть вправу спочатку.',
       copiedFen: 'FEN скопійовано у буфер обміну.',
       copiedPgn: 'PGN-транскрипт скопійовано у буфер обміну.',
       copyFailed: 'Буфер обміну недоступний у цьому браузері.',

@@ -4,6 +4,7 @@ import type { EtudeId, SparringLevel } from './routes';
 export type Lang = 'en' | 'uk';
 export type Persona = 'academy' | 'hustler';
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
+export type BotLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export type CoachActor = 'player' | 'ai';
 export type CoachTrigger =
@@ -385,17 +386,141 @@ export interface LessonBlock {
   microCheck: LessonMicroCheck | null;
 }
 
-export interface CurriculumExerciseSummary {
+export type VariantEngineType =
+  | 'standard_8x8'
+  | 'kingless_pawns'
+  | 'rook_gem_maze'
+  | 'advancing_pawns'
+  | 'queen_vs_pawns'
+  | 'rooks_vs_pawns'
+  | 'micro_6x6'
+  | 'half_board_4x8';
+
+export type SandboxWinCondition =
+  | 'checkmate'
+  | 'promotion'
+  | 'collect_gems'
+  | 'eliminate_all'
+  | 'survive_moves'
+  | 'zero_hang_win';
+
+export interface BoardDimensions {
+  files: number;
+  ranks: number;
+}
+
+export interface SandboxConfig {
+  engineType: VariantEngineType;
+  boardDimensions: BoardDimensions;
+  botLevel: BotLevel;
+  winCondition: SandboxWinCondition;
+  parMoves?: number | null;
+  maxMovesLimit?: number | null;
+  boardMask: string[];
+  gemSquares: string[];
+  mineSquares: string[];
+  scriptedOpponentMoves: string[];
+}
+
+export interface Phase1ExerciseSpec {
   exerciseId: string;
   moduleId: string;
-  phaseId: string;
-  mode: ExerciseMode;
-  initialFen: string;
+  phaseId: 'phase_1';
+  mode: 'SANDBOX_DRILL';
+  fen: string;
   playerColor: 'w' | 'b';
-  prompt?: LocalizedText;
-  rating?: number | null;
+  themeTags: string[];
+  ratingBand: number;
+  prompt: LocalizedText;
+  sandboxConfig: SandboxConfig;
+}
+
+export interface PuzzleSolutionTree {
+  uciMoves: string[];
+  altWinningMoves: string[];
+  maxPoints: number;
+  remedialModuleId?: string | null;
+}
+
+export interface Phase2ExerciseSpec {
+  exerciseId: string;
+  moduleId: string;
+  phaseId: 'phase_2';
+  mode: 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
+  source: 'lichess_cc0' | 'jodachess_original';
+  sourcePuzzleId?: string | null;
+  fen: string;
+  playerColor: 'w' | 'b';
+  themeTags: string[];
+  ratingBand: number;
+  prompt: LocalizedText;
+  hintText?: LocalizedText | null;
   timeLimitSec?: number | null;
-  themes?: string[];
+  solutionTree: PuzzleSolutionTree;
+}
+
+export type CurriculumExerciseItem = Phase1ExerciseSpec | Phase2ExerciseSpec;
+
+export function isPhase1SandboxExercise(
+  exercise: CurriculumExerciseItem,
+): exercise is Phase1ExerciseSpec {
+  return exercise.mode === 'SANDBOX_DRILL' && 'sandboxConfig' in exercise;
+}
+
+export interface UserExerciseState {
+  uid: string;
+  exerciseId: string;
+  moduleId: string;
+  attemptsCount: number;
+  solvedCount: number;
+  blunderCount: number;
+  avgSolveTimeMs: number;
+  streakCount: number;
+  inMistakeVault: boolean;
+  lastAttemptAt: string;
+  nextReviewAt?: string | null;
+}
+
+export interface CurriculumExerciseAttempt {
+  exerciseId: string;
+  solved: boolean;
+  mistakesCount: number;
+  hintsUsed: number;
+  solveTimeMs: number;
+  timedOut: boolean;
+  blundered: boolean;
+  flaggedForVault?: boolean;
+  pointsEarned?: number | null;
+  maxPoints?: number | null;
+  movesPlayed?: number | null;
+  parMoves?: number | null;
+}
+
+export interface CurriculumSessionCreateRequest {
+  sessionId: string;
+  moduleId: string;
+  attempts: CurriculumExerciseAttempt[];
+  durationSec: number;
+  hintsUsed?: number | null;
+  completedLesson?: boolean;
+}
+
+export interface CurriculumSessionResponse {
+  sessionId: string;
+  moduleId: string;
+  phaseId: string;
+  idempotentReplay: boolean;
+  score100: number;
+  stars: number;
+  accuracyPct: number;
+  passedGate: boolean;
+  gateReason: string;
+  progress: UserModuleProgress;
+  unlockedModuleIds: string[];
+  unlockedPhaseIds: string[];
+  mistakeVaultUpdated: UserExerciseState[];
+  remedialModuleIds: string[];
+  recordedAt: string;
 }
 
 export interface CurriculumModuleDetailResponse {
@@ -404,6 +529,6 @@ export interface CurriculumModuleDetailResponse {
   module: ModuleSpec;
   progress: UserModuleProgress;
   lessons: LessonBlock[];
-  exercises: CurriculumExerciseSummary[];
+  exercises: CurriculumExerciseItem[];
   mistakeVaultExerciseIds: string[];
 }

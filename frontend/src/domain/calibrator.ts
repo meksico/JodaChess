@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import type { ChessEnginePort } from '../ports/chessEnginePort';
-import type { SparringLevel } from '../shared/routes';
+import type { BotLevel } from '../shared/types';
 import type {
   ArrowHint,
   EngineAnalysisResult,
@@ -20,7 +20,7 @@ export const VALUABLE_HANGING_MIN_VALUE = 3;
 export type BlunderReason = 'cp_drop' | 'hanging_piece' | 'allows_mate_in_1';
 
 export interface CalibratorProfile {
-  level: SparringLevel;
+  level: BotLevel;
   skillLevel: number;
   depth: number;
   multiPv: number;
@@ -28,7 +28,18 @@ export interface CalibratorProfile {
   filterSelfMateIn1: boolean;
 }
 
-export const CALIBRATOR_PROFILES: Record<SparringLevel, CalibratorProfile> = {
+export const BOT_LEVEL_ELO_LABELS: Record<BotLevel, string> = {
+  1: '~600',
+  2: '~800',
+  3: '~1000',
+  4: '~1200',
+  5: '~1500',
+  6: '~2000',
+  7: '~1650',
+  8: '~2400+',
+};
+
+export const CALIBRATOR_PROFILES: Record<BotLevel, CalibratorProfile> = {
   1: {
     level: 1,
     skillLevel: 0,
@@ -53,6 +64,46 @@ export const CALIBRATOR_PROFILES: Record<SparringLevel, CalibratorProfile> = {
     weights: [0.8, 0.2],
     filterSelfMateIn1: false,
   },
+  4: {
+    level: 4,
+    skillLevel: 9,
+    depth: 8,
+    multiPv: 2,
+    weights: [0.88, 0.12],
+    filterSelfMateIn1: false,
+  },
+  5: {
+    level: 5,
+    skillLevel: 12,
+    depth: 10,
+    multiPv: 1,
+    weights: [1.0],
+    filterSelfMateIn1: false,
+  },
+  6: {
+    level: 6,
+    skillLevel: 16,
+    depth: 12,
+    multiPv: 1,
+    weights: [1.0],
+    filterSelfMateIn1: false,
+  },
+  7: {
+    level: 7,
+    skillLevel: 14,
+    depth: 10,
+    multiPv: 1,
+    weights: [1.0],
+    filterSelfMateIn1: false,
+  },
+  8: {
+    level: 8,
+    skillLevel: 20,
+    depth: 14,
+    multiPv: 1,
+    weights: [1.0],
+    filterSelfMateIn1: false,
+  },
 };
 
 export interface CalibratedMoveSelection {
@@ -61,7 +112,7 @@ export interface CalibratedMoveSelection {
   selectedLine: EnginePvLine | null;
   selectedIndex: number;
   filteredSelfMateCount: number;
-  level: SparringLevel;
+  level: BotLevel;
   profile: CalibratorProfile;
 }
 
@@ -82,7 +133,7 @@ export interface BlunderEvaluation {
   arrows: ArrowHint[];
 }
 
-export function getCalibratorProfile(level: SparringLevel): CalibratorProfile {
+export function getCalibratorProfile(level: BotLevel): CalibratorProfile {
   return CALIBRATOR_PROFILES[level];
 }
 
@@ -124,7 +175,7 @@ export function allowsImmediateOpponentMateIn1(
 export function pickCalibratedCandidate(
   fen: string,
   lines: readonly EnginePvLine[],
-  level: SparringLevel,
+  level: BotLevel,
   rng: () => number = Math.random,
 ): CalibratedMoveSelection | null {
   const profile = getCalibratorProfile(level);
@@ -220,7 +271,7 @@ export function pickCalibratedCandidate(
 export async function selectCalibratedEngineMove(
   engine: ChessEnginePort,
   fen: string,
-  level: SparringLevel,
+  level: BotLevel,
   rng: () => number = Math.random,
 ): Promise<CalibratedMoveSelection | null> {
   const chess = new Chess(fen);

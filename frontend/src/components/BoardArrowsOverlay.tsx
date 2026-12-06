@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import {
   ARROW_COLOR_HEX,
   computeArrowGeometry,
+  FILES,
+  RANKS,
 } from '../domain/boardGeometry';
 import type { ArrowColor, ArrowHint } from '../domain/chessTypes';
 import { ANCHORS } from '../shared/anchors';
@@ -9,6 +11,8 @@ import { ANCHORS } from '../shared/anchors';
 interface BoardArrowsOverlayProps {
   arrows: readonly ArrowHint[];
   id?: string;
+  visibleFiles?: readonly string[];
+  visibleRanks?: readonly number[];
 }
 
 const ARROW_COLORS: readonly ArrowColor[] = ['green', 'amber', 'red', 'blue'];
@@ -16,13 +20,15 @@ const ARROW_COLORS: readonly ArrowColor[] = ['green', 'amber', 'red', 'blue'];
 export function BoardArrowsOverlay({
   arrows,
   id = ANCHORS.playArenaArrows,
+  visibleFiles = FILES,
+  visibleRanks = RANKS,
 }: BoardArrowsOverlayProps) {
   const renderedArrows = useMemo(
     () =>
       arrows
-        .map((arrow) => computeArrowGeometry(arrow))
+        .map((arrow) => computeArrowGeometry(arrow, visibleFiles, visibleRanks))
         .filter((geom): geom is NonNullable<typeof geom> => geom !== null),
-    [arrows],
+    [arrows, visibleFiles, visibleRanks],
   );
 
   if (renderedArrows.length === 0) {
