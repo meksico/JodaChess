@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultAuthAdapter } from './adapters/firebaseAuthAdapter';
 import { defaultApiAdapter } from './adapters/httpApiAdapter';
 import { AdminFeedbackShell } from './components/AdminFeedbackShell';
+import { LessonCardRunner } from './components/LessonCardRunner';
 import { PlayArenaShell } from './components/PlayArenaShell';
 import { PortraitGuard } from './components/PortraitGuard';
+import { RoadmapView } from './components/RoadmapView';
 import { ScorecardViewShell } from './components/ScorecardViewShell';
 import { SignInView } from './components/SignInView';
 import { ToastBanner } from './components/ToastBanner';
@@ -21,6 +23,7 @@ import type { ChessEnginePort } from './ports/chessEnginePort';
 import { COPY } from './shared/i18n';
 import {
   DEFAULT_PLAY_ROUTE,
+  DEFAULT_ROADMAP_ROUTE,
   type AppRoute,
   type EtudeId,
   type RouteNoticeKey,
@@ -259,6 +262,11 @@ export function App({
     navigate(DEFAULT_PLAY_ROUTE, { replace: true });
   }, [lang, navigate, showToast]);
 
+  const handleMissingModule = useCallback(() => {
+    showToast(COPY[langRef.current].toasts.routeNotices.missingModule, 'warning');
+    navigate(DEFAULT_ROADMAP_ROUTE, { replace: true });
+  }, [navigate, showToast]);
+
   const handlePulseSaved = () => {
     showToast(t.toasts.pulseSubmitted, 'success');
     navigate(DEFAULT_PLAY_ROUTE);
@@ -330,6 +338,34 @@ export function App({
           onMissingGame={handleMissingGame}
           onPulseSaved={handlePulseSaved}
           onPulseError={handlePulseError}
+        />
+      ) : route.name === 'roadmap' ? (
+        <RoadmapView
+          t={t}
+          lang={lang}
+          selectedPhase={route.phase}
+          api={api}
+          onSelectPhase={(phase) => navigate({ name: 'roadmap', phase })}
+          onOpenModule={(moduleId, tab = 'lesson') =>
+            navigate({ name: 'learn', moduleId, tab })
+          }
+          onToggleLang={handleToggleLang}
+          onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
+        />
+      ) : route.name === 'learn' ? (
+        <LessonCardRunner
+          t={t}
+          lang={lang}
+          moduleId={route.moduleId}
+          tab={route.tab}
+          visualAids={visualAids}
+          api={api}
+          onChangeTab={(tab) => navigate({ name: 'learn', moduleId: route.moduleId, tab })}
+          onToggleLang={handleToggleLang}
+          onBackToRoadmap={(phase = 'phase_1') => navigate({ name: 'roadmap', phase })}
+          onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
+          onMissingModule={handleMissingModule}
+          onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />
       ) : (
         <AdminFeedbackShell

@@ -19,6 +19,7 @@ interface ArenaHudBarProps {
   onCloseAids: () => void;
   onScenarioChange: (value: string) => void;
   onToggleVisualAid: (key: keyof VisualAidsState) => void;
+  onOpenRoadmap?: () => void;
 }
 
 export function ArenaHudBar({
@@ -33,6 +34,7 @@ export function ArenaHudBar({
   onCloseAids,
   onScenarioChange,
   onToggleVisualAid,
+  onOpenRoadmap,
 }: ArenaHudBarProps) {
   const aidsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const aidsPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -64,7 +66,7 @@ export function ArenaHudBar({
           aria-label={t.scenarioAria}
           value={currentScenarioValue}
           onChange={(event) => onScenarioChange(event.target.value)}
-          className="min-h-[30px] max-w-[40%] sm:max-w-[44%] min-w-0 truncate rounded-lg border border-slate-700 bg-slate-800 px-1.5 text-[11px] font-semibold text-slate-100"
+          className="min-h-[30px] max-w-[35%] sm:max-w-[40%] min-w-0 truncate rounded-lg border border-slate-700 bg-slate-800 px-1.5 text-[11px] font-semibold text-slate-100"
         >
           <option value="sparring">{t.sparringOption}</option>
           {ETUDE_IDS.map((etudeId) => (
@@ -101,18 +103,31 @@ export function ArenaHudBar({
           )}
         </div>
 
-        <button
-          ref={aidsTriggerRef}
-          type="button"
-          onClick={onToggleAids}
-          aria-expanded={aidsOpen}
-          aria-controls={ANCHORS.visualAidsPopover}
-          aria-label={t.visualAidsSettings}
-          className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 text-[11px] font-bold text-slate-100 hover:bg-slate-700"
-        >
-          <span aria-hidden="true">👁</span>
-          <span className="hidden sm:inline">{t.aidsBtn}</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          {onOpenRoadmap && (
+            <button
+              type="button"
+              onClick={onOpenRoadmap}
+              aria-label={t.openRoadmapAria}
+              className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg border border-sky-500/50 bg-sky-500/15 px-1.5 text-[11px] font-bold text-sky-100 hover:bg-sky-500/25"
+            >
+              <span aria-hidden="true">🗺️</span>
+              <span className="hidden md:inline">{t.roadmapBtnShort}</span>
+            </button>
+          )}
+          <button
+            ref={aidsTriggerRef}
+            type="button"
+            onClick={onToggleAids}
+            aria-expanded={aidsOpen}
+            aria-controls={ANCHORS.visualAidsPopover}
+            aria-label={t.visualAidsSettings}
+            className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 text-[11px] font-bold text-slate-100 hover:bg-slate-700"
+          >
+            <span aria-hidden="true">👁</span>
+            <span className="hidden sm:inline">{t.aidsBtn}</span>
+          </button>
+        </div>
       </header>
 
       {aidsOpen && (

@@ -98,6 +98,8 @@ function createStubApi(overrides: Partial<ApiPort> = {}): ApiPort {
     requestCoachComment: vi.fn(),
     submitFeedbackReaction: vi.fn(),
     submitFeedbackPulse: vi.fn(),
+    getCurriculumPhases: vi.fn(),
+    getCurriculumModule: vi.fn(),
     ...overrides,
   };
 }

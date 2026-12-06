@@ -1,0 +1,795 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BOARD_COORDS, PIECE_GLYPHS } from '../domain/boardGeometry';
+import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
+import {
+  applyLessonMove,
+  getLessonLegalTargets,
+  getLessonPieceValue,
+  parseLessonFen,
+} from '../domain/lessonBoard';
+import {
+  parseLessonMarkdown,
+  type MarkdownInlineRun,
+} from '../domain/lessonMarkdown';
+import type { ApiPort } from '../ports/apiPort';
+import { ANCHORS } from '../shared/anchors';
+import type { CopyDictionary } from '../shared/i18n';
+import type { LearnTab, PhaseId } from '../shared/routes';
+import type {
+  CurriculumModuleDetailResponse,
+  Lang,
+  LessonBlock,
+  ToastTone,
+  VisualAidsState,
+} from '../shared/types';
+import { BoardArrowsOverlay } from './BoardArrowsOverlay';
+
+export interface LessonCardRunnerProps {
+  t: CopyDictionary;
+  lang: Lang;
+  moduleId: string;
+  tab: LearnTab;
+  visualAids: VisualAidsState;
+  api: ApiPort;
+  onChangeTab: (tab: LearnTab) => void;
+  onToggleLang: () => void;
+  onBackToRoadmap: (phase?: PhaseId) => void;
+  onBackToBoard: () => void;
+  onMissingModule: () => void;
+  onNotify: (message: string, tone?: ToastTone) => void;
+}
+
+type MicroCheckStatus = 'idle' | 'retry' | 'solved';
+
+const EMPTY_BOARD_FEN = '8/8/8/8/8/8/8/8 w - - 0 1';
+
+function renderInlineRuns(runs: readonly MarkdownInlineRun[]) {
+  return runs.map((run, idx) => {
+    const key = `${run.type}-${idx}`;
+    if (run.type === 'bold') {
+      return (
+        <strong key={key} className="font-extrabold text-slate-50">
+          {run.text}
+        </strong>
+      );
+    }
+    if (run.type === 'italic') {
+      return (
+        <em key={key} className="italic text-slate-200">
+          {run.text}
+        </em>
+      );
+    }
+    if (run.type === 'code') {
+      return (
+        <code
+          key={key}
+          className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[10px] text-sky-200"
+        >
+          {run.text}
+        </code>
+      );
+    }
+    return <span key={key}>{run.text}</span>;
+  });
+}
+
+function LessonMarkdownBody({ markdown }: { markdown: string }) {
+  const blocks = useMemo(() => parseLessonMarkdown(markdown), [markdown]);
+  return (
+    <div className="flex flex-col gap-1.5 text-[11px] leading-relaxed text-slate-200">
+      {blocks.map((block, idx) => {
+        if (block.type === 'heading') {
+          return (
+            <h4 key={`h-${idx}`} className="text-xs font-extrabold text-slate-50">
+              {renderInlineRuns(block.runs)}
+            </h4>
+          );
+        }
+        if (block.type === 'list') {
+          return (
+            <ul key={`ul-${idx}`} className="list-disc space-y-1 pl-4">
+              {block.items.map((itemRuns, itemIdx) => (
+                <li key={`li-${itemIdx}`}>{renderInlineRuns(itemRuns)}</li>
+              ))}
+            </ul>
+          );
+        }
+        return <p key={`p-${idx}`}>{renderInlineRuns(block.runs)}</p>;
+      })}
+    </div>
+  );
+}
+
+function buildHintArrowFromUci(uci: string | undefined): ArrowHint | null {
+  if (!uci || uci.length < 4) {
+    return null;
+  }
+  return {
+    from: uci.slice(0, 2),
+    to: uci.slice(2, 4),
+    color: 'green',
+  };
+}
+
+export function LessonCardRunner({
+  t,
+  lang,
+  moduleId,
+  tab,
+  visualAids,
+  api,
+  onChangeTab,
+  onToggleLang,
+  onBackToRoadmap,
+  onBackToBoard,
+  onMissingModule,
+  onNotify,
+}: LessonCardRunnerProps) {
+  const [detail, setDetail] = useState<CurriculumModuleDetailResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [lessonIndex, setLessonIndex] = useState<number>(0);
+  const [boardFen, setBoardFen] = useState<string>(EMPTY_BOARD_FEN);
+  const [selectedSquare, setSelectedSquare] = useState<SquareCoord | null>(null);
+  const [lastMove, setLastMove] = useState<{ from: SquareCoord; to: SquareCoord } | null>(null);
+  const [microStatus, setMicroStatus] = useState<MicroCheckStatus>('idle');
+  const [lastWrongSan, setLastWrongSan] = useState<string | null>(null);
+  const [hintRevealed, setHintRevealed] = useState<boolean>(false);
+  const onMissingModuleRef = useRef(onMissingModule);
+  onMissingModuleRef.current = onMissingModule;
+
+  const activeLesson: LessonBlock | null = useMemo(() => {
+    if (!detail || detail.lessons.length === 0) {
+      return null;
+    }
+    return detail.lessons[Math.min(lessonIndex, detail.lessons.length - 1)] ?? null;
+  }, [detail, lessonIndex]);
+
+  const resetLessonBoardState = useCallback((lesson: LessonBlock | null) => {
+    setBoardFen(lesson?.boardState.initialFen ?? EMPTY_BOARD_FEN);
+    setSelectedSquare(null);
+    setLastMove(null);
+    setMicroStatus('idle');
+    setLastWrongSan(null);
+    setHintRevealed(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLessonIndex(0);
+    void api
+      .getCurriculumModule(moduleId)
+      .then((loaded) => {
+        if (!active) {
+          return;
+        }
+        if (loaded === null) {
+          onMissingModuleRef.current();
+          return;
+        }
+        setDetail(loaded);
+        resetLessonBoardState(loaded.lessons[0] ?? null);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) {
+          return;
+        }
+        onMissingModuleRef.current();
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [api, moduleId, resetLessonBoardState]);
+
+  useEffect(() => {
+    if (activeLesson) {
+      resetLessonBoardState(activeLesson);
+    }
+  }, [activeLesson, resetLessonBoardState]);
+
+  useEffect(() => {
+    if (!selectedSquare) {
+      return undefined;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedSquare(null);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedSquare]);
+
+  const parsedBoard = useMemo(() => parseLessonFen(boardFen), [boardFen]);
+
+  const legalTargets = useMemo(
+    () => (selectedSquare ? getLessonLegalTargets(boardFen, selectedSquare) : []),
+    [boardFen, selectedSquare],
+  );
+  const legalTargetSet = useMemo(() => new Set(legalTargets), [legalTargets]);
+
+  const highlightSet = useMemo(
+    () => new Set(activeLesson?.boardState.highlights ?? []),
+    [activeLesson],
+  );
+
+  const activeArrows: ArrowHint[] = useMemo(() => {
+    const baseArrows: ArrowHint[] = [...(activeLesson?.boardState.arrows ?? [])];
+    if (
+      (hintRevealed || microStatus === 'retry') &&
+      activeLesson?.microCheck &&
+      activeLesson.microCheck.validUciMoves.length > 0
+    ) {
+      const hintArrow = buildHintArrowFromUci(activeLesson.microCheck.validUciMoves[0]);
+      if (
+        hintArrow &&
+        !baseArrows.some((item) => item.from === hintArrow.from && item.to === hintArrow.to)
+      ) {
+        baseArrows.push(hintArrow);
+      }
+    }
+    return baseArrows;
+  }, [activeLesson, hintRevealed, microStatus]);
+
+  const handleTapSquare = (square: SquareCoord) => {
+    if (!activeLesson) {
+      return;
+    }
+    if (microStatus === 'solved' && activeLesson.microCheck) {
+      return;
+    }
+
+    const tappedPiece = parsedBoard.pieces[square];
+
+    if (selectedSquare && legalTargetSet.has(square)) {
+      const validMoves = activeLesson.microCheck?.validUciMoves ?? [];
+      const outcome = applyLessonMove(boardFen, selectedSquare, square, validMoves);
+      if (!outcome) {
+        setSelectedSquare(null);
+        return;
+      }
+
+      if (activeLesson.microCheck) {
+        if (outcome.matchedValidMove) {
+          setBoardFen(outcome.nextFen);
+          setLastMove({ from: selectedSquare, to: square });
+          setSelectedSquare(null);
+          setMicroStatus('solved');
+          setLastWrongSan(null);
+          onNotify(t.toasts.lessonMicroCheckSolved(outcome.san), 'success');
+        } else {
+          setSelectedSquare(null);
+          setMicroStatus('retry');
+          setLastWrongSan(outcome.san);
+          setHintRevealed(true);
+          onNotify(t.toasts.lessonMicroCheckRetry(outcome.san), 'warning');
+        }
+        return;
+      }
+
+      setBoardFen(outcome.nextFen);
+      setLastMove({ from: selectedSquare, to: square });
+      setSelectedSquare(null);
+      return;
+    }
+
+    if (selectedSquare === square) {
+      setSelectedSquare(null);
+      return;
+    }
+
+    if (tappedPiece && tappedPiece.color === parsedBoard.turn) {
+      setSelectedSquare(square);
+      return;
+    }
+
+    setSelectedSquare(null);
+  };
+
+  const handleResetBoard = () => {
+    resetLessonBoardState(activeLesson);
+    onNotify(t.toasts.lessonBoardReset, 'info');
+  };
+
+  const c = t.curriculum;
+
+  if (loading || !detail) {
+    return (
+      <main
+        id={ANCHORS.learnArena}
+        aria-label={c.learnArenaAria}
+        className="flex h-[100dvh] w-full items-center justify-center bg-slate-950 p-4 text-xs font-semibold text-slate-300"
+      >
+        {c.learnLoading}
+      </main>
+    );
+  }
+
+  const { module: mod, phase, progress, lessons, exercises, mistakeVaultExerciseIds } = detail;
+  const totalLessons = lessons.length;
+
+  return (
+    <main
+      id={ANCHORS.learnArena}
+      aria-label={c.learnArenaAria}
+      className="flex h-[100dvh] w-full flex-row overflow-hidden bg-slate-950 text-slate-100"
+    >
+      <section className="flex h-full w-[min(50%,100dvh)] min-w-0 shrink-0 flex-col gap-1 border-r border-slate-800 p-1.5">
+        <header className="compact-arena-hud flex h-[34px] shrink-0 min-w-0 items-center justify-between gap-1">
+          <button
+            type="button"
+            onClick={() => onBackToRoadmap(phase.phaseId)}
+            className="min-h-[28px] shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-2 text-[10px] font-bold text-slate-100 hover:bg-slate-700"
+          >
+            {c.learnBackRoadmap}
+          </button>
+
+          <div className="flex min-w-0 items-center gap-1 rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+            <span className="truncate">{mod.code}</span>
+            <span className="hidden text-slate-400 sm:inline">·</span>
+            <span className="hidden truncate text-slate-300 sm:inline">
+              {c.turnToMoveLabel(parsedBoard.turn)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetBoard}
+            className="min-h-[28px] shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-2 text-[10px] font-bold text-slate-100 hover:bg-slate-700"
+          >
+            {c.learnResetBoard}
+          </button>
+        </header>
+
+        <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
+          <div
+            id={ANCHORS.learnArenaBoard}
+            role="grid"
+            aria-label={c.learnBoardAria}
+            className="relative grid aspect-square h-full max-h-full max-w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-md border-2 border-slate-700 select-none"
+          >
+            {BOARD_COORDS.map((coord, index) => {
+              const row = Math.floor(index / 8);
+              const col = index % 8;
+              const isLight = (row + col) % 2 === 0;
+              const piece = parsedBoard.pieces[coord];
+              const glyphKey = piece
+                ? piece.color === 'w'
+                  ? piece.type.toUpperCase()
+                  : piece.type
+                : null;
+              const glyph = glyphKey ? PIECE_GLYPHS[glyphKey] ?? null : null;
+              const pieceValue = piece ? getLessonPieceValue(piece.type) : 0;
+
+              const isSelected = selectedSquare === coord;
+              const isLegalTarget = legalTargetSet.has(coord);
+              const isHighlighted = highlightSet.has(coord);
+              const isLastMove =
+                lastMove !== null && (lastMove.from === coord || lastMove.to === coord);
+
+              let ringClass = '';
+              if (isSelected) {
+                ringClass = 'ring-2 ring-inset ring-sky-400';
+              } else if (isLastMove) {
+                ringClass = 'square-last-move';
+              } else if (isHighlighted) {
+                ringClass = 'ring-2 ring-inset ring-emerald-400/90';
+              }
+
+              const coordTextColor = isLight ? 'text-slate-700/75' : 'text-slate-950/70';
+
+              return (
+                <button
+                  key={coord}
+                  type="button"
+                  aria-label={coord}
+                  aria-pressed={isSelected}
+                  data-piece={glyphKey ?? undefined}
+                  data-legal-target={isLegalTarget ? 'true' : undefined}
+                  data-lesson-highlight={isHighlighted ? 'true' : undefined}
+                  data-last-move={isLastMove ? 'true' : undefined}
+                  onClick={() => handleTapSquare(coord)}
+                  className={`relative flex h-full w-full items-center justify-center overflow-hidden text-[clamp(14px,4.4vh,34px)] leading-none ${
+                    isLight ? 'bg-[#e8dcc4] text-slate-900' : 'bg-[#7d9468] text-slate-950'
+                  } ${ringClass}`}
+                >
+                  {col === 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-0.5 left-0.5 z-0 text-[7px] leading-none font-bold ${coordTextColor}`}
+                    >
+                      {coord[1]}
+                    </span>
+                  )}
+                  {row === 7 && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute right-0.5 bottom-0.5 z-0 text-[7px] leading-none font-bold ${coordTextColor}`}
+                    >
+                      {coord[0]}
+                    </span>
+                  )}
+                  {glyph && (
+                    <span
+                      aria-hidden="true"
+                      className={`relative z-10 ${
+                        piece?.color === 'w'
+                          ? 'text-white drop-shadow-[0_1px_1px_rgba(15,23,42,0.95)]'
+                          : 'text-slate-950'
+                      }`}
+                    >
+                      {glyph}
+                    </span>
+                  )}
+                  {isLegalTarget && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute z-10 rounded-full ${
+                        glyph
+                          ? 'inset-1 border-2 border-sky-400/85'
+                          : 'h-2.5 w-2.5 bg-sky-500/75'
+                      }`}
+                    />
+                  )}
+                  {visualAids.values && pieceValue > 0 && (
+                    <span
+                      aria-hidden="true"
+                      data-piece-value={pieceValue}
+                      className="pointer-events-none absolute top-0.5 right-0.5 z-10 rounded bg-slate-950/85 px-0.5 text-[8px] leading-tight font-extrabold text-slate-50 sm:text-[9px]"
+                    >
+                      {pieceValue}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {visualAids.arrows && (
+              <BoardArrowsOverlay id={ANCHORS.learnArenaArrows} arrows={activeArrows} />
+            )}
+          </div>
+        </div>
+      </section>
+
+      <aside className="flex h-full min-w-0 flex-1 flex-col bg-slate-900">
+        <header className="compact-coach-header flex h-[36px] shrink-0 items-center justify-between gap-1 border-b border-slate-700/60 bg-slate-800 px-2">
+          <div
+            role="tablist"
+            aria-label={c.learnTabsAria}
+            className="flex min-w-0 items-center gap-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'lesson'}
+              aria-controls={ANCHORS.learnArenaLesson}
+              onClick={() => onChangeTab('lesson')}
+              className={`min-h-[26px] rounded-md border px-2 text-[10px] font-bold ${
+                tab === 'lesson'
+                  ? 'border-sky-400 bg-sky-500/20 text-sky-100'
+                  : 'border-slate-600 bg-slate-700 text-slate-300 hover:bg-slate-600'
+              }`}
+            >
+              {c.learnTabLesson}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'practice'}
+              aria-controls={ANCHORS.learnArenaPractice}
+              onClick={() => onChangeTab('practice')}
+              className={`min-h-[26px] rounded-md border px-2 text-[10px] font-bold ${
+                tab === 'practice'
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
+                  : 'border-slate-600 bg-slate-700 text-slate-300 hover:bg-slate-600'
+              }`}
+            >
+              {c.learnTabPractice}
+            </button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={onToggleLang}
+              aria-label={t.switchLangAria}
+              className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-1.5 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
+            >
+              {lang.toUpperCase()}
+            </button>
+            <button
+              type="button"
+              onClick={onBackToBoard}
+              className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-2 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
+            >
+              {t.backBoard}
+            </button>
+          </div>
+        </header>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-sky-500/25 bg-sky-500/10 px-2 py-1 text-[10px]">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-extrabold text-slate-100">{mod.title[lang]}</span>
+            <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-bold text-slate-300">
+              {c.tierLabel(mod.tierCode)}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span
+              aria-label={c.starsAria(progress.stars)}
+              className="font-bold text-amber-400"
+            >
+              {'★'.repeat(progress.stars)}
+              {'☆'.repeat(Math.max(0, 3 - progress.stars))}
+            </span>
+            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-bold text-slate-200">
+              {mod.playableInRelease === 'v0.3.0'
+                ? c.comingInV030
+                : c.statusLabels[progress.status]}
+            </span>
+          </div>
+        </div>
+
+        {tab === 'lesson' ? (
+          <div
+            id={ANCHORS.learnArenaLesson}
+            role="tabpanel"
+            aria-label={c.learnTabLesson}
+            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2"
+          >
+            {!activeLesson ? (
+              <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3">
+                <h2 className="text-xs font-extrabold text-amber-200">
+                  {c.learnNoLessonsV030Title}
+                </h2>
+                <p className="mt-1 text-[11px] text-amber-100/90">
+                  {c.learnNoLessonsV030Desc}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onBackToRoadmap(phase.phaseId)}
+                  className="mt-2 rounded-lg border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-500/30"
+                >
+                  {c.learnBackRoadmap}
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-xl border border-slate-700/80 bg-slate-800/80 p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-sky-200">
+                        {c.lessonTypeLabels[activeLesson.contentType]}
+                      </span>
+                      <h2 className="truncate text-xs font-extrabold text-slate-50">
+                        {activeLesson.title[lang]}
+                      </h2>
+                    </div>
+
+                    {totalLessons > 1 && (
+                      <div className="flex shrink-0 items-center gap-1 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          disabled={lessonIndex === 0}
+                          onClick={() => setLessonIndex((idx) => Math.max(0, idx - 1))}
+                          className="rounded border border-slate-600 bg-slate-700 px-1.5 py-0.5 text-slate-100 disabled:opacity-40"
+                        >
+                          {c.lessonPrevBtn}
+                        </button>
+                        <span className="text-slate-300">
+                          {c.lessonStepperLabel(lessonIndex + 1, totalLessons)}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={lessonIndex >= totalLessons - 1}
+                          onClick={() =>
+                            setLessonIndex((idx) => Math.min(totalLessons - 1, idx + 1))
+                          }
+                          className="rounded border border-slate-600 bg-slate-700 px-1.5 py-0.5 text-slate-100 disabled:opacity-40"
+                        >
+                          {c.lessonNextBtn}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-2">
+                    <LessonMarkdownBody markdown={activeLesson.bodyMarkdown[lang]} />
+                  </div>
+                </div>
+
+                {activeLesson.microCheck && (
+                  <section
+                    id={ANCHORS.learnArenaMicrocheck}
+                    aria-label={c.microCheckTitle}
+                    className={`rounded-xl border p-2.5 ${
+                      microStatus === 'solved'
+                        ? 'border-emerald-400/70 bg-emerald-500/15'
+                        : microStatus === 'retry'
+                          ? 'border-amber-400/70 bg-amber-500/15'
+                          : 'border-sky-400/50 bg-slate-800/90'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[11px] font-extrabold text-slate-100">
+                        {c.microCheckTitle}
+                      </h3>
+                      {microStatus === 'solved' ? (
+                        <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] font-extrabold text-emerald-950">
+                          {c.microCheckSolvedBadge}
+                        </span>
+                      ) : microStatus === 'retry' ? (
+                        <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-extrabold text-slate-950">
+                          {c.microCheckRetryBadge}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <p className="mt-1 text-[11px] font-semibold text-slate-100">
+                      {activeLesson.microCheck.prompt[lang]}
+                    </p>
+
+                    {microStatus === 'solved' && (
+                      <div className="mt-2 flex flex-col gap-1.5">
+                        <p className="text-[11px] font-bold text-emerald-200">
+                          {activeLesson.microCheck.successNote[lang]}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onChangeTab('practice')}
+                            className="min-h-[26px] rounded-lg border border-emerald-400 bg-emerald-500/25 px-2.5 py-1 text-[10px] font-extrabold text-emerald-50 hover:bg-emerald-500/35"
+                          >
+                            {c.microCheckContinuePracticeBtn}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleResetBoard}
+                            className="min-h-[26px] rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1 text-[10px] font-bold text-slate-200 hover:bg-slate-700"
+                          >
+                            {c.microCheckTryAgainBtn}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {microStatus === 'retry' && (
+                      <div className="mt-1.5 flex flex-col gap-1">
+                        {lastWrongSan && (
+                          <p className="text-[10px] font-bold text-amber-200">
+                            {c.microCheckWrongMove(lastWrongSan)}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-amber-100">
+                          {activeLesson.microCheck.hintNote[lang]}
+                        </p>
+                      </div>
+                    )}
+
+                    {microStatus === 'idle' && hintRevealed && (
+                      <p className="mt-1.5 rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 py-1 text-[11px] text-sky-100">
+                        {activeLesson.microCheck.hintNote[lang]}
+                      </p>
+                    )}
+
+                    {microStatus !== 'solved' && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setHintRevealed(true)}
+                          className="min-h-[24px] rounded-md border border-sky-400/60 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-100 hover:bg-sky-500/25"
+                        >
+                          {c.microCheckHintBtn}
+                        </button>
+                      </div>
+                    )}
+                  </section>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          <div
+            id={ANCHORS.learnArenaPractice}
+            role="tabpanel"
+            aria-label={c.learnTabPractice}
+            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2"
+          >
+            <div className="rounded-xl border border-slate-700/80 bg-slate-800/80 p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <h2 className="text-xs font-extrabold text-slate-50">{c.practiceTitle}</h2>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[9px] font-bold text-indigo-200">
+                    {c.modeLabels[mod.primaryMode]}
+                  </span>
+                  {mod.isDiagnosticMix && (
+                    <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
+                      {c.diagnosticNoHintsBadge}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <p className="mt-1.5 text-[11px] text-slate-200">{mod.objective[lang]}</p>
+
+              <dl className="mt-2 grid grid-cols-1 gap-1 text-[10px] text-slate-300">
+                <div>
+                  <dd>{c.practicePoolSummary(exercises.length || mod.sessionDrawCount, mod.poolSize)}</dd>
+                </div>
+                <div>
+                  <dd>{c.formatGateRule(mod.exitGate)}</dd>
+                </div>
+                <div>
+                  <dd>
+                    {c.rubricSummary(
+                      mod.exitGate.starRubric.oneStarMin,
+                      mod.exitGate.starRubric.twoStarMin,
+                      mod.exitGate.starRubric.threeStarMin,
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dd>{c.practiceMistakeVaultSummary(mistakeVaultExerciseIds.length)}</dd>
+                </div>
+              </dl>
+
+              <p className="mt-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1.5 text-[10px] text-sky-100">
+                {c.practiceRunnerRoadmapNote}
+              </p>
+
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeTab('lesson')}
+                  className="min-h-[26px] rounded-lg border border-sky-400/60 bg-sky-500/15 px-2.5 py-1 text-[10px] font-bold text-sky-100 hover:bg-sky-500/25"
+                >
+                  {c.practiceReviewLessonBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={onBackToBoard}
+                  className="min-h-[26px] rounded-lg border border-emerald-400/60 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-100 hover:bg-emerald-500/25"
+                >
+                  {c.practiceOpenSparringBtn}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <footer className="compact-coach-footer flex shrink-0 items-center justify-between gap-1.5 border-t border-slate-700/60 bg-slate-800 px-2 py-1">
+          <button
+            type="button"
+            onClick={() => onBackToRoadmap(phase.phaseId)}
+            className="min-h-[26px] rounded-md border border-slate-600 bg-slate-700 px-2 text-[10px] font-bold text-slate-100 hover:bg-slate-600"
+          >
+            {c.learnBackRoadmap}
+          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {tab === 'lesson' && activeLesson?.microCheck && microStatus !== 'solved' && (
+              <button
+                type="button"
+                onClick={() => setHintRevealed(true)}
+                className="min-h-[26px] rounded-md border border-sky-400/60 bg-sky-500/15 px-2 text-[10px] font-bold text-sky-100 hover:bg-sky-500/25"
+              >
+                {t.hintBtn}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onChangeTab(tab === 'lesson' ? 'practice' : 'lesson')}
+              className="min-h-[26px] rounded-md border border-emerald-400/60 bg-emerald-500/20 px-2.5 text-[10px] font-bold text-emerald-100 hover:bg-emerald-500/30"
+            >
+              {tab === 'lesson' ? `${c.learnTabPractice} →` : `← ${c.learnTabLesson}`}
+            </button>
+          </div>
+        </footer>
+      </aside>
+    </main>
+  );
+}

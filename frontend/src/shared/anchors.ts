@@ -36,6 +36,16 @@ export const ANCHORS = {
   adminFeedbackLimit: 'admin-feedback__limit',
   adminFeedbackPagination: 'admin-feedback__pagination',
   adminFeedbackTranscript: 'admin-feedback__transcript',
+  roadmapDrawer: 'roadmap-drawer',
+  roadmapDrawerPhaseList: 'roadmap-drawer__phase-list',
+  roadmapDrawerTierList: 'roadmap-drawer__tier-list',
+  roadmapDrawerModuleCard: 'roadmap-drawer__module-card',
+  learnArena: 'learn-arena',
+  learnArenaBoard: 'learn-arena__board',
+  learnArenaArrows: 'learn-arena__arrows',
+  learnArenaLesson: 'learn-arena__lesson',
+  learnArenaMicrocheck: 'learn-arena__microcheck',
+  learnArenaPractice: 'learn-arena__practice',
   toastBanner: 'toast-banner',
 } as const;
 

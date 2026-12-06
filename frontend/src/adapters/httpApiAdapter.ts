@@ -6,13 +6,16 @@ import {
 } from '../ports/apiPort';
 import type { AuthPort } from '../ports/authPort';
 import { defaultAuthAdapter } from './firebaseAuthAdapter';
-import type { AdminFilter } from '../shared/routes';
+import type { AdminFilter, PhaseId } from '../shared/routes';
 import type {
   AdminFeedbackData,
   AdminFeedbackQueryOptions,
   AdminGameTranscript,
   CoachCommentRequest,
   CoachCommentResponse,
+  CurriculumModuleDetailResponse,
+  CurriculumPhasesResponse,
+  CurriculumPhaseSummary,
   FeedbackEventItem,
   FeedbackPulseRequest,
   FeedbackPulseResponse,
@@ -23,6 +26,7 @@ import type {
   GameCreateResponse,
   GameSummary,
   Lang,
+  LessonBlock,
   Persona,
   PulseDistribution,
   PulseRating,
@@ -600,6 +604,444 @@ export class HttpApiAdapter implements ApiPort {
     }
     return (await response.json()) as FeedbackPulseResponse;
   }
+
+  async getCurriculumPhases(phaseId?: PhaseId): Promise<CurriculumPhasesResponse> {
+    const query = phaseId ? `?phaseId=${encodeURIComponent(phaseId)}` : '';
+    let response: Response;
+    try {
+      response = await this.authorizedFetch(`/api/curriculum/phases${query}`);
+    } catch {
+      return buildDemoCurriculumPhases(phaseId);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (!response.ok) {
+      throw new Error(`Curriculum phases request failed (${response.status})`);
+    }
+    return (await response.json()) as CurriculumPhasesResponse;
+  }
+
+  async getCurriculumModule(moduleId: string): Promise<CurriculumModuleDetailResponse | null> {
+    let response: Response;
+    try {
+      response = await this.authorizedFetch(
+        `/api/curriculum/modules/${encodeURIComponent(moduleId)}`,
+      );
+    } catch {
+      return buildDemoCurriculumModule(moduleId);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`Curriculum module request failed (${response.status})`);
+    }
+    return (await response.json()) as CurriculumModuleDetailResponse;
+  }
+}
+
+const DEFAULT_STAR_RUBRIC = { oneStarMin: 60, twoStarMin: 75, threeStarMin: 90 } as const;
+
+const DEMO_CURRICULUM_PHASES: readonly CurriculumPhaseSummary[] = [
+  {
+    phase: {
+      phaseId: 'phase_1',
+      order: 1,
+      pedagogySystem: 'MINIGAMES',
+      title: { en: 'Phase 1: Mini-Games', uk: 'Етап 1: Міні-ігри' },
+      summary: {
+        en: 'Eliminate board blindness with stripped boards, basic mates, and safe play.',
+        uk: 'Усуньте сліпоту на дошці через міні-ігри, базові мати та безпечну гру.',
+      },
+      targetEloBand: { min: 0, max: 800 },
+      playableInRelease: 'v0.2.0',
+      unlockGate: { ruleType: 'none', starRubric: DEFAULT_STAR_RUBRIC },
+    },
+    unlocked: true,
+    totalModules: 4,
+    playableModules: 4,
+    masteredModules: 0,
+    earnedStars: 0,
+    maxStars: 12,
+    modules: [
+      {
+        module: {
+          moduleId: 'mg_1_1_1',
+          code: 'MG-1.1.1',
+          phaseId: 'phase_1',
+          tierCode: '1.1',
+          order: 1,
+          title: { en: 'Pawn Breakthrough', uk: 'Прорив пішаків' },
+          objective: {
+            en: 'Promote a pawn safely while guarding every advance.',
+            uk: 'Проведіть пішака у ферзі, контролюючи безпеку кожного ходу.',
+          },
+          subTier: 'Intro',
+          playableInRelease: 'v0.2.0',
+          primaryMode: 'SANDBOX_DRILL',
+          isDiagnosticMix: false,
+          hintsEnabled: true,
+          sessionDrawCount: 1,
+          poolSize: 1,
+          skillWeights: { material: 0.35, tactics: 0.2, calculation: 0.15, kingSafety: 0.1, tempo: 0.2 },
+          exitGate: { ruleType: 'min_score', minScore100: 60, starRubric: DEFAULT_STAR_RUBRIC },
+        },
+        progress: {
+          uid: 'dev-local-player',
+          moduleId: 'mg_1_1_1',
+          phaseId: 'phase_1',
+          status: 'unlocked',
+          bestScore100: 0,
+          stars: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          attemptsCount: 0,
+          updatedAt: '',
+        },
+      },
+      {
+        module: {
+          moduleId: 'mg_1_2_1',
+          code: 'MG-1.2.1',
+          phaseId: 'phase_1',
+          tierCode: '1.2',
+          order: 7,
+          title: { en: 'Safe Captures', uk: 'Безпечні взяття' },
+          objective: {
+            en: 'Capture undefended pieces without dropping material.',
+            uk: 'Забирайте незахищені фігури без втрати матеріалу.',
+          },
+          subTier: 'Core',
+          playableInRelease: 'v0.2.0',
+          primaryMode: 'SANDBOX_DRILL',
+          isDiagnosticMix: false,
+          hintsEnabled: true,
+          sessionDrawCount: 1,
+          poolSize: 1,
+          skillWeights: { material: 0.4, tactics: 0.25, calculation: 0.15, kingSafety: 0.1, tempo: 0.1 },
+          exitGate: { ruleType: 'min_score', minScore100: 60, starRubric: DEFAULT_STAR_RUBRIC },
+        },
+        progress: {
+          uid: 'dev-local-player',
+          moduleId: 'mg_1_2_1',
+          phaseId: 'phase_1',
+          status: 'locked',
+          bestScore100: 0,
+          stars: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          attemptsCount: 0,
+          updatedAt: '',
+        },
+      },
+      {
+        module: {
+          moduleId: 'mg_1_3_1',
+          code: 'MG-1.3.1',
+          phaseId: 'phase_1',
+          tierCode: '1.3',
+          order: 13,
+          title: { en: 'Ladder Checkmate', uk: 'Лінійний мат' },
+          objective: {
+            en: 'Coordinate two Rooks to drive the enemy King to the edge.',
+            uk: 'Координуйте дві тури, щоб загнати короля на край дошки.',
+          },
+          subTier: 'Mastery',
+          playableInRelease: 'v0.2.0',
+          primaryMode: 'SANDBOX_DRILL',
+          isDiagnosticMix: false,
+          hintsEnabled: true,
+          sessionDrawCount: 1,
+          poolSize: 1,
+          skillWeights: { material: 0.2, tactics: 0.25, calculation: 0.25, kingSafety: 0.1, tempo: 0.2 },
+          exitGate: { ruleType: 'min_score', minScore100: 60, starRubric: DEFAULT_STAR_RUBRIC },
+        },
+        progress: {
+          uid: 'dev-local-player',
+          moduleId: 'mg_1_3_1',
+          phaseId: 'phase_1',
+          status: 'locked',
+          bestScore100: 0,
+          stars: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          attemptsCount: 0,
+          updatedAt: '',
+        },
+      },
+      {
+        module: {
+          moduleId: 'mg_1_4_6',
+          code: 'MG-1.4.6',
+          phaseId: 'phase_1',
+          tierCode: '1.4',
+          order: 24,
+          title: { en: 'Phase 1 Gate: Zero-Hang Sparring', uk: 'Ворота етапу 1: гра без зівків' },
+          objective: {
+            en: 'Win three consecutive games without hanging pieces.',
+            uk: 'Виграйте три партії поспіль без зівків фігур.',
+          },
+          subTier: 'Gate',
+          playableInRelease: 'v0.2.0',
+          primaryMode: 'SANDBOX_DRILL',
+          isDiagnosticMix: false,
+          hintsEnabled: true,
+          sessionDrawCount: 1,
+          poolSize: 1,
+          skillWeights: { material: 0.3, tactics: 0.25, calculation: 0.15, kingSafety: 0.2, tempo: 0.1 },
+          exitGate: {
+            ruleType: 'consecutive_clears',
+            consecutiveClears: 3,
+            minScore100: 60,
+            starRubric: DEFAULT_STAR_RUBRIC,
+          },
+        },
+        progress: {
+          uid: 'dev-local-player',
+          moduleId: 'mg_1_4_6',
+          phaseId: 'phase_1',
+          status: 'locked',
+          bestScore100: 0,
+          stars: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          attemptsCount: 0,
+          updatedAt: '',
+        },
+      },
+    ],
+  },
+  {
+    phase: {
+      phaseId: 'phase_2',
+      order: 2,
+      pedagogySystem: 'STEPS',
+      title: { en: 'Phase 2: Steps Method', uk: 'Етап 2: Метод Кроків' },
+      summary: {
+        en: 'Master 1–3 move tactical motifs via guided pools and unlabeled diagnostic mixes.',
+        uk: 'Опануйте 1–3-ходові тактичні мотиви у керованих та діагностичних міксах.',
+      },
+      targetEloBand: { min: 800, max: 1200 },
+      playableInRelease: 'v0.2.0',
+      unlockGate: {
+        ruleType: 'consecutive_clears',
+        requiredModuleId: 'mg_1_4_6',
+        consecutiveClears: 3,
+        starRubric: DEFAULT_STAR_RUBRIC,
+      },
+    },
+    unlocked: false,
+    totalModules: 1,
+    playableModules: 1,
+    masteredModules: 0,
+    earnedStars: 0,
+    maxStars: 3,
+    modules: [
+      {
+        module: {
+          moduleId: 'st_2_1_1',
+          code: 'ST-2.1.1',
+          phaseId: 'phase_2',
+          tierCode: '2.1',
+          order: 1,
+          title: { en: 'Double Attack & Forks', uk: 'Подвійний удар та вилки' },
+          objective: {
+            en: 'Spot two undefended or high-value targets in one move.',
+            uk: 'Знаходьте дві незахищені або цінні цілі одним ходом.',
+          },
+          subTier: 'Intro',
+          playableInRelease: 'v0.2.0',
+          primaryMode: 'PUZZLE_GUIDED',
+          isDiagnosticMix: false,
+          hintsEnabled: true,
+          sessionDrawCount: 4,
+          poolSize: 4,
+          skillWeights: { material: 0.2, tactics: 0.4, calculation: 0.2, kingSafety: 0.1, tempo: 0.1 },
+          exitGate: { ruleType: 'min_score', minScore100: 60, starRubric: DEFAULT_STAR_RUBRIC },
+        },
+        progress: {
+          uid: 'dev-local-player',
+          moduleId: 'st_2_1_1',
+          phaseId: 'phase_2',
+          status: 'locked',
+          bestScore100: 0,
+          stars: 0,
+          currentStreak: 0,
+          bestStreak: 0,
+          attemptsCount: 0,
+          updatedAt: '',
+        },
+      },
+    ],
+  },
+  {
+    phase: {
+      phaseId: 'phase_3',
+      order: 3,
+      pedagogySystem: 'ENDGAMES',
+      title: { en: 'Phase 3: Endgames', uk: 'Етап 3: Ендшпілі' },
+      summary: {
+        en: 'Convert winning endgames, opposition, Lucena, and Philidor cleanly (v0.3.0).',
+        uk: 'Впевнено реалізуйте ендшпілі, опозицію, Луцену та Філідора (v0.3.0).',
+      },
+      targetEloBand: { min: 1150, max: 1350 },
+      playableInRelease: 'v0.3.0',
+      unlockGate: {
+        ruleType: 'diagnostic_accuracy',
+        requiredModuleId: 'st_2_4_6',
+        minAccuracyPct: 80,
+        maxHintsAllowed: 0,
+        starRubric: DEFAULT_STAR_RUBRIC,
+      },
+    },
+    unlocked: false,
+    totalModules: 0,
+    playableModules: 0,
+    masteredModules: 0,
+    earnedStars: 0,
+    maxStars: 0,
+    modules: [],
+  },
+  {
+    phase: {
+      phaseId: 'phase_4',
+      order: 4,
+      pedagogySystem: 'IMBALANCES',
+      title: { en: 'Phase 4: Imbalances', uk: 'Етап 4: Дисбаланси' },
+      summary: {
+        en: 'Build concrete middlegame plans using the 7 imbalances framework (v0.3.0).',
+        uk: 'Будуйте конкретні плани в міттельшпілі за системою 7 дисбалансів (v0.3.0).',
+      },
+      targetEloBand: { min: 1300, max: 1550 },
+      playableInRelease: 'v0.3.0',
+      unlockGate: { ruleType: 'consecutive_clears', consecutiveClears: 3, starRubric: DEFAULT_STAR_RUBRIC },
+    },
+    unlocked: false,
+    totalModules: 0,
+    playableModules: 0,
+    masteredModules: 0,
+    earnedStars: 0,
+    maxStars: 0,
+    modules: [],
+  },
+  {
+    phase: {
+      phaseId: 'phase_5',
+      order: 5,
+      pedagogySystem: 'WOODPECKER',
+      title: { en: 'Phase 5: Woodpecker', uk: 'Етап 5: Метод Вудпекера' },
+      summary: {
+        en: 'Automate tactical intuition across 7 compressed calculation cycles (v0.3.0).',
+        uk: 'Автоматизуйте тактичну інтуїцію за 7 стислих циклів розрахунку (v0.3.0).',
+      },
+      targetEloBand: { min: 1500, max: 1750 },
+      playableInRelease: 'v0.3.0',
+      unlockGate: { ruleType: 'diagnostic_accuracy', minAccuracyPct: 80, starRubric: DEFAULT_STAR_RUBRIC },
+    },
+    unlocked: false,
+    totalModules: 0,
+    playableModules: 0,
+    masteredModules: 0,
+    earnedStars: 0,
+    maxStars: 0,
+    modules: [],
+  },
+  {
+    phase: {
+      phaseId: 'phase_6',
+      order: 6,
+      pedagogySystem: 'YUSUPOV',
+      title: { en: 'Phase 6: Mastery School Exams', uk: 'Етап 6: Іспити школи майстерності' },
+      summary: {
+        en: 'Deep calculation, prophylaxis, and 24-point exam mastery across 54 pillars (v0.3.0).',
+        uk: 'Глибокий розрахунок, профілактика та 24-бальні іспити на 54 модулях (v0.3.0).',
+      },
+      targetEloBand: { min: 1700, max: 2200 },
+      playableInRelease: 'v0.3.0',
+      unlockGate: { ruleType: 'woodpecker_sprint', minAccuracyPct: 85, starRubric: DEFAULT_STAR_RUBRIC },
+    },
+    unlocked: false,
+    totalModules: 0,
+    playableModules: 0,
+    masteredModules: 0,
+    earnedStars: 0,
+    maxStars: 0,
+    modules: [],
+  },
+];
+
+const DEMO_LESSONS_BY_MODULE: Readonly<Record<string, LessonBlock[]>> = {
+  mg_1_1_1: [
+    {
+      lessonId: 'les_mg_1_1_1_a',
+      moduleId: 'mg_1_1_1',
+      phaseId: 'phase_1',
+      order: 1,
+      contentType: 'CONCEPT_CARD',
+      title: { en: 'Pawn Breakthrough', uk: 'Прорив пішаків' },
+      bodyMarkdown: {
+        en: '**Goal:** Promote a pawn safely while guarding every advance.\n\nBefore every move, verify that your target square is safe and scan for undefended opponent pieces.',
+        uk: '**Мета:** Проведіть пішака у ферзі, контролюючи безпеку кожного ходу.\n\nПеред кожним ходом перевіряйте безпеку поля призначення та шукайте незахищені фігури суперника.',
+      },
+      boardState: {
+        initialFen: '4k3/ppp5/8/8/8/8/PPP5/4K3 w - - 0 1',
+        pgnLine: '',
+        highlights: ['b2', 'b4'],
+        arrows: [{ from: 'b2', to: 'b4', color: 'green' }],
+      },
+      microCheck: {
+        prompt: {
+          en: 'Play the key starter move from b2 to b4.',
+          uk: 'Зіграйте ключовий навчальний хід із b2 на b4.',
+        },
+        validUciMoves: ['b2b4'],
+        successNote: {
+          en: 'Exact move! You are ready to launch the drill.',
+          uk: 'Точний хід! Можна переходити до практичної вправи.',
+        },
+        hintNote: {
+          en: 'Follow the green arrow from b2 to b4.',
+          uk: 'Слідуйте зеленій стрілці з b2 на b4.',
+        },
+      },
+    },
+  ],
+};
+
+function buildDemoCurriculumPhases(phaseId?: PhaseId): CurriculumPhasesResponse {
+  const phases = phaseId
+    ? DEMO_CURRICULUM_PHASES.filter((item) => item.phase.phaseId === phaseId)
+    : [...DEMO_CURRICULUM_PHASES];
+  return {
+    schemaVersion: 'v1',
+    catalogRevision: 'offline-demo',
+    etag: '"v1-offline-demo"',
+    phases,
+  };
+}
+
+function buildDemoCurriculumModule(moduleId: string): CurriculumModuleDetailResponse | null {
+  for (const phaseSummary of DEMO_CURRICULUM_PHASES) {
+    const entry = phaseSummary.modules.find((item) => item.module.moduleId === moduleId);
+    if (entry) {
+      return {
+        catalogRevision: 'offline-demo',
+        phase: phaseSummary.phase,
+        module: entry.module,
+        progress: entry.progress,
+        lessons: DEMO_LESSONS_BY_MODULE[moduleId] ?? [],
+        exercises: [],
+        mistakeVaultExerciseIds: [],
+      };
+    }
+  }
+  return null;
 }
 
 export const defaultApiAdapter = new HttpApiAdapter('player@jodachess.local', defaultAuthAdapter);

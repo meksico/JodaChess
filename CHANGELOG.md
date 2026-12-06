@@ -2,6 +2,16 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.5] - 2026-12-06
+
+### Added
+- Registered view-scoped deep-link routes `/roadmap?phase=phase_1..phase_6` and `/learn/:moduleId?tab=lesson|practice` in `frontend/src/shared/routes.ts` plus canonical `v0.2.0` BEM landmarks (`roadmap-drawer*`, `learn-arena*`) in `frontend/src/shared/anchors.ts` with cold-load, browser Back/Forward history parity, and safe `missingModule` recovery (`#38`, `REQ-UX-008`).
+- Extended `ApiPort` and `HttpApiAdapter` with `getCurriculumPhases` and `getCurriculumModule` wired to `GET /api/curriculum/phases` and `GET /api/curriculum/modules/{moduleId}` (`0` Firestore catalog reads) (`#38`).
+- Built pure lesson domain helpers (`frontend/src/domain/lessonBoard.ts`, `frontend/src/domain/lessonMarkdown.ts`) supporting interactive move validation across both standard FIDE FENs and kingless Phase 1 variant FENs plus safe Markdown-to-JSX rendering (`#38`, `REQ-CURR-002`).
+- Built bilingual (`EN`/`UK`) mobile-landscape `RoadmapView.tsx` displaying all 6 phases, 4 tiers per phase (Phases 1–2 unlocked/playable; Phases 3–6 marked `Coming in v0.3.0`), `0–3★` ratings, gate rules, module inspector card, and `Escape` dismissal, accessible from both Play Arena HUD and Account Menu (`#38`, `REQ-UX-008`, `REQ-NFR-002`).
+- Built interactive `LessonCardRunner.tsx` rendering `LessonBlock` Markdown cards, board square highlights, SVG tactical arrows (`BoardArrowsOverlay`), 1-move `microCheck` validation with hints/retries/toasts, and `Lesson` / `Practice` deep-link tabs (`#38`, `REQ-CURR-002`, `REQ-NFR-002`).
+- Added Vitest unit tests (`lessonBoard.test.ts`, `RoadmapView.test.tsx`, `LessonCardRunner.test.tsx`, updated `routes.test.ts` & `anchors.test.ts`) and full-stack 9-viewport Playwright E2E suite (`frontend/e2e/roadmap-lessons.spec.ts`) (`#38`).
+
 ## [0.2.4] - 2026-12-05
 
 ### Added

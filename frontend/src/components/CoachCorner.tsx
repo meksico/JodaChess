@@ -249,6 +249,16 @@ export function CoachCorner({
             type="button"
             onClick={() => {
               onCloseAccount();
+              onNavigate({ name: 'roadmap', phase: 'phase_1' });
+            }}
+            className="rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-left text-[11px] font-bold text-sky-100 hover:bg-sky-500/30"
+          >
+            🗺️ {t.navRoadmap}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onCloseAccount();
               if (lastSavedGameId) {
                 onNavigate({ name: 'scorecard', gameId: lastSavedGameId });
               } else if (gameState.history.length > 0 || gameState.etudeAttempt !== null) {

@@ -90,6 +90,13 @@ function createMockApi(overrides?: Partial<ApiPort>): ApiPort {
     })),
     submitFeedbackReaction: vi.fn(async () => ({ eventId: 'evt-1' })),
     submitFeedbackPulse: vi.fn(async () => ({ pulseId: 'pls-1' })),
+    getCurriculumPhases: vi.fn(async () => ({
+      schemaVersion: 'v1',
+      catalogRevision: 'test',
+      etag: '"test"',
+      phases: [],
+    })),
+    getCurriculumModule: vi.fn(async () => null),
     ...overrides,
   };
 }

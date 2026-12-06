@@ -2,15 +2,19 @@ export type PlayMode = 'sparring' | 'etude';
 export type SparringLevel = 1 | 2 | 3;
 export type EtudeId = 'etude-1' | 'etude-2' | 'etude-3' | 'etude-4' | 'etude-5';
 export type AdminFilter = 'all' | 'confusing' | 'pulse';
+export type PhaseId = 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
+export type LearnTab = 'lesson' | 'practice';
 
 export type AppRoute =
   | { name: 'signin' }
   | { name: 'play'; mode: 'sparring'; level: SparringLevel }
   | { name: 'play'; mode: 'etude'; id: EtudeId }
   | { name: 'scorecard'; gameId: string }
-  | { name: 'admin'; filter: AdminFilter; fromDate?: string; limit?: number };
+  | { name: 'admin'; filter: AdminFilter; fromDate?: string; limit?: number }
+  | { name: 'roadmap'; phase: PhaseId }
+  | { name: 'learn'; moduleId: string; tab: LearnTab };
 
-export type RouteNoticeKey = 'invalidEtude' | 'missingGame' | 'unknownRoute';
+export type RouteNoticeKey = 'invalidEtude' | 'missingGame' | 'missingModule' | 'unknownRoute';
 
 export const ROUTE_PATHS = {
   root: '/',
@@ -18,6 +22,8 @@ export const ROUTE_PATHS = {
   play: '/play',
   scorecardBase: '/scorecard',
   adminFeedback: '/admin/feedback',
+  roadmap: '/roadmap',
+  learnBase: '/learn',
 } as const;
 
 export const QUERY_KEYS = {
@@ -27,6 +33,8 @@ export const QUERY_KEYS = {
   filter: 'filter',
   fromDate: 'fromDate',
   limit: 'limit',
+  phase: 'phase',
+  tab: 'tab',
 } as const;
 
 export const DEFAULT_ADMIN_LIMIT = 25;
@@ -41,13 +49,28 @@ export const ETUDE_IDS: readonly EtudeId[] = [
   'etude-5',
 ] as const;
 
+export const PHASE_IDS: readonly PhaseId[] = [
+  'phase_1',
+  'phase_2',
+  'phase_3',
+  'phase_4',
+  'phase_5',
+  'phase_6',
+] as const;
+
 export const DEFAULT_PLAY_ROUTE: AppRoute = {
   name: 'play',
   mode: 'sparring',
   level: 1,
 };
 
+export const DEFAULT_ROADMAP_ROUTE: AppRoute = {
+  name: 'roadmap',
+  phase: 'phase_1',
+};
+
 const VALID_ADMIN_FILTERS: readonly AdminFilter[] = ['all', 'confusing', 'pulse'] as const;
+const VALID_LEARN_TABS: readonly LearnTab[] = ['lesson', 'practice'] as const;
 
 function normalizePathname(pathname: string): string {
   if (!pathname || pathname === '/') {
@@ -76,6 +99,20 @@ function parseAdminFilter(value: string | null): AdminFilter {
     return value as AdminFilter;
   }
   return 'all';
+}
+
+function parsePhaseId(value: string | null): PhaseId {
+  if (value !== null && (PHASE_IDS as readonly string[]).includes(value)) {
+    return value as PhaseId;
+  }
+  return 'phase_1';
+}
+
+function parseLearnTab(value: string | null): LearnTab {
+  if (value !== null && (VALID_LEARN_TABS as readonly string[]).includes(value)) {
+    return value as LearnTab;
+  }
+  return 'lesson';
 }
 
 function parseAdminFromDate(value: string | null): string | undefined {
@@ -141,6 +178,16 @@ export function buildRouteUrl(route: AppRoute): string {
         params.set(QUERY_KEYS.limit, String(validLimit));
       }
       return `${ROUTE_PATHS.adminFeedback}?${params.toString()}`;
+    }
+    case 'roadmap': {
+      const params = new URLSearchParams();
+      params.set(QUERY_KEYS.phase, route.phase);
+      return `${ROUTE_PATHS.roadmap}?${params.toString()}`;
+    }
+    case 'learn': {
+      const params = new URLSearchParams();
+      params.set(QUERY_KEYS.tab, route.tab);
+      return `${ROUTE_PATHS.learnBase}/${encodeURIComponent(route.moduleId)}?${params.toString()}`;
     }
   }
 }
@@ -218,6 +265,37 @@ export function parseRoute(
       filter: parseAdminFilter(params.get(QUERY_KEYS.filter)),
       ...(parsedFromDate ? { fromDate: parsedFromDate } : {}),
       ...(parsedLimit !== undefined ? { limit: parsedLimit } : {}),
+    };
+    return { route, canonicalUrl: buildRouteUrl(route) };
+  }
+
+  if (path === ROUTE_PATHS.roadmap) {
+    const route: AppRoute = {
+      name: 'roadmap',
+      phase: parsePhaseId(params.get(QUERY_KEYS.phase)),
+    };
+    return { route, canonicalUrl: buildRouteUrl(route) };
+  }
+
+  if (path === ROUTE_PATHS.learnBase || path.startsWith(`${ROUTE_PATHS.learnBase}/`)) {
+    const rawSegment = path.slice(ROUTE_PATHS.learnBase.length).replace(/^\/+/, '');
+    let decodedSegment = '';
+    try {
+      decodedSegment = decodeURIComponent(rawSegment).trim();
+    } catch {
+      decodedSegment = '';
+    }
+    if (!decodedSegment || decodedSegment.includes('/')) {
+      return {
+        route: DEFAULT_ROADMAP_ROUTE,
+        notice: 'missingModule',
+        canonicalUrl: buildRouteUrl(DEFAULT_ROADMAP_ROUTE),
+      };
+    }
+    const route: AppRoute = {
+      name: 'learn',
+      moduleId: decodedSegment,
+      tab: parseLearnTab(params.get(QUERY_KEYS.tab)),
     };
     return { route, canonicalUrl: buildRouteUrl(route) };
   }

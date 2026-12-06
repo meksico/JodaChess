@@ -1109,6 +1109,7 @@ export function PlayArenaShell({
           onCloseAids={closeAids}
           onScenarioChange={handleScenarioChange}
           onToggleVisualAid={onToggleVisualAid}
+          onOpenRoadmap={() => onNavigate({ name: 'roadmap', phase: 'phase_1' })}
         />
 
         <ChessBoard

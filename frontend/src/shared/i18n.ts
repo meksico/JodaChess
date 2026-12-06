@@ -4,8 +4,12 @@ import { CURATED_ETUDES, type EtudeFeedbackKey } from '../domain/etudes';
 import type { EtudeId, RouteNoticeKey, SparringLevel } from './routes';
 import type {
   CoachDeliveryMode,
+  ExerciseMode,
   FeedbackReaction,
+  GateRule,
   Lang,
+  LessonContentType,
+  ModuleProgressStatus,
   Persona,
   VisualAidsState,
 } from './types';
@@ -64,6 +68,9 @@ export interface CopyDictionary {
   cycleDifficultyAria: string;
   accountMenuAria: string;
   closeAccountMenuAria: string;
+  navRoadmap: string;
+  openRoadmapAria: string;
+  roadmapBtnShort: string;
   navScorecard: string;
   navAdmin: string;
   navSignout: string;
@@ -204,6 +211,61 @@ export interface CopyDictionary {
   allEtudesCompletedBanner: string;
   etudeFeedback: Record<EtudeFeedbackKey, Record<Persona, string>>;
   etudes: Record<EtudeId, EtudeMeta>;
+  curriculum: {
+    roadmapAria: string;
+    roadmapTitle: string;
+    roadmapPhasesAria: string;
+    roadmapTiersAria: string;
+    roadmapLoading: string;
+    roadmapLoadError: string;
+    roadmapRetryBtn: string;
+    comingInV030: string;
+    comingInV030Desc: string;
+    playableNowBadge: string;
+    phaseUnlockedBadge: string;
+    phaseLockedBadge: string;
+    diagnosticNoHintsBadge: string;
+    tierLabel: (tierCode: string) => string;
+    eloBandLabel: (min: number, max: number) => string;
+    phaseProgressPill: (mastered: number, total: number, earnedStars: number, maxStars: number) => string;
+    starsAria: (stars: number) => string;
+    statusLabels: Record<ModuleProgressStatus, string>;
+    modeLabels: Record<ExerciseMode, string>;
+    lessonTypeLabels: Record<LessonContentType, string>;
+    formatGateRule: (gate: GateRule) => string;
+    openLessonBtn: string;
+    previewLessonBtn: string;
+    lockedPrerequisiteNote: string;
+    bestScoreLabel: (score: number, attempts: number) => string;
+    rubricSummary: (one: number, two: number, three: number) => string;
+    learnArenaAria: string;
+    learnBoardAria: string;
+    learnLoading: string;
+    learnBackRoadmap: string;
+    learnResetBoard: string;
+    learnTabLesson: string;
+    learnTabPractice: string;
+    learnTabsAria: string;
+    lessonStepperLabel: (current: number, total: number) => string;
+    lessonPrevBtn: string;
+    lessonNextBtn: string;
+    microCheckTitle: string;
+    microCheckHintBtn: string;
+    microCheckSolvedBadge: string;
+    microCheckRetryBadge: string;
+    microCheckTryAgainBtn: string;
+    microCheckWrongMove: (moveSan: string) => string;
+    microCheckContinuePracticeBtn: string;
+    learnNoLessonsV030Title: string;
+    learnNoLessonsV030Desc: string;
+    practiceTitle: string;
+    practicePoolSummary: (drawCount: number, poolSize: number) => string;
+    practiceMistakeVaultSummary: (count: number) => string;
+    practiceRunnerRoadmapNote: string;
+    practiceReviewLessonBtn: string;
+    practiceOpenSparringBtn: string;
+    turnToMoveLabel: (turn: 'w' | 'b') => string;
+  };
   toasts: {
     signedIn: string;
     signedInGoogle: (email: string) => string;
@@ -235,6 +297,9 @@ export interface CopyDictionary {
     etudeTrap: (moveSan: string) => string;
     etudeTryAgain: (moveSan: string) => string;
     etudeReset: string;
+    lessonMicroCheckSolved: (moveSan: string) => string;
+    lessonMicroCheckRetry: (moveSan: string) => string;
+    lessonBoardReset: string;
     copiedFen: string;
     copiedPgn: string;
     copyFailed: string;
@@ -325,6 +390,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
     cycleDifficultyAria: 'Cycle Difficulty',
     accountMenuAria: 'Account Menu',
     closeAccountMenuAria: 'Close Account Menu',
+    navRoadmap: 'Curriculum Roadmap',
+    openRoadmapAria: 'Open Curriculum Roadmap',
+    roadmapBtnShort: 'Roadmap',
     navScorecard: '5D Scorecard & Pulse',
     navAdmin: 'Admin Feedback Dashboard',
     navSignout: 'Sign Out',
@@ -626,6 +694,108 @@ export const COPY: Record<Lang, CopyDictionary> = {
         },
       },
     },
+    curriculum: {
+      roadmapAria: 'Curriculum Roadmap Drawer',
+      roadmapTitle: '6-Phase Curriculum Roadmap',
+      roadmapPhasesAria: 'Curriculum phases',
+      roadmapTiersAria: 'Phase tiers and modules',
+      roadmapLoading: 'Loading 6-phase curriculum roadmap…',
+      roadmapLoadError: 'Could not load curriculum roadmap from the server.',
+      roadmapRetryBtn: 'Retry',
+      comingInV030: 'Coming in v0.3.0',
+      comingInV030Desc:
+        'Curriculum structure and mastery gates are previewable now; interactive drills unlock in v0.3.0.',
+      playableNowBadge: 'Playable v0.2.0',
+      phaseUnlockedBadge: 'Unlocked',
+      phaseLockedBadge: 'Gate Locked',
+      diagnosticNoHintsBadge: 'Diagnostic · No Hints',
+      tierLabel: (tierCode) => `Tier ${tierCode}`,
+      eloBandLabel: (min, max) => `${min}–${max} Elo`,
+      phaseProgressPill: (mastered, total, earnedStars, maxStars) =>
+        `${mastered}/${total} mastered · ★ ${earnedStars}/${maxStars}`,
+      starsAria: (stars) => `${stars} of 3 stars earned`,
+      statusLabels: {
+        locked: 'Locked',
+        unlocked: 'Unlocked',
+        in_progress: 'In Progress',
+        cooldown: 'Cooldown',
+        mastered: 'Mastered',
+      },
+      modeLabels: {
+        SANDBOX_DRILL: 'Mini-Game Drill',
+        PUZZLE_GUIDED: 'Guided Puzzles',
+        PUZZLE_DIAGNOSTIC: 'Diagnostic Mix',
+        WOODPECKER_ITEM: 'Woodpecker Cycle',
+        IMBALANCE_TAGGER: 'Imbalance Tagger',
+        LESSON_EXAM: 'Mastery Exam',
+      },
+      lessonTypeLabels: {
+        CONCEPT_CARD: 'Concept Card',
+        ANNOTATED_GAME: 'Annotated Game',
+        IMBALANCE_GUIDE: 'Imbalance Guide',
+      },
+      formatGateRule: (gate) => {
+        if (gate.ruleType === 'none') {
+          return 'Open entry — start anytime.';
+        }
+        if (gate.ruleType === 'consecutive_clears') {
+          const req = gate.requiredModuleId ? ` (${gate.requiredModuleId.toUpperCase()})` : '';
+          return `Clear ${gate.consecutiveClears ?? 3}× consecutively${req}.`;
+        }
+        if (gate.ruleType === 'diagnostic_accuracy') {
+          const hintsNote =
+            gate.maxHintsAllowed === 0 ? ' · 0 hints' : '';
+          return `Diagnostic gate: >= ${gate.minAccuracyPct ?? 80}% accuracy${hintsNote}.`;
+        }
+        if (gate.ruleType === 'woodpecker_sprint') {
+          return `Sprint gate: >= ${gate.minAccuracyPct ?? 85}% accuracy.`;
+        }
+        if (gate.ruleType === 'exam_points') {
+          return `Exam gate: >= ${gate.minScore100 ?? 75} pts.`;
+        }
+        return `Exit gate: score >= ${gate.minScore100 ?? 60}/100 (1★+).`;
+      },
+      openLessonBtn: 'Open Lesson →',
+      previewLessonBtn: 'Preview Lesson →',
+      lockedPrerequisiteNote:
+        'Complete the prior module or phase gate to unlock full progression.',
+      bestScoreLabel: (score, attempts) =>
+        attempts > 0 ? `Best ${score}/100 · ${attempts} run(s)` : 'Not attempted yet',
+      rubricSummary: (one, two, three) => `1★ ${one}+ · 2★ ${two}+ · 3★ ${three}+`,
+      learnArenaAria: 'Interactive Learning Arena',
+      learnBoardAria: 'Lesson demonstration chessboard',
+      learnLoading: 'Loading interactive lesson…',
+      learnBackRoadmap: '← Roadmap',
+      learnResetBoard: 'Reset',
+      learnTabLesson: 'Lesson',
+      learnTabPractice: 'Practice',
+      learnTabsAria: 'Learning mode tabs',
+      lessonStepperLabel: (current, total) => `Card ${current} / ${total}`,
+      lessonPrevBtn: '← Prev',
+      lessonNextBtn: 'Next →',
+      microCheckTitle: 'Interactive Micro-Check',
+      microCheckHintBtn: 'Show Hint',
+      microCheckSolvedBadge: 'Solved ✓',
+      microCheckRetryBadge: 'Try Again',
+      microCheckTryAgainBtn: 'Try Again',
+      microCheckWrongMove: (moveSan) => `${moveSan} is not the lesson target move yet.`,
+      microCheckContinuePracticeBtn: 'Continue to Practice →',
+      learnNoLessonsV030Title: 'Coming in v0.3.0',
+      learnNoLessonsV030Desc:
+        'This phase module is mapped on the roadmap; interactive lesson cards and drills arrive in v0.3.0.',
+      practiceTitle: 'Module Practice Arena',
+      practicePoolSummary: (drawCount, poolSize) =>
+        `Draws ${drawCount} exercise(s) from a validated pool of ${poolSize}.`,
+      practiceMistakeVaultSummary: (count) =>
+        count > 0
+          ? `${count} Mistake Vault exercise(s) queued for priority re-drill.`
+          : 'No Mistake Vault items pending for this module.',
+      practiceRunnerRoadmapNote:
+        'Phase 1 Dual-Rule Sandbox (#39) and Phase 2 Steps Puzzle Runner (#40) plug directly into this Practice tab.',
+      practiceReviewLessonBtn: '← Review Lesson',
+      practiceOpenSparringBtn: 'Street Sparring →',
+      turnToMoveLabel: (turn) => (turn === 'w' ? 'White to move' : 'Black to move'),
+    },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
       signedInGoogle: (email) => `Signed in with Google as ${email}.`,
@@ -663,6 +833,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
       etudeTrap: (moveSan) => `Trap alert on ${moveSan} — tap Retry Etude to try again.`,
       etudeTryAgain: (moveSan) => `${moveSan} is safe, but try finding the main tactic!`,
       etudeReset: 'Etude reset to starting position.',
+      lessonMicroCheckSolved: (moveSan) => `Micro-check solved with ${moveSan}!`,
+      lessonMicroCheckRetry: (moveSan) => `${moveSan} missed the target — check the hint arrow and retry.`,
+      lessonBoardReset: 'Lesson board reset to starting position.',
       copiedFen: 'FEN copied to clipboard.',
       copiedPgn: 'PGN transcript copied to clipboard.',
       copyFailed: 'Clipboard unavailable in this browser context.',
@@ -670,6 +843,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
+        missingModule: 'Curriculum module was not found — returned to Roadmap.',
         unknownRoute: 'Route not found — returned to Play Arena.',
       },
     },
@@ -755,6 +929,9 @@ export const COPY: Record<Lang, CopyDictionary> = {
     cycleDifficultyAria: 'Змінити складність',
     accountMenuAria: 'Меню акаунта',
     closeAccountMenuAria: 'Закрити меню акаунта',
+    navRoadmap: 'Дорожня карта навчання',
+    openRoadmapAria: 'Відкрити дорожню карту навчання',
+    roadmapBtnShort: 'Карта',
     navScorecard: '5D-картка навичок і пульс',
     navAdmin: 'Панель відгуків (Admin)',
     navSignout: 'Вийти',
@@ -1056,6 +1233,108 @@ export const COPY: Record<Lang, CopyDictionary> = {
         },
       },
     },
+    curriculum: {
+      roadmapAria: 'Панель дорожньої карти навчання',
+      roadmapTitle: 'Дорожня карта навчання (6 етапів)',
+      roadmapPhasesAria: 'Етапи навчальної програми',
+      roadmapTiersAria: 'Рівні та модулі етапу',
+      roadmapLoading: 'Завантаження 6-етапної дорожньої карти…',
+      roadmapLoadError: 'Не вдалося завантажити дорожню карту з сервера.',
+      roadmapRetryBtn: 'Повторити',
+      comingInV030: 'Скоро у v0.3.0',
+      comingInV030Desc:
+        'Структуру та умови переходу вже можна переглядати; інтерактивні вправи відкриються у v0.3.0.',
+      playableNowBadge: 'Доступно v0.2.0',
+      phaseUnlockedBadge: 'Відкрито',
+      phaseLockedBadge: 'Закрито умовою',
+      diagnosticNoHintsBadge: 'Діагностика · Без підказок',
+      tierLabel: (tierCode) => `Рівень ${tierCode}`,
+      eloBandLabel: (min, max) => `${min}–${max} Ело`,
+      phaseProgressPill: (mastered, total, earnedStars, maxStars) =>
+        `${mastered}/${total} опановано · ★ ${earnedStars}/${maxStars}`,
+      starsAria: (stars) => `Здобуто ${stars} з 3 зірок`,
+      statusLabels: {
+        locked: 'Закрито',
+        unlocked: 'Відкрито',
+        in_progress: 'У процесі',
+        cooldown: 'Пауза',
+        mastered: 'Опановано',
+      },
+      modeLabels: {
+        SANDBOX_DRILL: 'Міні-гра',
+        PUZZLE_GUIDED: 'Керовані задачі',
+        PUZZLE_DIAGNOSTIC: 'Діагностичний мікс',
+        WOODPECKER_ITEM: 'Цикл Вудпекера',
+        IMBALANCE_TAGGER: 'Оцінка дисбалансів',
+        LESSON_EXAM: 'Іспит майстерності',
+      },
+      lessonTypeLabels: {
+        CONCEPT_CARD: 'Картка концепції',
+        ANNOTATED_GAME: 'Коментована партія',
+        IMBALANCE_GUIDE: 'Гід дисбалансів',
+      },
+      formatGateRule: (gate) => {
+        if (gate.ruleType === 'none') {
+          return 'Вільний вхід — можна починати одразу.';
+        }
+        if (gate.ruleType === 'consecutive_clears') {
+          const req = gate.requiredModuleId ? ` (${gate.requiredModuleId.toUpperCase()})` : '';
+          return `Пройти ${gate.consecutiveClears ?? 3}× поспіль${req}.`;
+        }
+        if (gate.ruleType === 'diagnostic_accuracy') {
+          const hintsNote =
+            gate.maxHintsAllowed === 0 ? ' · 0 підказок' : '';
+          return `Діагностичний поріг: >= ${gate.minAccuracyPct ?? 80}% точності${hintsNote}.`;
+        }
+        if (gate.ruleType === 'woodpecker_sprint') {
+          return `Спринт-поріг: >= ${gate.minAccuracyPct ?? 85}% точності.`;
+        }
+        if (gate.ruleType === 'exam_points') {
+          return `Іспит: >= ${gate.minScore100 ?? 75} балів.`;
+        }
+        return `Умова проходження: >= ${gate.minScore100 ?? 60}/100 балів (1★+).`;
+      },
+      openLessonBtn: 'Відкрити урок →',
+      previewLessonBtn: 'Переглянути урок →',
+      lockedPrerequisiteNote:
+        'Пройдіть попередній модуль або етап, щоб відкрити повний прогрес.',
+      bestScoreLabel: (score, attempts) =>
+        attempts > 0 ? `Найкраще ${score}/100 · ${attempts} спроб(и)` : 'Ще не проходили',
+      rubricSummary: (one, two, three) => `1★ ${one}+ · 2★ ${two}+ · 3★ ${three}+`,
+      learnArenaAria: 'Інтерактивна навчальна арена',
+      learnBoardAria: 'Навчальна шахова дошка',
+      learnLoading: 'Завантаження інтерактивного уроку…',
+      learnBackRoadmap: '← Карта',
+      learnResetBoard: 'Скинути',
+      learnTabLesson: 'Урок',
+      learnTabPractice: 'Практика',
+      learnTabsAria: 'Вкладки навчання',
+      lessonStepperLabel: (current, total) => `Картка ${current} / ${total}`,
+      lessonPrevBtn: '← Назад',
+      lessonNextBtn: 'Далі →',
+      microCheckTitle: 'Інтерактивна мікро-перевірка',
+      microCheckHintBtn: 'Підказка',
+      microCheckSolvedBadge: 'Виконано ✓',
+      microCheckRetryBadge: 'Спробуйте ще',
+      microCheckTryAgainBtn: 'Спробувати ще',
+      microCheckWrongMove: (moveSan) => `Хід ${moveSan} ще не є цільовим ходом уроку.`,
+      microCheckContinuePracticeBtn: 'Перейти до практики →',
+      learnNoLessonsV030Title: 'Скоро у v0.3.0',
+      learnNoLessonsV030Desc:
+        'Цей модуль уже є на дорожній карті; інтерактивні уроки та вправи зʼявляться у v0.3.0.',
+      practiceTitle: 'Практична арена модуля',
+      practicePoolSummary: (drawCount, poolSize) =>
+        `Вибирає ${drawCount} вправ(у) із перевіреного пулу (${poolSize}).`,
+      practiceMistakeVaultSummary: (count) =>
+        count > 0
+          ? `У Сховищі помилок очікує ${count} вправ(и) для повторення.`
+          : 'Для цього модуля немає відкладених вправ у Сховищі помилок.',
+      practiceRunnerRoadmapNote:
+        'Пісочниця міні-ігор Етапу 1 (#39) та діагностичний тренажер Етапу 2 (#40) підключаються просто у цю вкладку.',
+      practiceReviewLessonBtn: '← Повторити урок',
+      practiceOpenSparringBtn: 'Вуличний спаринг →',
+      turnToMoveLabel: (turn) => (turn === 'w' ? 'Хід білих' : 'Хід чорних'),
+    },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
       signedInGoogle: (email) => `Вхід через Google виконано: ${email}.`,
@@ -1093,6 +1372,10 @@ export const COPY: Record<Lang, CopyDictionary> = {
       etudeTrap: (moveSan) => `Пастка на ході ${moveSan} — натисніть «Повторити».`,
       etudeTryAgain: (moveSan) => `Хід ${moveSan} безпечний, але знайдіть головну тактику!`,
       etudeReset: 'Етюд скинуто до початкової позиції.',
+      lessonMicroCheckSolved: (moveSan) => `Мікро-перевірку виконано ходом ${moveSan}!`,
+      lessonMicroCheckRetry: (moveSan) =>
+        `Хід ${moveSan} не збігається з ціллю — перегляньте стрілку підказки та спробуйте ще.`,
+      lessonBoardReset: 'Навчальну дошку скинуто до початкової позиції.',
       copiedFen: 'FEN скопійовано у буфер обміну.',
       copiedPgn: 'PGN-транскрипт скопійовано у буфер обміну.',
       copyFailed: 'Буфер обміну недоступний у цьому браузері.',
@@ -1100,6 +1383,7 @@ export const COPY: Record<Lang, CopyDictionary> = {
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',
+        missingModule: 'Навчальний модуль не знайдено — повернення до дорожньої карти.',
         unknownRoute: 'Сторінку не знайдено — повернення на ігрову арену.',
       },
     },

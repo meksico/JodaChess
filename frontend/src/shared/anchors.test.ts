@@ -40,6 +40,16 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.adminFeedback).toBe('admin-feedback');
     expect(ANCHORS.adminFeedbackKpis).toBe('admin-feedback__kpis');
     expect(ANCHORS.adminFeedbackList).toBe('admin-feedback__list');
+    expect(ANCHORS.roadmapDrawer).toBe('roadmap-drawer');
+    expect(ANCHORS.roadmapDrawerPhaseList).toBe('roadmap-drawer__phase-list');
+    expect(ANCHORS.roadmapDrawerTierList).toBe('roadmap-drawer__tier-list');
+    expect(ANCHORS.roadmapDrawerModuleCard).toBe('roadmap-drawer__module-card');
+    expect(ANCHORS.learnArena).toBe('learn-arena');
+    expect(ANCHORS.learnArenaBoard).toBe('learn-arena__board');
+    expect(ANCHORS.learnArenaArrows).toBe('learn-arena__arrows');
+    expect(ANCHORS.learnArenaLesson).toBe('learn-arena__lesson');
+    expect(ANCHORS.learnArenaMicrocheck).toBe('learn-arena__microcheck');
+    expect(ANCHORS.learnArenaPractice).toBe('learn-arena__practice');
     expect(ANCHORS.toastBanner).toBe('toast-banner');
   });
 });

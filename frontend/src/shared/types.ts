@@ -235,3 +235,175 @@ export interface UserSession {
   isAdmin: boolean;
   latestScores5d?: Scores5D | null;
 }
+
+export type CurriculumReleaseTag = 'v0.2.0' | 'v0.3.0';
+export type PedagogySystem =
+  | 'MINIGAMES'
+  | 'STEPS'
+  | 'ENDGAMES'
+  | 'IMBALANCES'
+  | 'WOODPECKER'
+  | 'YUSUPOV';
+export type ModuleSubTier = 'Intro' | 'Core' | 'Mastery' | 'Gate' | 'Orange' | 'Blue' | 'Green';
+export type LessonContentType = 'CONCEPT_CARD' | 'ANNOTATED_GAME' | 'IMBALANCE_GUIDE';
+export type ExerciseMode =
+  | 'SANDBOX_DRILL'
+  | 'PUZZLE_GUIDED'
+  | 'PUZZLE_DIAGNOSTIC'
+  | 'WOODPECKER_ITEM'
+  | 'IMBALANCE_TAGGER'
+  | 'LESSON_EXAM';
+export type GateRuleType =
+  | 'none'
+  | 'min_score'
+  | 'consecutive_clears'
+  | 'diagnostic_accuracy'
+  | 'exam_points'
+  | 'woodpecker_sprint';
+export type ModuleProgressStatus = 'locked' | 'unlocked' | 'in_progress' | 'cooldown' | 'mastered';
+
+export interface LocalizedText {
+  en: string;
+  uk: string;
+}
+
+export interface EloBand {
+  min: number;
+  max: number;
+}
+
+export interface StarRubric {
+  oneStarMin: number;
+  twoStarMin: number;
+  threeStarMin: number;
+}
+
+export interface GateRule {
+  ruleType: GateRuleType;
+  requiredModuleId?: string | null;
+  minScore100?: number | null;
+  minAccuracyPct?: number | null;
+  consecutiveClears?: number | null;
+  maxHintsAllowed?: number | null;
+  timeLimitSec?: number | null;
+  cooldownDaysOnPartial?: number | null;
+  starRubric: StarRubric;
+}
+
+export interface CurriculumPhaseSpec {
+  phaseId: 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
+  order: number;
+  pedagogySystem: PedagogySystem;
+  title: LocalizedText;
+  summary: LocalizedText;
+  targetEloBand: EloBand;
+  playableInRelease: CurriculumReleaseTag;
+  unlockGate: GateRule;
+}
+
+export interface ModuleSpec {
+  moduleId: string;
+  code: string;
+  phaseId: 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
+  tierCode: string;
+  order: number;
+  title: LocalizedText;
+  objective: LocalizedText;
+  subTier: ModuleSubTier;
+  playableInRelease: CurriculumReleaseTag;
+  primaryMode: ExerciseMode;
+  isDiagnosticMix: boolean;
+  hintsEnabled: boolean;
+  sessionDrawCount: number;
+  poolSize: number;
+  skillWeights: Scores5D;
+  exitGate: GateRule;
+}
+
+export interface UserModuleProgress {
+  uid: string;
+  moduleId: string;
+  phaseId: 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
+  status: ModuleProgressStatus;
+  bestScore100: number;
+  stars: number;
+  currentStreak: number;
+  bestStreak: number;
+  attemptsCount: number;
+  lastSessionId?: string | null;
+  cooldownUntil?: string | null;
+  completedAt?: string | null;
+  updatedAt: string;
+}
+
+export interface ModuleWithProgress {
+  module: ModuleSpec;
+  progress: UserModuleProgress;
+}
+
+export interface CurriculumPhaseSummary {
+  phase: CurriculumPhaseSpec;
+  unlocked: boolean;
+  totalModules: number;
+  playableModules: number;
+  masteredModules: number;
+  earnedStars: number;
+  maxStars: number;
+  modules: ModuleWithProgress[];
+}
+
+export interface CurriculumPhasesResponse {
+  schemaVersion: string;
+  catalogRevision: string;
+  etag: string;
+  phases: CurriculumPhaseSummary[];
+}
+
+export interface LessonBoardState {
+  initialFen: string;
+  pgnLine: string;
+  highlights: string[];
+  arrows: ArrowHint[];
+}
+
+export interface LessonMicroCheck {
+  prompt: LocalizedText;
+  validUciMoves: string[];
+  successNote: LocalizedText;
+  hintNote: LocalizedText;
+}
+
+export interface LessonBlock {
+  lessonId: string;
+  moduleId: string;
+  phaseId: 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
+  order: number;
+  contentType: LessonContentType;
+  title: LocalizedText;
+  bodyMarkdown: LocalizedText;
+  boardState: LessonBoardState;
+  microCheck: LessonMicroCheck | null;
+}
+
+export interface CurriculumExerciseSummary {
+  exerciseId: string;
+  moduleId: string;
+  phaseId: string;
+  mode: ExerciseMode;
+  initialFen: string;
+  playerColor: 'w' | 'b';
+  prompt?: LocalizedText;
+  rating?: number | null;
+  timeLimitSec?: number | null;
+  themes?: string[];
+}
+
+export interface CurriculumModuleDetailResponse {
+  catalogRevision: string;
+  phase: CurriculumPhaseSpec;
+  module: ModuleSpec;
+  progress: UserModuleProgress;
+  lessons: LessonBlock[];
+  exercises: CurriculumExerciseSummary[];
+  mistakeVaultExerciseIds: string[];
+}

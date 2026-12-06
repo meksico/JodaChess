@@ -8,11 +8,15 @@ import { ANCHORS } from '../shared/anchors';
 
 interface BoardArrowsOverlayProps {
   arrows: readonly ArrowHint[];
+  id?: string;
 }
 
 const ARROW_COLORS: readonly ArrowColor[] = ['green', 'amber', 'red', 'blue'];
 
-export function BoardArrowsOverlay({ arrows }: BoardArrowsOverlayProps) {
+export function BoardArrowsOverlay({
+  arrows,
+  id = ANCHORS.playArenaArrows,
+}: BoardArrowsOverlayProps) {
   const renderedArrows = useMemo(
     () =>
       arrows
@@ -27,7 +31,7 @@ export function BoardArrowsOverlay({ arrows }: BoardArrowsOverlayProps) {
 
   return (
     <svg
-      id={ANCHORS.playArenaArrows}
+      id={id}
       viewBox="0 0 100 100"
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-20 h-full w-full"

@@ -51,6 +51,31 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
       route: { name: 'admin', filter: 'all' },
       canonicalUrl: '/admin/feedback?filter=all',
     });
+
+    expect(parseRoute('/roadmap', '')).toEqual({
+      route: { name: 'roadmap', phase: 'phase_1' },
+      canonicalUrl: '/roadmap?phase=phase_1',
+    });
+
+    expect(parseRoute('/roadmap', '?phase=phase_3')).toEqual({
+      route: { name: 'roadmap', phase: 'phase_3' },
+      canonicalUrl: '/roadmap?phase=phase_3',
+    });
+
+    expect(parseRoute('/roadmap', '?phase=phase_99')).toEqual({
+      route: { name: 'roadmap', phase: 'phase_1' },
+      canonicalUrl: '/roadmap?phase=phase_1',
+    });
+
+    expect(parseRoute('/learn/mg_1_1_1', '')).toEqual({
+      route: { name: 'learn', moduleId: 'mg_1_1_1', tab: 'lesson' },
+      canonicalUrl: '/learn/mg_1_1_1?tab=lesson',
+    });
+
+    expect(parseRoute('/learn/st_2_1_1', '?tab=practice')).toEqual({
+      route: { name: 'learn', moduleId: 'st_2_1_1', tab: 'practice' },
+      canonicalUrl: '/learn/st_2_1_1?tab=practice',
+    });
   });
 
   it('keeps query parameters strictly view-scoped', () => {
@@ -61,15 +86,23 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
 
     const playParsed = parseRoute(
       '/play',
-      '?mode=sparring&level=2&filter=confusing&fromDate=2026-12-01&limit=10',
+      '?mode=sparring&level=2&filter=confusing&fromDate=2026-12-01&limit=10&phase=phase_2&tab=practice',
     );
     expect(playParsed.canonicalUrl).toBe('/play?mode=sparring&level=2');
     expect(playParsed.canonicalUrl).not.toContain('filter=');
     expect(playParsed.canonicalUrl).not.toContain('fromDate=');
     expect(playParsed.canonicalUrl).not.toContain('limit=');
+    expect(playParsed.canonicalUrl).not.toContain('phase=');
+    expect(playParsed.canonicalUrl).not.toContain('tab=');
+
+    const roadmapParsed = parseRoute('/roadmap', '?phase=phase_2&mode=etude&tab=practice');
+    expect(roadmapParsed.canonicalUrl).toBe('/roadmap?phase=phase_2');
+
+    const learnParsed = parseRoute('/learn/mg_1_1_1', '?tab=lesson&phase=phase_3&filter=all');
+    expect(learnParsed.canonicalUrl).toBe('/learn/mg_1_1_1?tab=lesson');
   });
 
-  it('recovers safely with notices on invalid etude, missing gameId, or unknown paths', () => {
+  it('recovers safely with notices on invalid etude, missing gameId, missing moduleId, or unknown paths', () => {
     const badEtude = parseRoute('/play', '?mode=etude&id=etude-99');
     expect(badEtude.notice).toBe('invalidEtude');
     expect(badEtude.canonicalUrl).toBe('/play?mode=etude&id=etude-1');
@@ -77,6 +110,10 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
     const missingGame = parseRoute('/scorecard/', '');
     expect(missingGame.notice).toBe('missingGame');
     expect(missingGame.canonicalUrl).toBe('/play?mode=sparring&level=1');
+
+    const missingModule = parseRoute('/learn/', '');
+    expect(missingModule.notice).toBe('missingModule');
+    expect(missingModule.canonicalUrl).toBe('/roadmap?phase=phase_1');
 
     const unknown = parseRoute('/does/not/exist', '');
     expect(unknown.notice).toBe('unknownRoute');

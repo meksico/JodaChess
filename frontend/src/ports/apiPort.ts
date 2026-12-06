@@ -1,9 +1,11 @@
-import type { AdminFilter } from '../shared/routes';
+import type { AdminFilter, PhaseId } from '../shared/routes';
 import type {
   AdminFeedbackData,
   AdminFeedbackQueryOptions,
   CoachCommentRequest,
   CoachCommentResponse,
+  CurriculumModuleDetailResponse,
+  CurriculumPhasesResponse,
   FeedbackPulseRequest,
   FeedbackPulseResponse,
   FeedbackReactionRequest,
@@ -52,4 +54,6 @@ export interface ApiPort {
   requestCoachComment(payload: CoachCommentRequest): Promise<CoachCommentResponse>;
   submitFeedbackReaction(payload: FeedbackReactionRequest): Promise<FeedbackReactionResponse>;
   submitFeedbackPulse(payload: FeedbackPulseRequest): Promise<FeedbackPulseResponse>;
+  getCurriculumPhases(phaseId?: PhaseId): Promise<CurriculumPhasesResponse>;
+  getCurriculumModule(moduleId: string): Promise<CurriculumModuleDetailResponse | null>;
 }
