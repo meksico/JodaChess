@@ -27,6 +27,7 @@ UserRole = Literal["user", "admin"]
 GameMode = Literal["sparring", "etude", "rapid_training", "sandbox"]
 GameResult = Literal["win", "loss", "draw"]
 ModuleProgressStatus = Literal["locked", "unlocked", "in_progress", "cooldown", "mastered"]
+CurriculumSessionType = Literal["standard", "woodpecker_sprint"]
 CoachActor = Literal["player", "ai"]
 CoachTrigger = Literal[
     "ai_move",
@@ -476,6 +477,7 @@ class GameCreateRequest(_CamelModel):
     self_review: SelfReviewPayload | None = Field(default=None, alias="selfReview")
     highlight_move: str = Field(default="", alias="highlightMove")
     turning_point: str = Field(default="", alias="turningPoint")
+    duration_sec: int | None = Field(default=None, ge=0, le=28800, alias="durationSec")
 
     @field_validator("game_id")
     @classmethod
@@ -526,6 +528,7 @@ class GameCreateResponse(_CamelModel):
 
     game_id: str = Field(alias="gameId")
     saved_at: str = Field(alias="savedAt")
+    streak_delta: StreakDeltaSummary | None = Field(default=None, alias="streakDelta")
 
 
 class FeedbackReactionRequest(_CamelModel):
@@ -777,6 +780,7 @@ class CurriculumSessionCreateRequest(_CamelModel):
     duration_sec: int = Field(default=0, ge=0, le=28800, alias="durationSec")
     hints_used: int | None = Field(default=None, ge=0, alias="hintsUsed")
     completed_lesson: bool = Field(default=False, alias="completedLesson")
+    session_type: CurriculumSessionType = Field(default="standard", alias="sessionType")
 
     @field_validator("session_id")
     @classmethod
@@ -820,4 +824,215 @@ class CurriculumSessionResponse(_CamelModel):
         default_factory=list,
         alias="remedialModuleIds",
     )
+    streak_delta: StreakDeltaSummary | None = Field(default=None, alias="streakDelta")
     recorded_at: str = Field(alias="recordedAt")
+
+
+class WeeklyLoopRatio(_CamelModel):
+    """Rolling 7-day active-minute 50/30/20 cadence ratio (STRK-05)."""
+
+    curriculum_pct: float = Field(default=0.0, ge=0.0, le=100.0, alias="curriculumPct")
+    rapid_pct: float = Field(default=0.0, ge=0.0, le=100.0, alias="rapidPct")
+    review_pct: float = Field(default=0.0, ge=0.0, le=100.0, alias="reviewPct")
+    balanced: bool = False
+    phase1_grace_active: bool = Field(default=False, alias="phase1GraceActive")
+    total_active_minutes_7d: int = Field(default=0, ge=0, alias="totalActiveMinutes7d")
+
+
+class Scores5DSum(_CamelModel):
+    """Accumulated 5D score sums inside a daily activity bucket."""
+
+    material: int = Field(default=0, ge=0)
+    tactics: int = Field(default=0, ge=0)
+    calculation: int = Field(default=0, ge=0)
+    king_safety: int = Field(default=0, ge=0, alias="kingSafety")
+    tempo: int = Field(default=0, ge=0)
+
+
+class DailyActivityBucket(_CamelModel):
+    """Per-local-day activity, puzzle accuracy, and 5D telemetry (pruned to 30 days)."""
+
+    curriculum_min: int = Field(default=0, ge=0, alias="curriculumMin")
+    rapid_min: int = Field(default=0, ge=0, alias="rapidMin")
+    review_min: int = Field(default=0, ge=0, alias="reviewMin")
+    woodpecker_sprint_min: int = Field(default=0, ge=0, alias="woodpeckerSprintMin")
+    lessons_completed: int = Field(default=0, ge=0, alias="lessonsCompleted")
+    calibrated_puzzles_solved: int = Field(
+        default=0,
+        ge=0,
+        alias="calibratedPuzzlesSolved",
+    )
+    calibrated_puzzles_correct: int = Field(
+        default=0,
+        ge=0,
+        alias="calibratedPuzzlesCorrect",
+    )
+    qualified: bool = False
+    scores_5d_sum: Scores5DSum = Field(default_factory=Scores5DSum, alias="scores5dSum")
+    scores_5d_count: int = Field(default=0, ge=0, alias="scores5dCount")
+
+
+class RecentGameTelemetry(_CamelModel):
+    """Rolling last-10 game telemetry entry stored inside user_streak_states."""
+
+    game_id: str = Field(alias="gameId")
+    mode: GameMode
+    result: GameResult | None = None
+    moves_count: int = Field(default=0, ge=0, alias="movesCount")
+    rapid_valid: bool = Field(default=False, alias="rapidValid")
+    self_review_valid: bool = Field(default=False, alias="selfReviewValid")
+    void_disconnect: bool = Field(default=False, alias="voidDisconnect")
+    void_disconnect_forgiven: bool = Field(default=False, alias="voidDisconnectForgiven")
+    saved_at: str = Field(default="", alias="savedAt")
+
+
+class UserStreakState(_CamelModel):
+    """Canonical 1:1 user_streak_states/{uid} state for STRK-01..08 (#43, REQ-GAM-001)."""
+
+    uid: str
+    current_daily_streak: int = Field(default=0, ge=0, alias="currentDailyStreak")
+    longest_daily_streak: int = Field(default=0, ge=0, alias="longestDailyStreak")
+    total_active_days: int = Field(default=0, ge=0, alias="totalActiveDays")
+    streak_shields_available: int = Field(
+        default=0,
+        ge=0,
+        le=2,
+        alias="streakShieldsAvailable",
+    )
+    shields_consumed_in_run: int = Field(default=0, ge=0, alias="shieldsConsumedInRun")
+    shield_earned_dates: list[str] = Field(
+        default_factory=list,
+        alias="shieldEarnedDates",
+    )
+    paused_peak_streak: int = Field(default=0, ge=0, alias="pausedPeakStreak")
+    rebound_week_active: bool = Field(default=False, alias="reboundWeekActive")
+    rebound_qualified_days: int = Field(
+        default=0,
+        ge=0,
+        le=5,
+        alias="reboundQualifiedDays",
+    )
+    rebound_window_start_date: str | None = Field(
+        default=None,
+        alias="reboundWindowStartDate",
+    )
+    rebound_restored_count: int = Field(default=0, ge=0, alias="reboundRestoredCount")
+    last_qualified_local_date: str | None = Field(
+        default=None,
+        alias="lastQualifiedLocalDate",
+    )
+    last_evaluated_local_date: str | None = Field(
+        default=None,
+        alias="lastEvaluatedLocalDate",
+    )
+    weekly_cadence_streak: int = Field(default=0, ge=0, alias="weeklyCadenceStreak")
+    last_cadence_iso_week: str | None = Field(default=None, alias="lastCadenceIsoWeek")
+    weekly_loop_ratio: WeeklyLoopRatio = Field(
+        default_factory=WeeklyLoopRatio,
+        alias="weeklyLoopRatio",
+    )
+    daily_active_minutes_today: int = Field(
+        default=0,
+        ge=0,
+        alias="dailyActiveMinutesToday",
+    )
+    fatigue_warning_active: bool = Field(default=False, alias="fatigueWarningActive")
+    fatigue_cap_reached_today: bool = Field(
+        default=False,
+        alias="fatigueCapReachedToday",
+    )
+    distinct_phases_touched: list[str] = Field(
+        default_factory=list,
+        alias="distinctPhasesTouched",
+    )
+    zero_hang_puzzle_streak: int = Field(default=0, ge=0, alias="zeroHangPuzzleStreak")
+    best_zero_hang_puzzle_streak: int = Field(
+        default=0,
+        ge=0,
+        alias="bestZeroHangPuzzleStreak",
+    )
+    total_calibrated_puzzles_solved: int = Field(
+        default=0,
+        ge=0,
+        alias="totalCalibratedPuzzlesSolved",
+    )
+    total_calibrated_puzzles_correct: int = Field(
+        default=0,
+        ge=0,
+        alias="totalCalibratedPuzzlesCorrect",
+    )
+    valid_rapid_games_count: int = Field(default=0, ge=0, alias="validRapidGamesCount")
+    valid_self_reviews_count: int = Field(
+        default=0,
+        ge=0,
+        alias="validSelfReviewsCount",
+    )
+    void_disconnect_iso_week: str | None = Field(
+        default=None,
+        alias="voidDisconnectIsoWeek",
+    )
+    void_disconnect_count_in_week: int = Field(
+        default=0,
+        ge=0,
+        alias="voidDisconnectCountInWeek",
+    )
+    recent_game_results: list[RecentGameTelemetry] = Field(
+        default_factory=list,
+        alias="recentGameResults",
+    )
+    daily_buckets: dict[str, DailyActivityBucket] = Field(
+        default_factory=dict,
+        alias="dailyBuckets",
+    )
+    updated_at: str = Field(default="", alias="updatedAt")
+
+
+class StreakDeltaSummary(_CamelModel):
+    """Concise per-event streak/fatigue/STRK-07/08 outcome returned on session/game writes."""
+
+    logical_date: str = Field(alias="logicalDate")
+    qualified_today: bool = Field(alias="qualifiedToday")
+    newly_qualified_today: bool = Field(default=False, alias="newlyQualifiedToday")
+    current_daily_streak: int = Field(ge=0, alias="currentDailyStreak")
+    longest_daily_streak: int = Field(ge=0, alias="longestDailyStreak")
+    streak_shields_available: int = Field(
+        ge=0,
+        le=2,
+        alias="streakShieldsAvailable",
+    )
+    shield_earned_today: bool = Field(default=False, alias="shieldEarnedToday")
+    shields_consumed_on_gap: int = Field(default=0, ge=0, alias="shieldsConsumedOnGap")
+    soft_reset_applied: bool = Field(default=False, alias="softResetApplied")
+    rebound_week_active: bool = Field(default=False, alias="reboundWeekActive")
+    rebound_restored: bool = Field(default=False, alias="reboundRestored")
+    daily_active_minutes_today: int = Field(ge=0, alias="dailyActiveMinutesToday")
+    fatigue_warning_active: bool = Field(default=False, alias="fatigueWarningActive")
+    fatigue_cap_reached_today: bool = Field(
+        default=False,
+        alias="fatigueCapReachedToday",
+    )
+    credit_frozen_by_fatigue: bool = Field(
+        default=False,
+        alias="creditFrozenByFatigue",
+    )
+    woodpecker_sprint_exempt: bool = Field(
+        default=False,
+        alias="woodpeckerSprintExempt",
+    )
+    rapid_game_valid: bool | None = Field(default=None, alias="rapidGameValid")
+    self_review_valid: bool | None = Field(default=None, alias="selfReviewValid")
+
+
+class UserAchievementRecord(_CamelModel):
+    """Per-user achievement progress/unlock record stored in user_achievements."""
+
+    uid: str
+    badge_id: str = Field(alias="badgeId")
+    progress_value: float = Field(default=0.0, ge=0.0, alias="progressValue")
+    target_threshold: float = Field(gt=0.0, alias="targetThreshold")
+    unlocked: bool = False
+    unlocked_at: str | None = Field(default=None, alias="unlockedAt")
+
+
+GameCreateResponse.model_rebuild()
+CurriculumSessionResponse.model_rebuild()

@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.2.8] - 2026-12-06
+
+### Added
+- Implemented deterministic timezone-aware streak engine (`backend/src/jodachess/domain/streak_engine.py`) and canonical `user_streak_states` / `user_achievements` domain schemas (`domain/models.py`): `03:59` local logical-date cutoff via `zoneinfo.ZoneInfo` with DST spring-forward/fall-back safety, `STRK-01` (`OR` rule: `>= 1` Lesson/Module or `>= 10` calibrated puzzles @ `>= 70%`), `STRK-02` (rolling 14-day shield bank: 1 per 7 qualified days, max 2, auto-consume on unscheduled miss), `STRK-03` (1–2 weekly rest days freeze without draining shields), `STRK-04` (soft reset to `{0, 7, 14, 30, 60}` milestone floor + 5/7-day Rebound Week restoring `pausedPeakStreak`), `STRK-05` (rolling 7-day active-minute 50/30/20 cadence ratio + Phase 1 novice grace + rolling 30-day `dailyBuckets` pruning), `STRK-06` (60-min soft warning, 90-min credit cap with Woodpecker Cycle 6/7 `woodpecker_sprint` exemption), `STRK-07` (`15+10`/`10+5` Rapid validity, `>= 30` moves, no resign `< 15`, 1 void disconnect/week), and `STRK-08` (`completedBeforeEngine` + `>= 200` words or `>= 3` variations) (`#43`, `REQ-GAM-001`).
+- Extended `StoragePort`, `InMemoryStorageAdapter`, and `FirestoreStorageAdapter` with `get_streak_state`, `upsert_streak_state` (full-document replace so pruned 30-day buckets drop cleanly), `list_achievements`, and `upsert_achievement` (`#43`, `REQ-NFR-001`, `REQ-NFR-003`).
+- Exposed zero-write `GET /api/gamification/summary` (returning projected `UserStreakState` + all 32 static catalog badges hydrated with stored `user_achievements`, `X-Catalog-ETag`, `0` catalog reads) and wired `STRK-01..08` evaluation hooks with `streakDelta` responses into `POST /api/curriculum/sessions` (preserving zero-write idempotent replays) and `POST /api/games` (`#43`, `REQ-GAM-001`, `REQ-NFR-001`).
+- Added comprehensive DST, boundary, `STRK-01..08`, zero-write, and 100% `InMemoryStorageAdapter` vs `FirestoreStorageAdapter` parity pytest suite in `backend/tests/test_streak_engine.py` (`#43`).
+
 ## [0.2.7] - 2026-12-06
 
 ### Added

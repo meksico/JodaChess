@@ -29,10 +29,12 @@ from jodachess.domain.models import (
     GameSessionCreateRequest,
     GameSessionResponse,
     PulseRecord,
+    UserAchievementRecord,
     UserExerciseState,
     UserModuleProgress,
     UserProfile,
     UserProfilePatchRequest,
+    UserStreakState,
 )
 
 
@@ -50,6 +52,8 @@ class InMemoryStorageAdapter:
         self._admin_counters: AdminFeedbackCounters = AdminFeedbackCounters()
         self._module_progress: dict[str, UserModuleProgress] = {}
         self._exercise_states: dict[str, UserExerciseState] = {}
+        self._streak_states: dict[str, UserStreakState] = {}
+        self._achievements: dict[str, UserAchievementRecord] = {}
 
     def get_user(self, uid: str) -> UserProfile | None:
         """Fetch an existing user profile by uid without mutating state."""
@@ -407,4 +411,39 @@ class InMemoryStorageAdapter:
         stored = state.model_copy(deep=True)
         with self._lock:
             self._exercise_states[doc_id] = stored
+        return stored.model_copy(deep=True)
+
+    def get_streak_state(self, uid: str) -> UserStreakState | None:
+        """Fetch user_streak_states/{uid} from in-memory store."""
+        with self._lock:
+            record = self._streak_states.get(uid)
+            return record.model_copy(deep=True) if record is not None else None
+
+    def upsert_streak_state(self, state: UserStreakState) -> UserStreakState:
+        """Store or replace user_streak_states/{uid}."""
+        stored = state.model_copy(deep=True)
+        with self._lock:
+            self._streak_states[state.uid] = stored
+        return stored.model_copy(deep=True)
+
+    def list_achievements(self, uid: str) -> list[UserAchievementRecord]:
+        """List stored user_achievements records belonging to uid."""
+        with self._lock:
+            items = [
+                item.model_copy(deep=True)
+                for item in self._achievements.values()
+                if item.uid == uid
+            ]
+        items.sort(key=lambda item: item.badge_id)
+        return items
+
+    def upsert_achievement(
+        self,
+        record: UserAchievementRecord,
+    ) -> UserAchievementRecord:
+        """Upsert user_achievements/{uid}__{badgeId}."""
+        doc_id = f"{record.uid}__{record.badge_id}"
+        stored = record.model_copy(deep=True)
+        with self._lock:
+            self._achievements[doc_id] = stored
         return stored.model_copy(deep=True)

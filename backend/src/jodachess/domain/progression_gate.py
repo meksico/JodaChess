@@ -72,6 +72,8 @@ class SessionEvaluationPlan:
     response: CurriculumSessionResponse
     progress_writes: tuple[UserModuleProgress, ...]
     exercise_writes: tuple[UserExerciseState, ...]
+    metrics: SessionScoreMetrics | None = None
+    decision: GateDecision | None = None
 
 
 def _parse_iso_utc(ts: str) -> datetime:
@@ -872,4 +874,6 @@ def plan_curriculum_session(
         response=response,
         progress_writes=tuple(progress_writes),
         exercise_writes=tuple(vault_updates),
+        metrics=metrics,
+        decision=decision,
     )

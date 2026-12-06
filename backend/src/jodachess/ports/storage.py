@@ -15,10 +15,12 @@ from jodachess.domain.models import (
     GameSessionCreateRequest,
     GameSessionResponse,
     PulseRecord,
+    UserAchievementRecord,
     UserExerciseState,
     UserModuleProgress,
     UserProfile,
     UserProfilePatchRequest,
+    UserStreakState,
 )
 
 
@@ -131,4 +133,23 @@ class StoragePort(Protocol):
         state: UserExerciseState,
     ) -> UserExerciseState:
         """Persist or update user_exercise_states/{uid}__{exerciseId}."""
+        ...
+
+    def get_streak_state(self, uid: str) -> UserStreakState | None:
+        """Fetch user_streak_states/{uid} or return None if not yet created."""
+        ...
+
+    def upsert_streak_state(self, state: UserStreakState) -> UserStreakState:
+        """Persist or replace user_streak_states/{uid}."""
+        ...
+
+    def list_achievements(self, uid: str) -> list[UserAchievementRecord]:
+        """List stored user_achievements records belonging to uid."""
+        ...
+
+    def upsert_achievement(
+        self,
+        record: UserAchievementRecord,
+    ) -> UserAchievementRecord:
+        """Persist or update user_achievements/{uid}__{badgeId}."""
         ...

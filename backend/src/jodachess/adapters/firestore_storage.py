@@ -43,11 +43,13 @@ from jodachess.domain.models import (
     PulseRecord,
     ReactionCounts,
     Scores5D,
+    UserAchievementRecord,
     UserExerciseState,
     UserModuleProgress,
     UserProfile,
     UserProfilePatchRequest,
     UserSettings,
+    UserStreakState,
 )
 
 USERS_COLLECTION: str = "users"
@@ -56,6 +58,8 @@ FEEDBACK_EVENTS_COLLECTION: str = "feedback_events"
 PULSES_COLLECTION: str = "pulses"
 USER_MODULE_PROGRESS_COLLECTION: str = "user_module_progress"
 USER_EXERCISE_STATES_COLLECTION: str = "user_exercise_states"
+USER_STREAK_STATES_COLLECTION: str = "user_streak_states"
+USER_ACHIEVEMENTS_COLLECTION: str = "user_achievements"
 SYSTEM_COUNTERS_COLLECTION: str = "system_counters"
 ADMIN_FEEDBACK_COUNTER_DOC_ID: str = "admin_feedback"
 _ORDER_DESCENDING: str = "DESCENDING"
@@ -1199,3 +1203,91 @@ class FirestoreStorageAdapter:
             .set(payload, merge=True)
         )
         return state.model_copy(deep=True)
+
+    def _deserialize_streak_state(
+        self,
+        doc_id: str,
+        raw: Mapping[str, object],
+    ) -> UserStreakState:
+        """Parse a Firestore user_streak_states/{uid} document with safe defaults."""
+        payload: dict[str, object] = dict(raw)
+        payload["uid"] = str(raw.get("uid") or doc_id)
+        payload["updatedAt"] = _normalize_timestamp(raw.get("updatedAt"), fallback="")
+        return UserStreakState.model_validate(payload)
+
+    def _deserialize_achievement(
+        self,
+        doc_id: str,
+        raw: Mapping[str, object],
+    ) -> UserAchievementRecord:
+        """Parse a Firestore user_achievements/{uid}__{badgeId} document."""
+        fallback_uid, _, fallback_badge = doc_id.partition("__")
+        raw_unlocked_at = raw.get("unlockedAt")
+        unlocked_at = (
+            _normalize_timestamp(raw_unlocked_at, fallback="") or None
+            if raw_unlocked_at is not None
+            else None
+        )
+        payload: dict[str, object] = {
+            "uid": str(raw.get("uid") or fallback_uid),
+            "badgeId": str(raw.get("badgeId") or fallback_badge),
+            "progressValue": raw.get("progressValue", 0.0),
+            "targetThreshold": raw.get("targetThreshold", 1.0),
+            "unlocked": bool(raw.get("unlocked", False)),
+            "unlockedAt": unlocked_at,
+        }
+        return UserAchievementRecord.model_validate(payload)
+
+    def get_streak_state(self, uid: str) -> UserStreakState | None:
+        """Fetch user_streak_states/{uid} with O(1) point read."""
+        snapshot = (
+            self._client.collection(USER_STREAK_STATES_COLLECTION)
+            .document(uid)
+            .get()
+        )
+        if not snapshot.exists:
+            return None
+        data = snapshot.to_dict()
+        if not isinstance(data, Mapping):
+            return None
+        return self._deserialize_streak_state(snapshot.id, data)
+
+    def upsert_streak_state(self, state: UserStreakState) -> UserStreakState:
+        """Persist user_streak_states/{uid} (full replace so pruned 30d buckets drop)."""
+        payload = state.model_dump(by_alias=True)
+        (
+            self._client.collection(USER_STREAK_STATES_COLLECTION)
+            .document(state.uid)
+            .set(payload, merge=False)
+        )
+        return state.model_copy(deep=True)
+
+    def list_achievements(self, uid: str) -> list[UserAchievementRecord]:
+        """List stored user_achievements documents for uid."""
+        col = self._client.collection(USER_ACHIEVEMENTS_COLLECTION)
+        items: list[UserAchievementRecord] = []
+        for snap in _query_collection_by_uid(col, uid):
+            if not snap.exists:
+                continue
+            data = snap.to_dict()
+            if not isinstance(data, Mapping):
+                continue
+            rec = self._deserialize_achievement(snap.id, data)
+            if rec.uid == uid:
+                items.append(rec)
+        items.sort(key=lambda item: item.badge_id)
+        return items
+
+    def upsert_achievement(
+        self,
+        record: UserAchievementRecord,
+    ) -> UserAchievementRecord:
+        """Persist user_achievements/{uid}__{badgeId} via merge write."""
+        doc_id = f"{record.uid}__{record.badge_id}"
+        payload = record.model_dump(by_alias=True)
+        (
+            self._client.collection(USER_ACHIEVEMENTS_COLLECTION)
+            .document(doc_id)
+            .set(payload, merge=True)
+        )
+        return record.model_copy(deep=True)

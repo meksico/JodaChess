@@ -64,6 +64,13 @@ from jodachess.domain.progression_gate import (
     plan_curriculum_session,
     resolve_effective_module_progress,
 )
+from jodachess.domain.streak_engine import (
+    GamificationSummaryResponse,
+    apply_curriculum_session_to_streak,
+    apply_game_to_streak,
+    build_gamification_summary,
+    parse_utc_iso,
+)
 from jodachess.presentation.dependencies import AppContainer, build_container
 
 
@@ -149,6 +156,17 @@ def _get_user_for_write(
     existing = container.storage.get_user(verified.uid)
     if existing is None:
         return container.storage.upsert_user(verified)
+    return _merge_verified_over_stored(existing, verified)
+
+
+def _get_user_readonly(
+    verified: Annotated[UserProfile, Depends(_verify_auth_user)],
+    container: Annotated[AppContainer, Depends(_get_container)],
+) -> UserProfile:
+    """Hydrate caller profile & settings with zero storage writes (REQ-USER-002)."""
+    existing = container.storage.get_user(verified.uid)
+    if existing is None:
+        return verified
     return _merge_verified_over_stored(existing, verified)
 
 
@@ -350,9 +368,22 @@ def _register_api_routes(app: FastAPI) -> None:
         user: Annotated[UserProfile, Depends(_get_user_for_write)],
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> GameCreateResponse:
-        """Persist a completed game and its 5D scorecard."""
+        """Persist a completed game, its 5D scorecard, and STRK-05..08 streak updates."""
         record = container.storage.save_game(user.uid, payload)
-        return GameCreateResponse(game_id=record.game_id, saved_at=record.saved_at)
+        stored_streak = container.storage.get_streak_state(user.uid)
+        updated_streak, streak_delta = apply_game_to_streak(
+            stored_streak,
+            user,
+            game=record,
+            duration_sec=payload.duration_sec,
+            now_utc=parse_utc_iso(utc_now_iso()),
+        )
+        container.storage.upsert_streak_state(updated_streak)
+        return GameCreateResponse(
+            game_id=record.game_id,
+            saved_at=record.saved_at,
+            streak_delta=streak_delta,
+        )
 
     @app.get(
         "/api/games",
@@ -596,19 +627,64 @@ def _register_api_routes(app: FastAPI) -> None:
                 historical = container.storage.get_exercise_state(user.uid, ex_id)
                 if historical is not None:
                     existing_vault.append(historical)
+        now_iso = utc_now_iso()
         plan = plan_curriculum_session(
             uid=user.uid,
             request=payload,
             catalog=catalog,
             stored_progress=stored_progress,
             existing_vault_states=existing_vault,
-            now_iso=utc_now_iso(),
+            now_iso=now_iso,
         )
         for progress_doc in plan.progress_writes:
             container.storage.upsert_module_progress(progress_doc)
         for exercise_doc in plan.exercise_writes:
             container.storage.upsert_exercise_state(exercise_doc)
+        if (
+            not plan.response.idempotent_replay
+            and plan.metrics is not None
+            and plan.decision is not None
+        ):
+            module = catalog.modules_by_id[payload.module_id]
+            stored_streak = container.storage.get_streak_state(user.uid)
+            updated_streak, streak_delta = apply_curriculum_session_to_streak(
+                stored_streak,
+                user,
+                module=module,
+                request=payload,
+                metrics=plan.metrics,
+                decision=plan.decision,
+                now_utc=parse_utc_iso(now_iso),
+            )
+            container.storage.upsert_streak_state(updated_streak)
+            return plan.response.model_copy(update={"streak_delta": streak_delta})
         return plan.response
+
+    @app.get(
+        "/api/gamification/summary",
+        response_model=GamificationSummaryResponse,
+        response_model_by_alias=True,
+        tags=["gamification"],
+    )
+    def get_gamification_summary(
+        response: Response,
+        user: Annotated[UserProfile, Depends(_get_user_readonly)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> GamificationSummaryResponse:
+        """Return projected user_streak_states + merged 32 catalog badges (0 writes)."""
+        catalog = container.catalog.get_catalog()
+        stored_streak = container.storage.get_streak_state(user.uid)
+        stored_achievements = container.storage.list_achievements(user.uid)
+        summary = build_gamification_summary(
+            user,
+            stored_streak,
+            stored_achievements,
+            catalog,
+            now_utc=parse_utc_iso(utc_now_iso()),
+        )
+        response.headers["X-Catalog-ETag"] = catalog.etag
+        response.headers["Cache-Control"] = "private, no-cache"
+        return summary
 
 
 def _resolve_static_media_type(path: Path) -> str | None:
