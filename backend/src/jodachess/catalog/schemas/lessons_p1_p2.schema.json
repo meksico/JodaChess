@@ -183,7 +183,7 @@
   },
   "$id": "https://jodachess.app/schemas/catalog/v1/lessons_p1_p2.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Root contract for catalog/v1/lessons_p1_p2.json.",
+  "description": "Root contract for catalog/v1/lessons_*.json bundles.",
   "properties": {
     "catalogRevision": {
       "minLength": 1,

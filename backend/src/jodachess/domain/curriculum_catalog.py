@@ -16,9 +16,16 @@ from jodachess.domain.catalog_schemas import (
     BoardDimensions,
     CurriculumPhaseSpec,
     EloBand,
+    ExamExerciseSpec,
+    ExerciseMode,
     ExercisesPhase1CatalogFile,
     ExercisesPhase2CatalogFile,
+    ExercisesPhase3CatalogFile,
+    ExercisesPhase4CatalogFile,
+    ExercisesPhase5CatalogFile,
+    ExercisesPhase6CatalogFile,
     GateRule,
+    ImbalanceExerciseSpec,
     LessonBlockSpec,
     LessonBoardState,
     LessonMicroCheck,
@@ -28,10 +35,12 @@ from jodachess.domain.catalog_schemas import (
     ModuleSpec,
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
+    Phase3ExerciseSpec,
     PhasesCatalogFile,
     PuzzleSolutionTree,
     SandboxConfig,
     SkillWeights5D,
+    WoodpeckerExerciseSpec,
 )
 from jodachess.domain.exceptions import AdapterConfigurationError
 from jodachess.domain.models import (
@@ -41,11 +50,18 @@ from jodachess.domain.models import (
     _CamelModel,
 )
 
-# Canonical domain names referenced by REQ-CURR-001 / Story #35.
+# Canonical domain names referenced by REQ-CURR-001 / REQ-CURR-004 / Stories #35 & #49.
 CurriculumPhase = CurriculumPhaseSpec
 Module = ModuleSpec
 LessonBlock = LessonBlockSpec
-ExerciseItem = Phase1ExerciseSpec | Phase2ExerciseSpec
+ExerciseItem = (
+    Phase1ExerciseSpec
+    | Phase2ExerciseSpec
+    | Phase3ExerciseSpec
+    | ImbalanceExerciseSpec
+    | WoodpeckerExerciseSpec
+    | ExamExerciseSpec
+)
 AchievementDefinition = AchievementDefinitionSpec
 
 CATALOG_BUNDLE_FILENAMES: tuple[str, ...] = (
@@ -55,6 +71,29 @@ CATALOG_BUNDLE_FILENAMES: tuple[str, ...] = (
     "exercises_p1.json",
     "exercises_p2.json",
     "badges.json",
+)
+OPTIONAL_LESSON_BUNDLE_FILENAMES: tuple[str, ...] = (
+    "lessons_p3.json",
+    "lessons_p4.json",
+    "lessons_p5.json",
+    "lessons_p6.json",
+)
+OPTIONAL_PHASE6_EXERCISE_FILENAMES: tuple[str, ...] = (
+    "exercises_p6_orange.json",
+    "exercises_p6_blue.json",
+    "exercises_p6_green.json",
+)
+OPTIONAL_CATALOG_BUNDLE_FILENAMES: tuple[str, ...] = (
+    "lessons_p3.json",
+    "exercises_p3.json",
+    "lessons_p4.json",
+    "exercises_p4.json",
+    "lessons_p5.json",
+    "exercises_p5.json",
+    "lessons_p6.json",
+    "exercises_p6_orange.json",
+    "exercises_p6_blue.json",
+    "exercises_p6_green.json",
 )
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
@@ -90,14 +129,14 @@ class CurriculumPhasesResponse(_CamelModel):
 
 
 class CurriculumModuleDetailResponse(_CamelModel):
-    """Response contract for GET /api/curriculum/modules/{moduleId} (#35)."""
+    """Response contract for GET /api/curriculum/modules/{moduleId} (#35, #49)."""
 
     catalog_revision: str = Field(alias="catalogRevision")
     phase: CurriculumPhaseSpec
     module: ModuleSpec
     progress: UserModuleProgress
     lessons: list[LessonBlockSpec] = Field(default_factory=list)
-    exercises: list[Phase1ExerciseSpec | Phase2ExerciseSpec] = Field(default_factory=list)
+    exercises: list[ExerciseItem] = Field(default_factory=list)
     mistake_vault_exercise_ids: list[str] = Field(
         default_factory=list,
         alias="mistakeVaultExerciseIds",
@@ -108,7 +147,7 @@ class MistakeVaultItem(_CamelModel):
     """Single Mistake Vault re-drill entry enriched from the static catalog."""
 
     state: UserExerciseState
-    exercise: Phase1ExerciseSpec | Phase2ExerciseSpec | None = None
+    exercise: ExerciseItem | None = None
     module_title: LocalizedText | None = Field(default=None, alias="moduleTitle")
 
 
@@ -139,6 +178,22 @@ class CurriculumCatalog:
     exercises_by_module: dict[str, tuple[ExerciseItem, ...]]
     exercises_by_id: dict[str, ExerciseItem]
     badges_by_id: dict[str, AchievementDefinition]
+
+    def get_module_exercise_modes(self, module_id: str) -> tuple[ExerciseMode, ...]:
+        """Return ordered unique exercise modes present in module_id (hybrid-aware)."""
+        seen: list[ExerciseMode] = []
+        for ex in self.exercises_by_module.get(module_id, ()):
+            if ex.mode not in seen:
+                seen.append(ex.mode)
+        if not seen:
+            mod = self.modules_by_id.get(module_id)
+            if mod is not None:
+                return (mod.primary_mode, *mod.secondary_modes)
+        return tuple(seen)
+
+    def is_hybrid_module(self, module_id: str) -> bool:
+        """Return True when module_id spans multiple distinct exercise modes."""
+        return len(self.get_module_exercise_modes(module_id)) > 1
 
 
 def _compute_catalog_etag(
@@ -173,6 +228,11 @@ def build_curriculum_catalog(
     exercises_p1_file: ExercisesPhase1CatalogFile,
     exercises_p2_file: ExercisesPhase2CatalogFile,
     badges_file: BadgesCatalogFile,
+    extra_lesson_files: tuple[LessonsCatalogFile, ...] = (),
+    exercises_p3_file: ExercisesPhase3CatalogFile | None = None,
+    exercises_p4_file: ExercisesPhase4CatalogFile | None = None,
+    exercises_p5_file: ExercisesPhase5CatalogFile | None = None,
+    exercises_p6_files: tuple[ExercisesPhase6CatalogFile, ...] = (),
 ) -> CurriculumCatalog:
     """Validate cross-file referential integrity and build indexed CurriculumCatalog."""
     ordered_phases = tuple(sorted(phases_file.phases, key=lambda item: item.order))
@@ -206,6 +266,12 @@ def build_curriculum_catalog(
             raise AdapterConfigurationError(
                 f"Module '{mod.module_id}' exitGate references unknown moduleId '{req_mod}'."
             )
+        for reset_mod in mod.exit_gate.reset_block_module_ids:
+            if reset_mod not in modules_by_id:
+                raise AdapterConfigurationError(
+                    f"Module '{mod.module_id}' exitGate resetBlockModuleIds references "
+                    f"unknown moduleId '{reset_mod}'."
+                )
 
     modules_by_phase_lists: dict[str, list[Module]] = {
         phase.phase_id: [] for phase in ordered_phases
@@ -217,18 +283,27 @@ def build_curriculum_catalog(
     }
 
     lessons_by_module_lists: dict[str, list[LessonBlock]] = {}
-    for lesson in lessons_file.lessons:
-        target_mod = modules_by_id.get(lesson.module_id)
-        if target_mod is None:
-            raise AdapterConfigurationError(
-                f"Lesson '{lesson.lesson_id}' references unknown moduleId '{lesson.module_id}'."
-            )
-        if lesson.phase_id != target_mod.phase_id:
-            raise AdapterConfigurationError(
-                f"Lesson '{lesson.lesson_id}' phaseId '{lesson.phase_id}' does not match "
-                f"module '{target_mod.module_id}' phaseId '{target_mod.phase_id}'."
-            )
-        lessons_by_module_lists.setdefault(lesson.module_id, []).append(lesson)
+    seen_lesson_ids: set[str] = set()
+    all_lesson_files: tuple[LessonsCatalogFile, ...] = (lessons_file, *extra_lesson_files)
+    for l_file in all_lesson_files:
+        for lesson in l_file.lessons:
+            if lesson.lesson_id in seen_lesson_ids:
+                raise AdapterConfigurationError(
+                    f"Duplicate lessonId '{lesson.lesson_id}' across static catalog bundles."
+                )
+            seen_lesson_ids.add(lesson.lesson_id)
+            target_mod = modules_by_id.get(lesson.module_id)
+            if target_mod is None:
+                raise AdapterConfigurationError(
+                    f"Lesson '{lesson.lesson_id}' references unknown "
+                    f"moduleId '{lesson.module_id}'."
+                )
+            if lesson.phase_id != target_mod.phase_id:
+                raise AdapterConfigurationError(
+                    f"Lesson '{lesson.lesson_id}' phaseId '{lesson.phase_id}' does not match "
+                    f"module '{target_mod.module_id}' phaseId '{target_mod.phase_id}'."
+                )
+            lessons_by_module_lists.setdefault(lesson.module_id, []).append(lesson)
     lessons_by_module = {
         mid: tuple(sorted(items, key=lambda item: (item.order, item.lesson_id)))
         for mid, items in lessons_by_module_lists.items()
@@ -246,6 +321,15 @@ def build_curriculum_catalog(
         *exercises_p1_file.exercises,
         *exercises_p2_file.exercises,
     ]
+    if exercises_p3_file is not None:
+        combined_exercises.extend(exercises_p3_file.exercises)
+    if exercises_p4_file is not None:
+        combined_exercises.extend(exercises_p4_file.exercises)
+    if exercises_p5_file is not None:
+        combined_exercises.extend(exercises_p5_file.exercises)
+    for p6_file in exercises_p6_files:
+        combined_exercises.extend(p6_file.exercises)
+
     for ex in combined_exercises:
         if ex.exercise_id in exercises_by_id:
             raise AdapterConfigurationError(
@@ -261,8 +345,9 @@ def build_curriculum_catalog(
                 f"Exercise '{ex.exercise_id}' phaseId '{ex.phase_id}' does not match "
                 f"module '{target_mod.module_id}' phaseId '{target_mod.phase_id}'."
             )
-        if isinstance(ex, Phase2ExerciseSpec):
-            remedial_id = ex.solution_tree.remedial_module_id
+        solution_tree = getattr(ex, "solution_tree", None)
+        if isinstance(solution_tree, PuzzleSolutionTree):
+            remedial_id = solution_tree.remedial_module_id
             if remedial_id is not None and remedial_id not in modules_by_id:
                 raise AdapterConfigurationError(
                     f"Exercise '{ex.exercise_id}' remedialModuleId '{remedial_id}' not found."
@@ -324,7 +409,7 @@ def _load_json_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
 
 
 def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
-    """Load, schema-validate, and cross-check all 6 static JSON catalog bundles."""
+    """Load, schema-validate, and cross-check required + present optional JSON bundles."""
     if not catalog_dir.is_dir():
         raise AdapterConfigurationError(
             f"Static catalog directory does not exist: {catalog_dir}"
@@ -341,6 +426,36 @@ def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
         ExercisesPhase2CatalogFile,
     )
     badges_file = _load_json_model(catalog_dir / "badges.json", BadgesCatalogFile)
+
+    extra_lesson_files = tuple(
+        _load_json_model(catalog_dir / filename, LessonsCatalogFile)
+        for filename in OPTIONAL_LESSON_BUNDLE_FILENAMES
+        if (catalog_dir / filename).is_file()
+    )
+    exercises_p3_path = catalog_dir / "exercises_p3.json"
+    exercises_p3_file = (
+        _load_json_model(exercises_p3_path, ExercisesPhase3CatalogFile)
+        if exercises_p3_path.is_file()
+        else None
+    )
+    exercises_p4_path = catalog_dir / "exercises_p4.json"
+    exercises_p4_file = (
+        _load_json_model(exercises_p4_path, ExercisesPhase4CatalogFile)
+        if exercises_p4_path.is_file()
+        else None
+    )
+    exercises_p5_path = catalog_dir / "exercises_p5.json"
+    exercises_p5_file = (
+        _load_json_model(exercises_p5_path, ExercisesPhase5CatalogFile)
+        if exercises_p5_path.is_file()
+        else None
+    )
+    exercises_p6_files = tuple(
+        _load_json_model(catalog_dir / filename, ExercisesPhase6CatalogFile)
+        for filename in OPTIONAL_PHASE6_EXERCISE_FILENAMES
+        if (catalog_dir / filename).is_file()
+    )
+
     return build_curriculum_catalog(
         phases_file=phases_file,
         modules_file=modules_file,
@@ -348,6 +463,11 @@ def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
         exercises_p1_file=exercises_p1_file,
         exercises_p2_file=exercises_p2_file,
         badges_file=badges_file,
+        extra_lesson_files=extra_lesson_files,
+        exercises_p3_file=exercises_p3_file,
+        exercises_p4_file=exercises_p4_file,
+        exercises_p5_file=exercises_p5_file,
+        exercises_p6_files=exercises_p6_files,
     )
 
 

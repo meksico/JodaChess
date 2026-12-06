@@ -1,0 +1,214 @@
+{
+  "$defs": {
+    "ArrowHint": {
+      "description": "Directional SVG board arrow coordinate pair.",
+      "properties": {
+        "color": {
+          "default": "green",
+          "enum": [
+            "green",
+            "amber",
+            "red",
+            "blue"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "from": {
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "title": "ArrowHint",
+      "type": "object"
+    },
+    "LessonBlockSpec": {
+      "description": "Single bilingual lesson card inside lessons_p1_p2.json.",
+      "properties": {
+        "boardState": {
+          "$ref": "#/$defs/LessonBoardState"
+        },
+        "bodyMarkdown": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "contentType": {
+          "enum": [
+            "CONCEPT_CARD",
+            "ANNOTATED_GAME",
+            "IMBALANCE_GUIDE"
+          ],
+          "title": "Contenttype",
+          "type": "string"
+        },
+        "lessonId": {
+          "minLength": 3,
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "microCheck": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LessonMicroCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "moduleId": {
+          "minLength": 3,
+          "title": "Moduleid",
+          "type": "string"
+        },
+        "order": {
+          "minimum": 1,
+          "title": "Order",
+          "type": "integer"
+        },
+        "phaseId": {
+          "title": "Phaseid",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/LocalizedText"
+        }
+      },
+      "required": [
+        "lessonId",
+        "moduleId",
+        "phaseId",
+        "order",
+        "contentType",
+        "title",
+        "bodyMarkdown",
+        "boardState"
+      ],
+      "title": "LessonBlockSpec",
+      "type": "object"
+    },
+    "LessonBoardState": {
+      "description": "Interactive lesson board position, highlights, and arrows.",
+      "properties": {
+        "arrows": {
+          "items": {
+            "$ref": "#/$defs/ArrowHint"
+          },
+          "title": "Arrows",
+          "type": "array"
+        },
+        "highlights": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Highlights",
+          "type": "array"
+        },
+        "initialFen": {
+          "minLength": 5,
+          "title": "Initialfen",
+          "type": "string"
+        },
+        "pgnLine": {
+          "default": "",
+          "title": "Pgnline",
+          "type": "string"
+        }
+      },
+      "required": [
+        "initialFen"
+      ],
+      "title": "LessonBoardState",
+      "type": "object"
+    },
+    "LessonMicroCheck": {
+      "description": "Optional 1-move interactive check embedded inside a lesson card.",
+      "properties": {
+        "hintNote": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "prompt": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "successNote": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "validUciMoves": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Validucimoves",
+          "type": "array"
+        }
+      },
+      "required": [
+        "prompt",
+        "validUciMoves",
+        "successNote",
+        "hintNote"
+      ],
+      "title": "LessonMicroCheck",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/lessons.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/lessons_*.json bundles.",
+  "properties": {
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "lessons": {
+      "items": {
+        "$ref": "#/$defs/LessonBlockSpec"
+      },
+      "minItems": 1,
+      "title": "Lessons",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "lessons"
+  ],
+  "title": "LessonsCatalogFile",
+  "type": "object"
+}

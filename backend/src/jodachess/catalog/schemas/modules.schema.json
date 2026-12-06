@@ -56,6 +56,20 @@
           "default": null,
           "title": "Minaccuracypct"
         },
+        "minExamPoints": {
+          "anyOf": [
+            {
+              "maximum": 24,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minexampoints"
+        },
         "minScore100": {
           "anyOf": [
             {
@@ -70,6 +84,20 @@
           "default": null,
           "title": "Minscore100"
         },
+        "partialMinExamPoints": {
+          "anyOf": [
+            {
+              "maximum": 23,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partialminexampoints"
+        },
         "requiredModuleId": {
           "anyOf": [
             {
@@ -81,6 +109,13 @@
           ],
           "default": null,
           "title": "Requiredmoduleid"
+        },
+        "resetBlockModuleIds": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Resetblockmoduleids",
+          "type": "array"
         },
         "ruleType": {
           "enum": [
@@ -179,7 +214,8 @@
         "playableInRelease": {
           "enum": [
             "v0.2.0",
-            "v0.3.0"
+            "v0.3.0",
+            "v0.4.0"
           ],
           "title": "Playableinrelease",
           "type": "string"
@@ -200,6 +236,21 @@
           ],
           "title": "Primarymode",
           "type": "string"
+        },
+        "secondaryModes": {
+          "items": {
+            "enum": [
+              "SANDBOX_DRILL",
+              "PUZZLE_GUIDED",
+              "PUZZLE_DIAGNOSTIC",
+              "WOODPECKER_ITEM",
+              "IMBALANCE_TAGGER",
+              "LESSON_EXAM"
+            ],
+            "type": "string"
+          },
+          "title": "Secondarymodes",
+          "type": "array"
         },
         "sessionDrawCount": {
           "minimum": 1,

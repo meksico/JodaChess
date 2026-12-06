@@ -1,4 +1,4 @@
-"""Static JSON catalog contract specs & JSON Schema registry for JodaChess v0.2.0."""
+"""Static JSON catalog contract specs & JSON Schema registry (v0.2.0–v0.4.0)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from jodachess.domain.models import ArrowHint, _CamelModel
 
 CatalogSchemaVersion = Literal["v1"]
-ReleaseTag = Literal["v0.2.0", "v0.3.0"]
+ReleaseTag = Literal["v0.2.0", "v0.3.0", "v0.4.0"]
 PedagogySystem = Literal[
     "MINIGAMES",
     "STEPS",
@@ -41,7 +41,44 @@ ExerciseMode = Literal[
     "IMBALANCE_TAGGER",
     "LESSON_EXAM",
 ]
+Phase3ExerciseMode = Literal[
+    "SANDBOX_DRILL",
+    "PUZZLE_GUIDED",
+    "PUZZLE_DIAGNOSTIC",
+]
+Phase4ExerciseMode = Literal[
+    "IMBALANCE_TAGGER",
+    "PUZZLE_GUIDED",
+    "PUZZLE_DIAGNOSTIC",
+    "SANDBOX_DRILL",
+]
+Phase5ExerciseMode = Literal[
+    "WOODPECKER_ITEM",
+    "PUZZLE_DIAGNOSTIC",
+    "SANDBOX_DRILL",
+]
 PlayerColor = Literal["w", "b"]
+FavoredSide = Literal["w", "b", "equal"]
+EndgameCategory = Literal[
+    "pawn",
+    "rook",
+    "minor_piece",
+    "queen",
+    "theoretical_draw",
+    "conversion",
+]
+ImbalanceCategory = Literal[
+    "superior_minor_piece",
+    "pawn_structure",
+    "space",
+    "material",
+    "control_of_key_files_squares",
+    "lead_in_development",
+    "initiative",
+    "king_safety",
+]
+WoodpeckerBatch = Literal["A", "B", "C", "transfer"]
+YusupovColorTier = Literal["Orange", "Blue", "Green"]
 VariantEngineType = Literal[
     "standard_8x8",
     "kingless_pawns",
@@ -59,6 +96,7 @@ SandboxWinCondition = Literal[
     "eliminate_all",
     "survive_moves",
     "zero_hang_win",
+    "hold_draw",
 ]
 GateRuleType = Literal[
     "none",
@@ -201,7 +239,38 @@ class GateRule(_CamelModel):
         ge=0,
         alias="cooldownDaysOnPartial",
     )
+    min_exam_points: int | None = Field(
+        default=None,
+        ge=1,
+        le=24,
+        alias="minExamPoints",
+    )
+    partial_min_exam_points: int | None = Field(
+        default=None,
+        ge=1,
+        le=23,
+        alias="partialMinExamPoints",
+    )
+    reset_block_module_ids: list[str] = Field(
+        default_factory=list,
+        alias="resetBlockModuleIds",
+    )
     star_rubric: StarRubric = Field(default_factory=StarRubric, alias="starRubric")
+
+    @model_validator(mode="after")
+    def _validate_exam_gate_bounds(self) -> GateRule:
+        """Ensure Yusupov partial exam threshold is strictly below pass threshold."""
+        if (
+            self.min_exam_points is not None
+            and self.partial_min_exam_points is not None
+            and self.partial_min_exam_points >= self.min_exam_points
+        ):
+            raise ValueError(
+                "GateRule.partialMinExamPoints must be < GateRule.minExamPoints"
+            )
+        if len(set(self.reset_block_module_ids)) != len(self.reset_block_module_ids):
+            raise ValueError("GateRule.resetBlockModuleIds must not contain duplicates")
+        return self
 
 
 class CurriculumPhaseSpec(_CamelModel):
@@ -263,6 +332,10 @@ class ModuleSpec(_CamelModel):
     sub_tier: ModuleSubTier = Field(alias="subTier")
     playable_in_release: ReleaseTag = Field(alias="playableInRelease")
     primary_mode: ExerciseMode = Field(alias="primaryMode")
+    secondary_modes: list[ExerciseMode] = Field(
+        default_factory=list,
+        alias="secondaryModes",
+    )
     is_diagnostic_mix: bool = Field(default=False, alias="isDiagnosticMix")
     hints_enabled: bool = Field(default=True, alias="hintsEnabled")
     session_draw_count: int = Field(ge=1, alias="sessionDrawCount")
@@ -280,7 +353,7 @@ class ModuleSpec(_CamelModel):
 
     @model_validator(mode="after")
     def _validate_module_invariants(self) -> ModuleSpec:
-        """Check pool size and diagnostic mix hint lockout."""
+        """Check pool size, diagnostic mix hint lockout, and hybrid secondary modes."""
         if self.pool_size < self.session_draw_count:
             raise ValueError(
                 "ModuleSpec.poolSize must be >= ModuleSpec.sessionDrawCount"
@@ -288,6 +361,12 @@ class ModuleSpec(_CamelModel):
         if self.is_diagnostic_mix and self.hints_enabled:
             raise ValueError(
                 "Diagnostic mix modules (isDiagnosticMix=True) must set hintsEnabled=False"
+            )
+        if len(set(self.secondary_modes)) != len(self.secondary_modes):
+            raise ValueError("ModuleSpec.secondaryModes must not contain duplicates")
+        if self.primary_mode in self.secondary_modes:
+            raise ValueError(
+                "ModuleSpec.secondaryModes must not repeat ModuleSpec.primaryMode"
             )
         return self
 
@@ -367,7 +446,7 @@ class LessonBlockSpec(_CamelModel):
 
 
 class LessonsCatalogFile(_CamelModel):
-    """Root contract for catalog/v1/lessons_p1_p2.json."""
+    """Root contract for catalog/v1/lessons_*.json bundles."""
 
     schema_version: CatalogSchemaVersion = Field(default="v1", alias="schemaVersion")
     catalog_revision: str = Field(min_length=1, alias="catalogRevision")
@@ -380,7 +459,7 @@ class LessonsCatalogFile(_CamelModel):
         for lesson in self.lessons:
             if lesson.lesson_id in seen:
                 raise ValueError(
-                    f"Duplicate lessonId '{lesson.lesson_id}' in lessons_p1_p2.json"
+                    f"Duplicate lessonId '{lesson.lesson_id}' in lessons catalog"
                 )
             seen.add(lesson.lesson_id)
         return self
@@ -408,6 +487,22 @@ class SandboxConfig(_CamelModel):
     scripted_opponent_moves: list[str] = Field(
         default_factory=list,
         alias="scriptedOpponentMoves",
+    )
+    draw_eval_band_cp: int | None = Field(
+        default=None,
+        ge=10,
+        le=200,
+        alias="drawEvalBandCp",
+    )
+    draw_survive_moves: int | None = Field(
+        default=None,
+        ge=5,
+        le=100,
+        alias="drawSurviveMoves",
+    )
+    randomize_orientation: bool = Field(
+        default=False,
+        alias="randomizeOrientation",
     )
 
     @field_validator("gem_squares", "mine_squares")
@@ -538,6 +633,406 @@ class ExercisesPhase2CatalogFile(_CamelModel):
         return self
 
 
+class Phase3ExerciseSpec(_CamelModel):
+    """Single Phase 3 Endgame exercise (SANDBOX_DRILL or PUZZLE_*) in exercises_p3.json."""
+
+    exercise_id: str = Field(min_length=3, alias="exerciseId")
+    module_id: str = Field(min_length=3, alias="moduleId")
+    phase_id: Literal["phase_3"] = Field(default="phase_3", alias="phaseId")
+    mode: Phase3ExerciseMode
+    source: ExerciseSource = "jodachess_original"
+    source_puzzle_id: str | None = Field(default=None, alias="sourcePuzzleId")
+    fen: str = Field(min_length=10)
+    player_color: PlayerColor = Field(default="w", alias="playerColor")
+    theme_tags: list[str] = Field(min_length=1, alias="themeTags")
+    rating_band: int = Field(ge=800, le=2600, alias="ratingBand")
+    prompt: LocalizedText
+    hint_text: LocalizedText | None = Field(default=None, alias="hintText")
+    time_limit_sec: int | None = Field(default=None, ge=5, alias="timeLimitSec")
+    endgame_category: EndgameCategory | None = Field(
+        default=None,
+        alias="endgameCategory",
+    )
+    sandbox_config: SandboxConfig | None = Field(default=None, alias="sandboxConfig")
+    solution_tree: PuzzleSolutionTree | None = Field(default=None, alias="solutionTree")
+
+    @model_validator(mode="after")
+    def _validate_mode_payload(self) -> Phase3ExerciseSpec:
+        """Enforce mode-specific sandboxConfig vs solutionTree and diagnostic lockout."""
+        if self.mode == "SANDBOX_DRILL":
+            if self.sandbox_config is None:
+                raise ValueError(
+                    "Phase3ExerciseSpec with mode='SANDBOX_DRILL' requires sandboxConfig"
+                )
+            if self.solution_tree is not None:
+                raise ValueError(
+                    "Phase3ExerciseSpec with mode='SANDBOX_DRILL' must omit solutionTree"
+                )
+        else:
+            if self.solution_tree is None:
+                raise ValueError(
+                    f"Phase3ExerciseSpec with mode='{self.mode}' requires solutionTree"
+                )
+            if self.sandbox_config is not None:
+                raise ValueError(
+                    f"Phase3ExerciseSpec with mode='{self.mode}' must omit sandboxConfig"
+                )
+            if self.mode == "PUZZLE_DIAGNOSTIC" and self.hint_text is not None:
+                raise ValueError(
+                    "Phase3ExerciseSpec with mode='PUZZLE_DIAGNOSTIC' must omit hintText"
+                )
+        return self
+
+
+class ExercisesPhase3CatalogFile(_CamelModel):
+    """Root contract for catalog/v1/exercises_p3.json."""
+
+    schema_version: CatalogSchemaVersion = Field(default="v1", alias="schemaVersion")
+    catalog_revision: str = Field(min_length=1, alias="catalogRevision")
+    exercises: list[Phase3ExerciseSpec] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_unique_exercises(self) -> ExercisesPhase3CatalogFile:
+        """Ensure exerciseId values are unique."""
+        seen: set[str] = set()
+        for ex in self.exercises:
+            if ex.exercise_id in seen:
+                raise ValueError(
+                    f"Duplicate exerciseId '{ex.exercise_id}' in exercises_p3.json"
+                )
+            seen.add(ex.exercise_id)
+        return self
+
+
+class ImbalancePlanOption(_CamelModel):
+    """Single candidate strategic plan inside an IMBALANCE_TAGGER exercise."""
+
+    option_id: str = Field(min_length=1, alias="optionId")
+    label: LocalizedText
+    explanation: LocalizedText
+    is_correct: bool = Field(alias="isCorrect")
+    candidate_uci: str | None = Field(default=None, alias="candidateUci")
+    refutation_uci: list[str] = Field(default_factory=list, alias="refutationUci")
+
+    @field_validator("candidate_uci")
+    @classmethod
+    def _validate_candidate_uci(cls, value: str | None) -> str | None:
+        """Validate optional candidate UCI move."""
+        if value is not None and not _UCI_MOVE_RE.match(value):
+            raise ValueError(f"Invalid UCI move '{value}' in candidateUci")
+        return value
+
+    @field_validator("refutation_uci")
+    @classmethod
+    def _validate_refutation_uci(cls, value: list[str]) -> list[str]:
+        """Validate optional tactical refutation UCI sequence."""
+        return _validate_uci_list(value, "refutationUci")
+
+
+class ImbalanceTaggerConfig(_CamelModel):
+    """Ground-truth imbalance evaluation & plan options for Phase 4."""
+
+    primary_imbalances: list[ImbalanceCategory] = Field(
+        min_length=1,
+        max_length=2,
+        alias="primaryImbalances",
+    )
+    favored_side: FavoredSide = Field(alias="favoredSide")
+    plan_options: list[ImbalancePlanOption] = Field(
+        min_length=2,
+        max_length=4,
+        alias="planOptions",
+    )
+    key_squares: list[str] = Field(default_factory=list, alias="keySquares")
+    tactical_safety_uci: list[str] = Field(
+        default_factory=list,
+        alias="tacticalSafetyUci",
+    )
+
+    @field_validator("key_squares")
+    @classmethod
+    def _validate_key_squares(cls, value: list[str]) -> list[str]:
+        """Validate strategic key square coordinates."""
+        return _validate_squares(value, "keySquares")
+
+    @field_validator("tactical_safety_uci")
+    @classmethod
+    def _validate_safety_moves(cls, value: list[str]) -> list[str]:
+        """Validate optional tactical safety UCI moves."""
+        return _validate_uci_list(value, "tacticalSafetyUci")
+
+    @model_validator(mode="after")
+    def _validate_imbalance_invariants(self) -> ImbalanceTaggerConfig:
+        """Ensure unique primaryImbalances, unique optionIds, and >=1 correct plan."""
+        if len(set(self.primary_imbalances)) != len(self.primary_imbalances):
+            raise ValueError(
+                "ImbalanceTaggerConfig.primaryImbalances must not contain duplicates"
+            )
+        option_ids = [opt.option_id for opt in self.plan_options]
+        if len(set(option_ids)) != len(option_ids):
+            raise ValueError("ImbalanceTaggerConfig.planOptions optionIds must be unique")
+        if not any(opt.is_correct for opt in self.plan_options):
+            raise ValueError(
+                "ImbalanceTaggerConfig.planOptions must include at least one correct option"
+            )
+        return self
+
+
+class ImbalanceExerciseSpec(_CamelModel):
+    """Single Phase 4 Imbalance-Based Thinking exercise in exercises_p4.json."""
+
+    exercise_id: str = Field(min_length=3, alias="exerciseId")
+    module_id: str = Field(min_length=3, alias="moduleId")
+    phase_id: Literal["phase_4"] = Field(default="phase_4", alias="phaseId")
+    mode: Phase4ExerciseMode = "IMBALANCE_TAGGER"
+    source: ExerciseSource = "jodachess_original"
+    source_puzzle_id: str | None = Field(default=None, alias="sourcePuzzleId")
+    fen: str = Field(min_length=10)
+    player_color: PlayerColor = Field(default="w", alias="playerColor")
+    theme_tags: list[str] = Field(min_length=1, alias="themeTags")
+    rating_band: int = Field(ge=1100, le=2600, alias="ratingBand")
+    prompt: LocalizedText
+    hint_text: LocalizedText | None = Field(default=None, alias="hintText")
+    time_limit_sec: int | None = Field(default=60, ge=5, alias="timeLimitSec")
+    is_diagnostic: bool = Field(default=False, alias="isDiagnostic")
+    imbalance_config: ImbalanceTaggerConfig | None = Field(
+        default=None,
+        alias="imbalanceConfig",
+    )
+    sandbox_config: SandboxConfig | None = Field(default=None, alias="sandboxConfig")
+    solution_tree: PuzzleSolutionTree | None = Field(default=None, alias="solutionTree")
+
+    @model_validator(mode="after")
+    def _validate_mode_payload(self) -> ImbalanceExerciseSpec:
+        """Enforce mode-specific payload contracts and diagnostic hint lockout."""
+        if self.mode == "IMBALANCE_TAGGER":
+            if self.imbalance_config is None:
+                raise ValueError(
+                    "ImbalanceExerciseSpec with mode='IMBALANCE_TAGGER' requires "
+                    "imbalanceConfig"
+                )
+            if self.sandbox_config is not None:
+                raise ValueError(
+                    "ImbalanceExerciseSpec with mode='IMBALANCE_TAGGER' must omit "
+                    "sandboxConfig"
+                )
+        elif self.mode == "SANDBOX_DRILL":
+            if self.sandbox_config is None:
+                raise ValueError(
+                    "ImbalanceExerciseSpec with mode='SANDBOX_DRILL' requires sandboxConfig"
+                )
+            if self.solution_tree is not None or self.imbalance_config is not None:
+                raise ValueError(
+                    "ImbalanceExerciseSpec with mode='SANDBOX_DRILL' must omit "
+                    "solutionTree and imbalanceConfig"
+                )
+        else:
+            if self.solution_tree is None:
+                raise ValueError(
+                    f"ImbalanceExerciseSpec with mode='{self.mode}' requires solutionTree"
+                )
+            if self.sandbox_config is not None:
+                raise ValueError(
+                    f"ImbalanceExerciseSpec with mode='{self.mode}' must omit sandboxConfig"
+                )
+        if (self.mode == "PUZZLE_DIAGNOSTIC" or self.is_diagnostic) and (
+            self.hint_text is not None
+        ):
+            raise ValueError(
+                "Diagnostic ImbalanceExerciseSpec items must omit hintText"
+            )
+        return self
+
+
+class ExercisesPhase4CatalogFile(_CamelModel):
+    """Root contract for catalog/v1/exercises_p4.json."""
+
+    schema_version: CatalogSchemaVersion = Field(default="v1", alias="schemaVersion")
+    catalog_revision: str = Field(min_length=1, alias="catalogRevision")
+    exercises: list[ImbalanceExerciseSpec] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_unique_exercises(self) -> ExercisesPhase4CatalogFile:
+        """Ensure exerciseId values are unique."""
+        seen: set[str] = set()
+        for ex in self.exercises:
+            if ex.exercise_id in seen:
+                raise ValueError(
+                    f"Duplicate exerciseId '{ex.exercise_id}' in exercises_p4.json"
+                )
+            seen.add(ex.exercise_id)
+        return self
+
+
+class WoodpeckerExerciseSpec(_CamelModel):
+    """Single Phase 5 Woodpecker Method core deck or transfer exercise in exercises_p5.json."""
+
+    exercise_id: str = Field(min_length=3, alias="exerciseId")
+    module_id: str = Field(min_length=3, alias="moduleId")
+    phase_id: Literal["phase_5"] = Field(default="phase_5", alias="phaseId")
+    mode: Phase5ExerciseMode = "WOODPECKER_ITEM"
+    source: ExerciseSource = "lichess_cc0"
+    source_puzzle_id: str | None = Field(default=None, alias="sourcePuzzleId")
+    fen: str = Field(min_length=10)
+    player_color: PlayerColor = Field(alias="playerColor")
+    theme_tags: list[str] = Field(min_length=1, alias="themeTags")
+    rating_band: int = Field(ge=1000, le=2600, alias="ratingBand")
+    batch: WoodpeckerBatch = "A"
+    deck_index: int | None = Field(default=None, ge=1, le=700, alias="deckIndex")
+    par_time_sec: int = Field(default=30, ge=3, le=600, alias="parTimeSec")
+    prompt: LocalizedText
+    hint_text: LocalizedText | None = Field(default=None, alias="hintText")
+    time_limit_sec: int | None = Field(default=None, ge=5, alias="timeLimitSec")
+    solution_tree: PuzzleSolutionTree | None = Field(default=None, alias="solutionTree")
+    sandbox_config: SandboxConfig | None = Field(default=None, alias="sandboxConfig")
+
+    @model_validator(mode="after")
+    def _validate_woodpecker_payload(self) -> WoodpeckerExerciseSpec:
+        """Enforce deckIndex on core batches, mode payloads, and diagnostic lockout."""
+        if self.mode == "SANDBOX_DRILL":
+            if self.sandbox_config is None:
+                raise ValueError(
+                    "WoodpeckerExerciseSpec with mode='SANDBOX_DRILL' requires sandboxConfig"
+                )
+            if self.solution_tree is not None:
+                raise ValueError(
+                    "WoodpeckerExerciseSpec with mode='SANDBOX_DRILL' must omit solutionTree"
+                )
+        else:
+            if self.solution_tree is None:
+                raise ValueError(
+                    f"WoodpeckerExerciseSpec with mode='{self.mode}' requires solutionTree"
+                )
+            if self.sandbox_config is not None:
+                raise ValueError(
+                    f"WoodpeckerExerciseSpec with mode='{self.mode}' must omit sandboxConfig"
+                )
+            if self.mode == "PUZZLE_DIAGNOSTIC" and self.hint_text is not None:
+                raise ValueError(
+                    "WoodpeckerExerciseSpec with mode='PUZZLE_DIAGNOSTIC' must omit hintText"
+                )
+        if self.mode == "WOODPECKER_ITEM" and self.batch in {"A", "B", "C"}:
+            if self.deck_index is None:
+                raise ValueError(
+                    "Core batch WoodpeckerExerciseSpec (batch A/B/C) requires deckIndex 1..700"
+                )
+        return self
+
+
+class ExercisesPhase5CatalogFile(_CamelModel):
+    """Root contract for catalog/v1/exercises_p5.json."""
+
+    schema_version: CatalogSchemaVersion = Field(default="v1", alias="schemaVersion")
+    catalog_revision: str = Field(min_length=1, alias="catalogRevision")
+    exercises: list[WoodpeckerExerciseSpec] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_unique_exercises_and_deck(self) -> ExercisesPhase5CatalogFile:
+        """Ensure exerciseId and non-null deckIndex values are unique."""
+        seen_ids: set[str] = set()
+        seen_deck: set[int] = set()
+        for ex in self.exercises:
+            if ex.exercise_id in seen_ids:
+                raise ValueError(
+                    f"Duplicate exerciseId '{ex.exercise_id}' in exercises_p5.json"
+                )
+            seen_ids.add(ex.exercise_id)
+            if ex.deck_index is not None:
+                if ex.deck_index in seen_deck:
+                    raise ValueError(
+                        f"Duplicate deckIndex {ex.deck_index} in exercises_p5.json"
+                    )
+                seen_deck.add(ex.deck_index)
+        return self
+
+
+class ExamPartialCreditLine(_CamelModel):
+    """Alternative line earning partial credit inside a Yusupov LESSON_EXAM item."""
+
+    uci_moves: list[str] = Field(min_length=1, alias="uciMoves")
+    awarded_points: int = Field(ge=1, le=2, alias="awardedPoints")
+    note: LocalizedText
+
+    @field_validator("uci_moves")
+    @classmethod
+    def _validate_partial_moves(cls, value: list[str]) -> list[str]:
+        """Validate UCI move strings on partial-credit variations."""
+        return _validate_uci_list(value, "uciMoves")
+
+
+class ExamExerciseSpec(_CamelModel):
+    """Single Phase 6 Soviet/Yusupov 24-pt LESSON_EXAM item in exercises_p6_*.json."""
+
+    exercise_id: str = Field(min_length=3, alias="exerciseId")
+    module_id: str = Field(min_length=3, alias="moduleId")
+    phase_id: Literal["phase_6"] = Field(default="phase_6", alias="phaseId")
+    mode: Literal["LESSON_EXAM"] = "LESSON_EXAM"
+    source: ExerciseSource = "lichess_cc0"
+    source_puzzle_id: str | None = Field(default=None, alias="sourcePuzzleId")
+    color_tier: YusupovColorTier = Field(alias="colorTier")
+    book_number: int = Field(ge=1, le=9, alias="bookNumber")
+    exam_slot: int = Field(ge=1, le=24, alias="examSlot")
+    fen: str = Field(min_length=10)
+    player_color: PlayerColor = Field(alias="playerColor")
+    theme_tags: list[str] = Field(min_length=1, alias="themeTags")
+    rating_band: int = Field(ge=1400, le=2600, alias="ratingBand")
+    max_points: Literal[1, 2] = Field(default=2, alias="maxPoints")
+    prompt: LocalizedText
+    time_limit_sec: int | None = Field(default=None, ge=30, alias="timeLimitSec")
+    solution_tree: PuzzleSolutionTree = Field(alias="solutionTree")
+    partial_credit_lines: list[ExamPartialCreditLine] = Field(
+        default_factory=list,
+        alias="partialCreditLines",
+    )
+
+    @model_validator(mode="after")
+    def _validate_exam_scoring(self) -> ExamExerciseSpec:
+        """Keep solutionTree.maxPoints synced and partial credit strictly below maxPoints."""
+        if self.solution_tree.max_points != self.max_points:
+            raise ValueError(
+                "ExamExerciseSpec.solutionTree.maxPoints must equal ExamExerciseSpec.maxPoints"
+            )
+        for line in self.partial_credit_lines:
+            if line.awarded_points >= self.max_points:
+                raise ValueError(
+                    "ExamPartialCreditLine.awardedPoints must be < ExamExerciseSpec.maxPoints"
+                )
+        return self
+
+
+class ExercisesPhase6CatalogFile(_CamelModel):
+    """Root contract for catalog/v1/exercises_p6_{orange,blue,green}.json."""
+
+    schema_version: CatalogSchemaVersion = Field(default="v1", alias="schemaVersion")
+    catalog_revision: str = Field(min_length=1, alias="catalogRevision")
+    color_tier: YusupovColorTier = Field(alias="colorTier")
+    exercises: list[ExamExerciseSpec] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_unique_exam_items(self) -> ExercisesPhase6CatalogFile:
+        """Enforce unique exerciseId, tier homogeneity, and unique (moduleId, examSlot)."""
+        seen_ids: set[str] = set()
+        seen_slots: set[tuple[str, int]] = set()
+        for ex in self.exercises:
+            if ex.exercise_id in seen_ids:
+                raise ValueError(
+                    f"Duplicate exerciseId '{ex.exercise_id}' in exercises_p6 catalog"
+                )
+            seen_ids.add(ex.exercise_id)
+            if ex.color_tier != self.color_tier:
+                raise ValueError(
+                    f"Exercise '{ex.exercise_id}' colorTier '{ex.color_tier}' does not match "
+                    f"bundle colorTier '{self.color_tier}'"
+                )
+            slot_key = (ex.module_id, ex.exam_slot)
+            if slot_key in seen_slots:
+                raise ValueError(
+                    f"Duplicate examSlot {ex.exam_slot} for module '{ex.module_id}'"
+                )
+            seen_slots.add(slot_key)
+        return self
+
+
 class AchievementDefinitionSpec(_CamelModel):
     """Single accredited achievement badge inside badges.json."""
 
@@ -589,14 +1084,19 @@ CATALOG_SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "phases": PhasesCatalogFile,
     "modules": ModulesCatalogFile,
     "lessons_p1_p2": LessonsCatalogFile,
+    "lessons": LessonsCatalogFile,
     "exercises_p1": ExercisesPhase1CatalogFile,
     "exercises_p2": ExercisesPhase2CatalogFile,
+    "exercises_p3": ExercisesPhase3CatalogFile,
+    "exercises_p4": ExercisesPhase4CatalogFile,
+    "exercises_p5": ExercisesPhase5CatalogFile,
+    "exercises_p6": ExercisesPhase6CatalogFile,
     "badges": BadgesCatalogFile,
 }
 
 
 def export_catalog_json_schemas() -> dict[str, dict[str, Any]]:
-    """Generate draft-2020-12 JSON Schema definitions for all 6 static catalog bundles."""
+    """Generate draft-2020-12 JSON Schema definitions for all static catalog bundles."""
     schemas: dict[str, dict[str, Any]] = {}
     for name, model_cls in CATALOG_SCHEMA_MODELS.items():
         schema = model_cls.model_json_schema(by_alias=True)

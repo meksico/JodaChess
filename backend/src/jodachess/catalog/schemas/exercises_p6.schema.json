@@ -1,0 +1,284 @@
+{
+  "$defs": {
+    "ExamExerciseSpec": {
+      "description": "Single Phase 6 Soviet/Yusupov 24-pt LESSON_EXAM item in exercises_p6_*.json.",
+      "properties": {
+        "bookNumber": {
+          "maximum": 9,
+          "minimum": 1,
+          "title": "Booknumber",
+          "type": "integer"
+        },
+        "colorTier": {
+          "enum": [
+            "Orange",
+            "Blue",
+            "Green"
+          ],
+          "title": "Colortier",
+          "type": "string"
+        },
+        "examSlot": {
+          "maximum": 24,
+          "minimum": 1,
+          "title": "Examslot",
+          "type": "integer"
+        },
+        "exerciseId": {
+          "minLength": 3,
+          "title": "Exerciseid",
+          "type": "string"
+        },
+        "fen": {
+          "minLength": 10,
+          "title": "Fen",
+          "type": "string"
+        },
+        "maxPoints": {
+          "default": 2,
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Maxpoints",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "LESSON_EXAM",
+          "default": "LESSON_EXAM",
+          "title": "Mode",
+          "type": "string"
+        },
+        "moduleId": {
+          "minLength": 3,
+          "title": "Moduleid",
+          "type": "string"
+        },
+        "partialCreditLines": {
+          "items": {
+            "$ref": "#/$defs/ExamPartialCreditLine"
+          },
+          "title": "Partialcreditlines",
+          "type": "array"
+        },
+        "phaseId": {
+          "const": "phase_6",
+          "default": "phase_6",
+          "title": "Phaseid",
+          "type": "string"
+        },
+        "playerColor": {
+          "enum": [
+            "w",
+            "b"
+          ],
+          "title": "Playercolor",
+          "type": "string"
+        },
+        "prompt": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "ratingBand": {
+          "maximum": 2600,
+          "minimum": 1400,
+          "title": "Ratingband",
+          "type": "integer"
+        },
+        "solutionTree": {
+          "$ref": "#/$defs/PuzzleSolutionTree"
+        },
+        "source": {
+          "default": "lichess_cc0",
+          "enum": [
+            "lichess_cc0",
+            "jodachess_original"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "sourcePuzzleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcepuzzleid"
+        },
+        "themeTags": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Themetags",
+          "type": "array"
+        },
+        "timeLimitSec": {
+          "anyOf": [
+            {
+              "minimum": 30,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timelimitsec"
+        }
+      },
+      "required": [
+        "exerciseId",
+        "moduleId",
+        "colorTier",
+        "bookNumber",
+        "examSlot",
+        "fen",
+        "playerColor",
+        "themeTags",
+        "ratingBand",
+        "prompt",
+        "solutionTree"
+      ],
+      "title": "ExamExerciseSpec",
+      "type": "object"
+    },
+    "ExamPartialCreditLine": {
+      "description": "Alternative line earning partial credit inside a Yusupov LESSON_EXAM item.",
+      "properties": {
+        "awardedPoints": {
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Awardedpoints",
+          "type": "integer"
+        },
+        "note": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "uciMoves": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ucimoves",
+          "type": "array"
+        }
+      },
+      "required": [
+        "uciMoves",
+        "awardedPoints",
+        "note"
+      ],
+      "title": "ExamPartialCreditLine",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "PuzzleSolutionTree": {
+      "description": "Multi-ply UCI solution tree for Phase 2 Steps Method puzzles.",
+      "properties": {
+        "altWinningMoves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Altwinningmoves",
+          "type": "array"
+        },
+        "maxPoints": {
+          "default": 10,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Maxpoints",
+          "type": "integer"
+        },
+        "remedialModuleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remedialmoduleid"
+        },
+        "uciMoves": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ucimoves",
+          "type": "array"
+        }
+      },
+      "required": [
+        "uciMoves"
+      ],
+      "title": "PuzzleSolutionTree",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/exercises_p6.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/exercises_p6_{orange,blue,green}.json.",
+  "properties": {
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "colorTier": {
+      "enum": [
+        "Orange",
+        "Blue",
+        "Green"
+      ],
+      "title": "Colortier",
+      "type": "string"
+    },
+    "exercises": {
+      "items": {
+        "$ref": "#/$defs/ExamExerciseSpec"
+      },
+      "minItems": 1,
+      "title": "Exercises",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "colorTier",
+    "exercises"
+  ],
+  "title": "ExercisesPhase6CatalogFile",
+  "type": "object"
+}

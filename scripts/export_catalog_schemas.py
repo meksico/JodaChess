@@ -1,4 +1,4 @@
-"""Generate draft-2020-12 JSON Schema files for all 6 static catalog bundles."""
+"""Generate draft-2020-12 JSON Schema files for all static catalog bundles."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from jodachess.domain.catalog_schemas import export_catalog_json_schemas
 
 
 def write_catalog_schemas(output_dir: Path) -> list[Path]:
-    """Write all 6 catalog JSON Schema files deterministically to output_dir."""
+    """Write all catalog JSON Schema files deterministically to output_dir."""
     output_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     for name, schema in sorted(export_catalog_json_schemas().items()):

@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-06
+
+### Added
+- Authored `v0.3.0`–`v0.4.0` Database Design ([docs/MVP 2/DB_DESIGN.md](docs/MVP%202/DB_DESIGN.md)) covering the full 16-bundle static JSON catalog topology (`0` Firestore catalog reads), `v0.4.0` Firestore collection additions (`woodpecker_cycles`, `user_exam_sessions`), Composite Index #7 (`woodpecker_cycles: uid ASC, cycleNumber DESC`), and Always-Free batching budgets (`#49`, `REQ-CURR-004`, `REQ-NFR-001`).
+- Extended `backend/src/jodachess/domain/catalog_schemas.py` with `ReleaseTag` (`v0.2.0 | v0.3.0 | v0.4.0`), `SandboxWinCondition` `"hold_draw"` (+ `drawEvalBandCp`, `drawSurviveMoves`, `randomizeOrientation` on `SandboxConfig`), `ModuleSpec.secondaryModes` for hybrid multi-mode modules, Yusupov `GateRule` exam thresholds (`minExamPoints`, `partialMinExamPoints`, `resetBlockModuleIds`), and typed Phase 3–6 exercise contracts (`Phase3ExerciseSpec`/`ExercisesPhase3CatalogFile`, `ImbalanceExerciseSpec`/`ImbalanceTaggerConfig`/`ImbalancePlanOption`/`ExercisesPhase4CatalogFile`, `WoodpeckerExerciseSpec`/`ExercisesPhase5CatalogFile`, and `ExamExerciseSpec`/`ExamPartialCreditLine`/`ExercisesPhase6CatalogFile`) (`#49`, `REQ-CURR-004`, `REQ-NFR-003`).
+- Extended `backend/src/jodachess/domain/curriculum_catalog.py` with the 6-phase `ExerciseItem` union, `get_module_exercise_modes` / `is_hybrid_module` hybrid helpers, `resetBlockModuleIds` cross-file validation, and automatic optional Phase 3–6 bundle discovery in `load_curriculum_catalog_from_dir` (`#49`, `REQ-CURR-004`, `REQ-NFR-003`).
+- Re-exported all 11 draft-2020-12 JSON Schemas under `backend/src/jodachess/catalog/schemas/` (`phases`, `modules`, `lessons_p1_p2`, `lessons`, `exercises_p1`..`exercises_p6`, `badges`) via `scripts/export_catalog_schemas.py` and expanded contract verification in `backend/tests/test_v020_contracts.py` (`#49`).
+
 ## [0.2.10] - 2026-12-06
 
 ### Added

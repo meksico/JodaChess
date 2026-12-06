@@ -133,6 +133,34 @@
           "title": "Botlevel",
           "type": "integer"
         },
+        "drawEvalBandCp": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 10,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drawevalbandcp"
+        },
+        "drawSurviveMoves": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drawsurvivemoves"
+        },
         "engineType": {
           "enum": [
             "standard_8x8",
@@ -187,6 +215,11 @@
           "default": null,
           "title": "Parmoves"
         },
+        "randomizeOrientation": {
+          "default": false,
+          "title": "Randomizeorientation",
+          "type": "boolean"
+        },
         "scriptedOpponentMoves": {
           "items": {
             "type": "string"
@@ -201,7 +234,8 @@
             "collect_gems",
             "eliminate_all",
             "survive_moves",
-            "zero_hang_win"
+            "zero_hang_win",
+            "hold_draw"
           ],
           "title": "Wincondition",
           "type": "string"

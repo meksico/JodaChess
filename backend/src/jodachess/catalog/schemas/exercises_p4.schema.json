@@ -1,0 +1,524 @@
+{
+  "$defs": {
+    "BoardDimensions": {
+      "description": "Board grid dimensions for Phase 1 standard and variant mini-games.",
+      "properties": {
+        "files": {
+          "maximum": 8,
+          "minimum": 4,
+          "title": "Files",
+          "type": "integer"
+        },
+        "ranks": {
+          "maximum": 8,
+          "minimum": 4,
+          "title": "Ranks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "files",
+        "ranks"
+      ],
+      "title": "BoardDimensions",
+      "type": "object"
+    },
+    "ImbalanceExerciseSpec": {
+      "description": "Single Phase 4 Imbalance-Based Thinking exercise in exercises_p4.json.",
+      "properties": {
+        "exerciseId": {
+          "minLength": 3,
+          "title": "Exerciseid",
+          "type": "string"
+        },
+        "fen": {
+          "minLength": 10,
+          "title": "Fen",
+          "type": "string"
+        },
+        "hintText": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "imbalanceConfig": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImbalanceTaggerConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "isDiagnostic": {
+          "default": false,
+          "title": "Isdiagnostic",
+          "type": "boolean"
+        },
+        "mode": {
+          "default": "IMBALANCE_TAGGER",
+          "enum": [
+            "IMBALANCE_TAGGER",
+            "PUZZLE_GUIDED",
+            "PUZZLE_DIAGNOSTIC",
+            "SANDBOX_DRILL"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "moduleId": {
+          "minLength": 3,
+          "title": "Moduleid",
+          "type": "string"
+        },
+        "phaseId": {
+          "const": "phase_4",
+          "default": "phase_4",
+          "title": "Phaseid",
+          "type": "string"
+        },
+        "playerColor": {
+          "default": "w",
+          "enum": [
+            "w",
+            "b"
+          ],
+          "title": "Playercolor",
+          "type": "string"
+        },
+        "prompt": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "ratingBand": {
+          "maximum": 2600,
+          "minimum": 1100,
+          "title": "Ratingband",
+          "type": "integer"
+        },
+        "sandboxConfig": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SandboxConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "solutionTree": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleSolutionTree"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "default": "jodachess_original",
+          "enum": [
+            "lichess_cc0",
+            "jodachess_original"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "sourcePuzzleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcepuzzleid"
+        },
+        "themeTags": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Themetags",
+          "type": "array"
+        },
+        "timeLimitSec": {
+          "anyOf": [
+            {
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 60,
+          "title": "Timelimitsec"
+        }
+      },
+      "required": [
+        "exerciseId",
+        "moduleId",
+        "fen",
+        "themeTags",
+        "ratingBand",
+        "prompt"
+      ],
+      "title": "ImbalanceExerciseSpec",
+      "type": "object"
+    },
+    "ImbalancePlanOption": {
+      "description": "Single candidate strategic plan inside an IMBALANCE_TAGGER exercise.",
+      "properties": {
+        "candidateUci": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Candidateuci"
+        },
+        "explanation": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "isCorrect": {
+          "title": "Iscorrect",
+          "type": "boolean"
+        },
+        "label": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "optionId": {
+          "minLength": 1,
+          "title": "Optionid",
+          "type": "string"
+        },
+        "refutationUci": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Refutationuci",
+          "type": "array"
+        }
+      },
+      "required": [
+        "optionId",
+        "label",
+        "explanation",
+        "isCorrect"
+      ],
+      "title": "ImbalancePlanOption",
+      "type": "object"
+    },
+    "ImbalanceTaggerConfig": {
+      "description": "Ground-truth imbalance evaluation & plan options for Phase 4.",
+      "properties": {
+        "favoredSide": {
+          "enum": [
+            "w",
+            "b",
+            "equal"
+          ],
+          "title": "Favoredside",
+          "type": "string"
+        },
+        "keySquares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Keysquares",
+          "type": "array"
+        },
+        "planOptions": {
+          "items": {
+            "$ref": "#/$defs/ImbalancePlanOption"
+          },
+          "maxItems": 4,
+          "minItems": 2,
+          "title": "Planoptions",
+          "type": "array"
+        },
+        "primaryImbalances": {
+          "items": {
+            "enum": [
+              "superior_minor_piece",
+              "pawn_structure",
+              "space",
+              "material",
+              "control_of_key_files_squares",
+              "lead_in_development",
+              "initiative",
+              "king_safety"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Primaryimbalances",
+          "type": "array"
+        },
+        "tacticalSafetyUci": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tacticalsafetyuci",
+          "type": "array"
+        }
+      },
+      "required": [
+        "primaryImbalances",
+        "favoredSide",
+        "planOptions"
+      ],
+      "title": "ImbalanceTaggerConfig",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "description": "Mandatory bilingual EN/UK text container (RULE-LANG).",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "uk": {
+          "minLength": 1,
+          "title": "Uk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "uk"
+      ],
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "PuzzleSolutionTree": {
+      "description": "Multi-ply UCI solution tree for Phase 2 Steps Method puzzles.",
+      "properties": {
+        "altWinningMoves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Altwinningmoves",
+          "type": "array"
+        },
+        "maxPoints": {
+          "default": 10,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Maxpoints",
+          "type": "integer"
+        },
+        "remedialModuleId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remedialmoduleid"
+        },
+        "uciMoves": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ucimoves",
+          "type": "array"
+        }
+      },
+      "required": [
+        "uciMoves"
+      ],
+      "title": "PuzzleSolutionTree",
+      "type": "object"
+    },
+    "SandboxConfig": {
+      "description": "Dual-rule Phase 1 Mini-Game drill configuration.",
+      "properties": {
+        "boardDimensions": {
+          "$ref": "#/$defs/BoardDimensions"
+        },
+        "boardMask": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Boardmask",
+          "type": "array"
+        },
+        "botLevel": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Botlevel",
+          "type": "integer"
+        },
+        "drawEvalBandCp": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 10,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drawevalbandcp"
+        },
+        "drawSurviveMoves": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drawsurvivemoves"
+        },
+        "engineType": {
+          "enum": [
+            "standard_8x8",
+            "kingless_pawns",
+            "rook_gem_maze",
+            "advancing_pawns",
+            "queen_vs_pawns",
+            "rooks_vs_pawns",
+            "micro_6x6",
+            "half_board_4x8"
+          ],
+          "title": "Enginetype",
+          "type": "string"
+        },
+        "gemSquares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gemsquares",
+          "type": "array"
+        },
+        "maxMovesLimit": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maxmoveslimit"
+        },
+        "mineSquares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Minesquares",
+          "type": "array"
+        },
+        "parMoves": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parmoves"
+        },
+        "randomizeOrientation": {
+          "default": false,
+          "title": "Randomizeorientation",
+          "type": "boolean"
+        },
+        "scriptedOpponentMoves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scriptedopponentmoves",
+          "type": "array"
+        },
+        "winCondition": {
+          "enum": [
+            "checkmate",
+            "promotion",
+            "collect_gems",
+            "eliminate_all",
+            "survive_moves",
+            "zero_hang_win",
+            "hold_draw"
+          ],
+          "title": "Wincondition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engineType",
+        "boardDimensions",
+        "botLevel",
+        "winCondition"
+      ],
+      "title": "SandboxConfig",
+      "type": "object"
+    }
+  },
+  "$id": "https://jodachess.app/schemas/catalog/v1/exercises_p4.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Root contract for catalog/v1/exercises_p4.json.",
+  "properties": {
+    "catalogRevision": {
+      "minLength": 1,
+      "title": "Catalogrevision",
+      "type": "string"
+    },
+    "exercises": {
+      "items": {
+        "$ref": "#/$defs/ImbalanceExerciseSpec"
+      },
+      "minItems": 1,
+      "title": "Exercises",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "v1",
+      "default": "v1",
+      "title": "Schemaversion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "catalogRevision",
+    "exercises"
+  ],
+  "title": "ExercisesPhase4CatalogFile",
+  "type": "object"
+}
