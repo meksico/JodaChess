@@ -1,8 +1,8 @@
 # Software Requirements Specification (SRS) — JodaChess
 
 **Version:** 0.2.10
-**Status:** Active MVP 1 Baseline
-**Target Release:** v0.2.0 (MVP 1)
+**Status:** Active MVP 1 Shipped · MVP 2 (`v0.3.0`) & MVP 3 GA (`v0.4.0`) Ratified
+**Target Release:** v0.3.0 (MVP 2) → v0.4.0 (MVP 3 GA)
 **Repository:** `meksico/JodaChess`
 
 ---
@@ -26,13 +26,18 @@
 - **Google Infrastructure ($0 Free Tier):** Single Cloud Run monolith (FastAPI + React PWA) + Firebase Auth (Google Sign-In upfront) + Cloud Firestore Native Mode (`europe-west1`).
 - **Clickable UI/UX Prototype:** Self-contained interactive prototype (`docs/prototype/index.html`) validating mobile-landscape pixel budgets (`568×320`..`1280×800`) and UX flows before production scaffolding.
 
-### 1.2 Target Roadmap: `v0.2.0` (MVP 1) & `v0.3.0` Expansion
-- **`v0.2.0` (MVP 1 Vertical Slice — Ratified Scope):**
+### 1.2 Target Roadmap: `v0.2.0` (MVP 1 Shipped), `v0.3.0` (MVP 2) & `v0.4.0` (MVP 3 GA)
+- **`v0.2.0` (MVP 1 Vertical Slice — Shipped & Deployed `v0.2.10`):**
   - **Phase A (Hardening & Admin):** `PATCH /api/me`, read-path auth write elimination, server-issued `gameId`, extended `games`/`selfReview` telemetry, and bounded/paginated `GET /api/admin/feedback`.
   - **Phase B (Playable Curriculum Phases 1–2):** Versioned bilingual (`EN`/`UK`) static JSON catalog (6 phases, 174 modules metadata), CC0 Lichess seed pipeline, Dual-Rule Phase 1 Mini-Games (`24` drills: `8×8` Stockfish `Lv 1–6` + `6×6`/kingless/gem-maze TS engine), Phase 2 Steps Method (`24` Guided & Unlabeled Mix Diagnostic modules), and Mistake Vault (`user_exercise_states`).
   - **Phase C (Streaks & 32-Badge Telemetry):** Forgiveness-first streak engine (`STRK-01..08`: `03:59` local cutoff, 14d shields, rest days, milestone-floor soft reset + Rebound Week, 50/30/20 cadence, 60/90-min fatigue cap) and 32-badge evaluator (`user_achievements`) with Streak HUD, Settings modal, and `/profile/badges`.
-- **`v0.3.0` (Phase D Expansion — Deferred):**
-  - Playable **Phase 3 (Endgames)**, **Phase 4 (Imbalances & Move-12 Rapid Tagger)**, **Phase 5 (Woodpecker Cycles 1–7 compression + Cycle 6/7 sprint exemption)**, and **Phase 6 (Yusupov 24-pt exam & 21-day `cooldownUntil`)**.
+- **`v0.3.0` (MVP 2 — Ratified Scope, `#47`–`#66`):**
+  - **Rapid Training & Self-Review Core:** Spreadsheet-faithful 126-module Phase 3–6 metadata sync, Option A `ACH-PH-03..08` badge alignment, live **Rapid Training Arena** (`15+10`/`10+5` Fischer clock, `Lv 1–8`), and **Unassisted Post-Game Self-Review Journal** (`STRK-07`/`STRK-08`/`ACH-PR-02`).
+  - **Phase 3 (Endgame-First — `EG-3.1.1..3.4.6`):** 24 bilingual Silman Parts 1–3 + Conversion modules, hybrid Puzzle+Sparring sequencing, `hold_draw` judge vs Stockfish `Lv 6–8`, `EG-3.3.6` 6-round Lucena & Philidor 3× streak trial, and `EG-3.4.6` 12-item Boss Gauntlet.
+  - **Phase 4 (Imbalance-Based Thinking — `IM-4.1.1..4.4.6`):** 24 bilingual Silman Parts 1–5 modules with distinct non-placeholder FENs, interactive `IMBALANCE_TAGGER` runner, `IM-4.4.5` Move-12 Rapid Check-In Protocol, and `IM-4.4.6` 15-item Synthesis Boss.
+- **`v0.4.0` (MVP 3 GA — Ratified Scope, `#67`–`#85`):**
+  - **Phase 5 (The Woodpecker Method — `WP-5.1.1..5.4.6`):** `woodpecker_cycles` Firestore collection + Composite Index #7, 700-puzzle CC0 core deck + unseen `1500–1750` transfer pools, Cycles 1–7 compression engine (`28d→24h`), Bottleneck Queue, and `STRK-06` Cycle 6/7 sprint exemption.
+  - **Phase 6 (Soviet School / Yusupov — `YU-6.1.1..6.3.18`):** 54 modules (9 books × 6 spiral pillars, Orange/Blue/Green tiers), 24-pt partial-credit `LESSON_EXAM` engine, `21d`/`30d` cooldown lockout, 4-chapter block reset (`<= 12/24`), resumable `user_exam_sessions`, Annotated Rapid Diary (`/profile/diary`), and `v0.4.0` GA Cloud Run rollout.
 
 ---
 
@@ -149,6 +154,47 @@ See [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.
 
 ---
 
+### 2.11 `v0.3.0` MVP 2 Functional & Non-Functional Requirements (`#47`–`#66`)
+
+See [FULL_ROADMAP_BLUEPRINT.md](docs/MVP%202/FULL_ROADMAP_BLUEPRINT.md) for ratified decision matrices, extended data contracts, and full GitHub WBS mapping.
+
+#### Catalog Alignment, Multi-Release Gating & Badge Parity (`REQ-CURR-004`, `REQ-GAM-003`)
+- **`REQ-CURR-004` (Spreadsheet-Faithful Phase 3–6 Catalog & Hybrid Modules):** All 126 Phase 3–6 definitions in `modules.json` MUST match the reference spreadsheet's exact titles, tier structures, exercise modes, par limits, and exit gates (`EG-3.3.6` 6-round Lucena/Philidor streak, `EG-3.4.6` 12-item Boss, `IM-4.4.5` Move-12 Rapid Check-In, `WP-5.1..5.4` 7-cycle compression, and `YU-6.1..6.3` 9-book × 6-pillar structure with 24-puzzle synthesis exams on every 6th module). `progression_gate.py` MUST support configurable active release sets (`ACTIVE_PLAYABLE_RELEASES`), and `LessonCardRunner` MUST orchestrate hybrid multi-mode exercise arrays sequentially in a single idempotent session.
+- **`REQ-GAM-003` (Option A Badge Reconciliation):** Live `v0.2.0` badge IDs MUST remain unchanged (`REQ-NFR-005`), while `v0.3.0`+ Phase Gate badges (`ACH-PH-03..08`) align cleanly to exact spreadsheet gates (`ACH-PH-03` → `eg_3_2_6`, `ACH-PH-05` → `eg_3_3_6` 6-round Lucena/Philidor streak, `ACH-PH-04` → `im_4_4_6` + 10 Move-12 Rapid games, `ACH-PH-06` → `wp_5_1_6`, `ACH-PH-07` → `wp_5_3_6` + `wp_5_4_6`, `ACH-PH-08` → 54 Yusupov modules + `yu_6_3_18` ≥18/24 & 10 annotated Rapid games).
+
+#### Live Rapid Training & Unassisted Self-Review (`REQ-RAPID-001`, `REQ-REVIEW-001`)
+- **`REQ-RAPID-001` (Live Rapid Training Mode & Fischer Clock):** `PlayArenaShell` MUST support `mode=rapid_training` with `15+10` and `10+5` Fischer increment clocks, `Lv 1–8` Stockfish opponent calibration, server-issued `POST /api/games/session`, real-time clock-trouble tracking (`minClockRemainingSec`), and early-resign telemetry (`resignedAtMove`) persisted to `POST /api/games` (`STRK-07`).
+- **`REQ-REVIEW-001` (Unassisted Post-Game Self-Review Journal):** `ScorecardViewShell` MUST provide a bilingual Unassisted Self-Review panel locked before revealing engine-assisted debrief lines (`completedBeforeEngine=true`), tracking live word count (`>= 200` words) and variation line count (`>= 3` variations), turning points, and Move-12 imbalance tags, persisting via `POST /api/games` to unlock `STRK-08` and `ACH-PR-02`.
+
+#### Phase 3 — Endgame-First (`REQ-ENDG-001..003`)
+- **`REQ-ENDG-001` (Bilingual Phase 3 Static Catalog):** Provide `lessons_p3.json` (24 original bilingual Silman Parts 1–3 + Conversion cards) and `exercises_p3.json` (all 24 `EG-3.1.1..3.4.6` modules) verified FIDE-legal via pure-Python + Node `chess.js` CI checks (`REQ-NFR-004`).
+- **`REQ-ENDG-002` (Endgame Draw-Hold & Hybrid Evaluation Engine):** Extend `SandboxWinCondition` with `"hold_draw"` and adjudicate theoretical draws against Stockfish `Lv 6–8` via stalemate, 3-fold repetition, 50-move rule, insufficient material, or surviving `>= 20` moves within a `±0.5` pawn eval band, with randomized file/side orientation for Lucena/Philidor/K+P drills.
+- **`REQ-ENDG-003` (Lucena/Philidor 6-Round Streak & Boss Gauntlet):** `EG-3.3.6` MUST run 6 consecutive zero-hint sparring rounds (3 alternating Lucena wins + 3 Philidor draws vs `Lv 6–8`) resetting the streak to `0` on any failed round; `EG-3.4.6` MUST run 12 unlabeled mixed items (8 diagnostic + 4 live sparring) under a 15-minute clock with `>= 80%` pass gate.
+
+#### Phase 4 — Imbalance-Based Thinking (`REQ-IMB-001..003`) & `v0.3.0` UX (`REQ-UX-009`)
+- **`REQ-IMB-001` (Bilingual Phase 4 Static Catalog):** Provide `lessons_p4.json` (24 bilingual Silman Parts 1–5 cards) and distinct-FEN `exercises_p4.json` (24 `IM-4.1.1..4.4.6` modules with zero placeholder FENs, ground-truth top-2 imbalances, favored side, bilingual plan options, and tactical safety refutations).
+- **`REQ-IMB-002` (`IMBALANCE_TAGGER` Interactive Runner):** Build `ImbalanceTaggerArena` enabling selection of top 1–2 imbalances (from the 7 canonical categories), favored side, and strategic plan/move under a 60s/item diagnostic clock with hints disabled on diagnostic gates (`IM-4.1.6`, `4.2.6`, `4.3.6`, `4.4.6` 15-item Boss).
+- **`REQ-IMB-003` (Move-12 Rapid Check-In Protocol — `IM-4.4.5`):** Auto-pause Move-12-enabled Rapid games at Move 10–12 for a 60-second Check-In modal capturing top-2 imbalances and strategic plan, pre-populating Post-Game Self-Review (`move12Imbalances`) and tracking 10 completed Rapid games toward `ACH-PH-04`.
+- **`REQ-UX-009` (`v0.3.0` Routes & BEM Landmarks):** Centralize `/play?mode=rapid_training&tc=15+10&level=4&checkin=move12` and `/scorecard/:gameId?tab=review|radar` in `routes.ts` and `play-arena__clock`, `move12-checkin-modal`, `scorecard-view__self-review`, `learn-arena__endgame`, `learn-arena__imbalance` in `anchors.ts` with 9-viewport Playwright verification and `eslint-plugin-jsx-a11y` strict compliance.
+
+---
+
+### 2.12 `v0.4.0` MVP 3 GA Functional & Non-Functional Requirements (`#67`–`#85`)
+
+#### Phase 5 — The Woodpecker Method (`REQ-WP-001..004`)
+- **`REQ-WP-001` (`woodpecker_cycles` Persistence & Batched Checkpointing):** Add Firestore collection `woodpecker_cycles` (`{uid}__c{1..7}`) + Composite Index #7 `(uid ASC, cycleNumber DESC)` with 100% `InMemoryStorageAdapter` parity (`REQ-NFR-003`), checkpointing in 25–50 puzzle batches (`<= 20` Firestore writes per 700-puzzle cycle, `REQ-NFR-001`).
+- **`REQ-WP-002` (700-Puzzle CC0 Core Bank & Transfer Pools):** Provide `lessons_p5.json` (24 bilingual cards) and `exercises_p5.json` (700-puzzle CC0 Lichess deck across Batches A/B/C + unseen `1500–1750` transfer/Zwischenzug pools + `Lv 7` conversion sparring setups) verified FIDE-legal in CI (`REQ-NFR-004`).
+- **`REQ-WP-003` (7-Cycle Compression Engine & Bottleneck Queue):** Track Cycles 1–7 compression windows (`28d → 14d → 7d → 3.5d → 48h → 24h → Single-Day`), detect blind guessing streaks (`<1.5s` wrong spam), auto-assemble the Bottleneck Queue (`WP-5.2.2`, `5.3.3`), and emit `sessionType="woodpecker_sprint"` on Cycle 6/7 (`WP-5.3.2`, `5.3.4`) to exempt sprints from `STRK-06` 90-min credit caps.
+- **`REQ-WP-004` (Practical Transfer & Phase 5 Graduation Gate):** Deliver `WP-5.4.2` 3-min clock segments, `WP-5.4.4` `Lv 7` conversion sparring, `WP-5.4.5` 8-game Rapid Speed-vs-Calculation audit, and `WP-5.4.6` 30-puzzle / 10-min unseen boss (`>= 85%`, `26/30`) gated on verified Cycle 6/7 single-day `>= 85%`.
+
+#### Phase 6 — Soviet School / Yusupov 9-Book Mastery (`REQ-YUS-001..003`) & `v0.4.0` GA UX (`REQ-UX-010`)
+- **`REQ-YUS-001` (24-Pt Exam Engine, Cooldowns, 4-Chapter Reset & Resumable Sessions):** Score `LESSON_EXAM` on the 24-pt scale (`0/1/2` partial credit on 12-puzzle chapter exams; `0/1` on 24-puzzle synthesis exams), pass at `>= 17/24` (`>= 18/24` + 10 annotated Rapid games on `YU-6.3.18`), enforce `21`-day cooldown (`13–16/24`; `30`-day on `14–17/24` for `YU-6.3.18`), execute mandatory 4-chapter/Book block reset (`<= 12/24`; `<= 13/24` on `YU-6.3.18`), and persist resumable state in `user_exam_sessions`.
+- **`REQ-YUS-002` (54-Module Bilingual Yusupov Static Catalog):** Author original bilingual `lessons_p6.json` (54 master-concept cards across Orange, Blue, and Green tiers) and split validated CC0/public-domain exam bundles (`exercises_p6_orange.json`, `exercises_p6_blue.json`, `exercises_p6_green.json`) with multi-line partial-credit UCI trees (`REQ-NFR-004`).
+- **`REQ-YUS-003` (`LessonExamArena` & Color-Tier UX):** Build zero-hint `LessonExamArena` (60–180 min resumable clock, `1..12`/`1..24` navigator, 24-pt score sheet, active cooldown banner with remedial study links) and Orange/Blue/Green tier indicators in `RoadmapView`.
+- **`REQ-UX-010` (`v0.4.0` Routes, Annotated Diary & Bundle Optimization):** Add `/woodpecker`, `/profile/diary` (`GET /api/games/diary`), and BEM anchors (`woodpecker-dashboard`, `learn-arena__woodpecker`, `learn-arena__exam`, `exam-cooldown-banner`, `annotated-diary`) while keeping cold-start catalog load `< 250ms` and `0` Firestore catalog reads.
+
+---
+
 ## 3. Requirements-to-WBS Traceability Matrix
 
 | Requirement Group | Epic / Feature / Story IDs | Verification Method |
@@ -159,8 +205,14 @@ See [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.
 | `REQ-COACH-*`, `REQ-SCORE-*`, `REQ-FDBK-*` | `#15` / `#16`, `#19` / `#17`, `#18`, `#20`, `#21` | Pytest coach/feedback/auth tests + Playwright E2E |
 | `REQ-INFRA-*`, `REQ-QA-*` | `#22` / `#23` / `#24`, `#25` | Docker build + Cloud Run `europe-west1` smoke + E2E |
 | `REQ-USER-*`, `REQ-GAME-001`, `REQ-ADMIN-001`, `REQ-NFR-001/005` | `#27` / `#28`, `#31` / `#29`, `#30`, `#32` | Pytest parity/compat tests, Firestore index manifest, Playwright Admin pagination E2E |
-| `REQ-CURR-*`, `REQ-UX-008`, `REQ-NFR-001..004` | `#33` / `#34`, `#37` / `#35`, `#36`, `#38`, `#39`, `#40` | Seed FEN/UCI validator, Vitest Dual-Rule engine, pytest session API, 9-viewport Playwright E2E |
-| `REQ-GAM-*`, `REQ-UX-008`, `REQ-NFR-001..003` | `#41` / `#42`, `#45` / `#43`, `#44`, `#46` | Pytest TZ/shield/badge boundary suite, Vitest + `jsx-a11y`, 9-viewport Playwright E2E |
+| `REQ-CURR-001..003`, `REQ-UX-008`, `REQ-NFR-001..004` | `#33` / `#34`, `#37` / `#35`, `#36`, `#38`, `#39`, `#40` | Seed FEN/UCI validator, Vitest Dual-Rule engine, pytest session API, 9-viewport Playwright E2E |
+| `REQ-GAM-001..002`, `REQ-UX-008`, `REQ-NFR-001..003` | `#41` / `#42`, `#45` / `#43`, `#44`, `#46` | Pytest TZ/shield/badge boundary suite, Vitest + `jsx-a11y`, 9-viewport Playwright E2E |
+| `REQ-CURR-004`, `REQ-GAM-003`, `REQ-RAPID-001`, `REQ-REVIEW-001`, `REQ-UX-009` | `#47` / `#48`, `#51` / `#49`, `#50`, `#52`, `#53` | Contract/schema tests, Rapid clock Vitest, Self-Review & 9-viewport Playwright E2E |
+| `REQ-ENDG-001..003`, `REQ-GAM-003`, `REQ-UX-009` | `#54` / `#55`, `#57` / `#56`, `#58`, `#59` | CI FIDE/chess.js seed check, `hold_draw` Vitest, 6-round Lucena/Philidor & 9-viewport E2E |
+| `REQ-IMB-001..003`, `REQ-UX-009`, `REQ-INFRA-001`, `REQ-QA-002` | `#60` / `#61`, `#63` / `#62`, `#64`, `#65`, `#66` | Distinct-FEN CI check, `ImbalanceTagger` Vitest, Move-12 E2E, `v0.3.0` Cloud Run smoke |
+| `REQ-WP-001..004`, `REQ-GAM-003`, `REQ-UX-010` | `#67` / `#68`, `#71` / `#69`, `#70`, `#72`, `#73` | `woodpecker_cycles` parity tests, 700-puzzle CI validator, Sprint/Bottleneck & 9-viewport E2E |
+| `REQ-YUS-001..003`, `REQ-GAM-003`, `REQ-UX-010` | `#74` / `#75`, `#77`, `#80` / `#76`, `#78`, `#79`, `#81` | 24-pt/cooldown/reset pytest, 54-module CI legality check, `LessonExamArena` 9-viewport E2E |
+| `REQ-UX-010`, `REQ-NFR-001`, `REQ-INFRA-001`, `REQ-QA-002` | `#82` / `#83` / `#84`, `#85` | Cold-start `<250ms` benchmark, 32-badge full suite, 7-index deploy & `v0.4.0` GA E2E |
 
 ---
 
@@ -196,6 +248,7 @@ See [ARCHITECTURE_REVIEW_AND_PLAN.md](docs/MVP%201/ARCHITECTURE_REVIEW_AND_PLAN.
 | `0.2.8` | 2026-12-06 | Eugene + Antigravity | Story `#43`: Implemented deterministic timezone-aware streak engine (`backend/src/jodachess/domain/streak_engine.py`, `domain/models.py`, `ports/storage.py`, `adapters/memory_storage.py`, `adapters/firestore_storage.py`, `presentation/app.py`): added `UserStreakState`, `DailyActivityBucket`, `WeeklyLoopRatio`, `RecentGameTelemetry`, `StreakDeltaSummary`, `UserAchievementRecord`, and `GamificationSummaryResponse`; implemented `03:59` local logical-date cutoff via `zoneinfo.ZoneInfo` with DST spring-forward/fall-back safety, `STRK-01` (`OR` rule: `>=1` lesson/module or `>=10` calibrated puzzles @ `>=70%`), `STRK-02` (1 shield per 7 qualified days, max 2 in rolling 14-day window, auto-consume on unscheduled miss), `STRK-03` (1–2 rest days freeze without shield drain), `STRK-04` (soft reset to `{0, 7, 14, 30, 60}` milestone floor + 5/7-day Rebound Week restoring `pausedPeakStreak`), `STRK-05` (rolling 7-day 50/30/20 active-minute cadence + Phase 1 novice grace + rolling 30d bucket pruning), `STRK-06` (60-min soft warning, 90-min credit cap with Woodpecker Cycle 6/7 `woodpecker_sprint` exemption), `STRK-07` (Rapid `15+10`/`10+5`, `>=30` moves, no resign `<15`, 1 void disconnect/week), and `STRK-08` (`completedBeforeEngine` + `>=200` words or `>=3` variations); wired session/game completion hooks (`POST /api/curriculum/sessions` with zero-write idempotent replay guard, `POST /api/games`) and zero-write `GET /api/gamification/summary` merging projected streak + all 32 catalog badges with 100% `InMemoryStorageAdapter` & `FirestoreStorageAdapter` parity (`backend/tests/test_streak_engine.py`) (`REQ-GAM-001`, `REQ-NFR-001`, `REQ-NFR-003`). |
 | `0.2.9` | 2026-12-06 | Eugene + Antigravity | Story `#44` *(completes Feature `#42`)*: Implemented deterministic 32-badge achievement catalog evaluator (`backend/src/jodachess/domain/achievement_engine.py`, `domain/models.py`, `ports/storage.py`, `adapters/memory_storage.py`, `adapters/firestore_storage.py`, `presentation/app.py`): added `NewlyUnlockedBadge` and `LocalizedBadgeText` bilingual toast contracts on `CurriculumSessionResponse` and `GameCreateResponse`; implemented monotonic, write-minimizing evaluation across all 32 `badges.json` definitions (`ACH-PH-01..08`, `ACH-CG-01..08`, `ACH-PR-01..08`, `ACH-ST-01..08`), persisting only touched/unlocked `{uid}__{badgeId}` documents with `get_achievement` and Firestore write-batch `upsert_achievements` parity across `InMemoryStorageAdapter` and `FirestoreStorageAdapter`; enforced all anti-gaming rules (`STRK-06` 90-min fatigue credit freeze with Woodpecker Cycle 6/7 exemption, `ACH-PH-02` zero-hint `ST-2.4.6` enforcement, `ACH-CG-01..06/08` duplicate-submission and `voidDisconnect` guards + `STRK-07` 30+ move Rapid win requirement, `ACH-PR-02` `STRK-08` unassisted self-review gate with post-game attachment support, `ACH-PR-03` genuine Mistake Vault graduation tracking, `ACH-PR-06` `>= 2★` filter, `ACH-PR-08` `>= 70%` accuracy floor, and `ACH-ST-08` `PATCH /api/me` settings hook), verified via `backend/tests/test_achievement_engine.py` and `scripts/quality_check.py` (`REQ-GAM-002`, `REQ-NFR-001`, `REQ-NFR-003`). |
 | `0.2.10` | 2026-12-06 | Eugene + Antigravity | Story `#46` *(completes Feature `#45`, Epic `#41` Phase C & `v0.2.0` MVP 1 Milestone)*: Registered `/profile/badges` (with view-scoped `?family=` & `?rank=` filters and `?settings=open` overlay deep-linking) in `frontend/src/shared/routes.ts` and registered 14 BEM landmarks (`streak-hud-pill`, `streak-hud-popover*`, `fatigue-banner`, `settings-modal*`, `badge-cabinet*`) in `frontend/src/shared/anchors.ts`; extended `ApiPort`/`HttpApiAdapter` with `patchMe` (`PATCH /api/me`) and `getGamificationSummary` (`GET /api/gamification/summary`) plus 32-badge offline preview fallback (`frontend/src/domain/gamification.ts`); built ultra-compact `StreakHudPill.tsx` (daily streak, 14d shields, 50/30/20 weekly loop cadence bar, Rebound Week tracker, click-outside/`Escape` dismissal), `FatigueBanner.tsx` (60-min soft warning & 90-min daily credit cap guardrails), accessible `SettingsModal.tsx` (IANA `timezone`, 1–2 `restDays`, `dailyGoalMin`, `fatigueCapMin`, click-outside/`Escape` dismissal), and bilingual `EN`/`UK` `BadgeCabinetView.tsx` filtering all 32 badges by family & rank (`Bronze`/`Silver`/`Gold`/`Master`); wired `role="status"` badge unlock toasts across settings save, game save, sandbox drills, puzzle sets, and Mistake Vault; verified via `eslint-plugin-jsx-a11y` strict mode, Vitest (`gamification.test.ts`, `GamificationUi.test.tsx`, `routes.test.ts`), and 9-viewport Playwright bounding-box E2E audit (`frontend/e2e/gamification-badges.spec.ts`) (`REQ-GAM-001`, `REQ-GAM-002`, `REQ-UX-008`, `REQ-NFR-002`). |
+| `0.2.10` *(v0.3.0 + v0.4.0 Spec)* | 2026-12-06 | Eugene + Antigravity | Audited all 8 reference spreadsheet tabs against `v0.2.10`; authored [FULL_ROADMAP_BLUEPRINT.md](docs/MVP%202/FULL_ROADMAP_BLUEPRINT.md); closed Milestone `v0.2.0`; ratified full remaining project requirements (`REQ-CURR-004`, `REQ-GAM-003`, `REQ-RAPID-001`, `REQ-REVIEW-001`, `REQ-ENDG-001..003`, `REQ-IMB-001..003`, `REQ-UX-009`, `REQ-WP-001..004`, `REQ-YUS-001..003`, `REQ-UX-010`) and populated the complete GitHub WBS across `v0.3.0` (`#47`–`#66`, `65 SP`) and `v0.4.0` (`#67`–`#85`, `65 SP`). |
 
 ---
 
