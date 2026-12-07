@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from jodachess.domain.catalog_schemas import (
+    ImbalanceExerciseSpec,
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
     Phase3ExerciseSpec,
@@ -22,6 +23,17 @@ _FORBIDDEN_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("copyright notice", re.compile(r"All rights reserved|©\s*19|©\s*20", re.I)),
 )
 _VALID_PIECES: frozenset[str] = frozenset("PNBRQKpnbrqk")
+CANONICAL_SEVEN_IMBALANCES: frozenset[str] = frozenset(
+    {
+        "superior_minor_piece",
+        "pawn_structure",
+        "space",
+        "material",
+        "control_of_key_files_squares",
+        "lead_in_development",
+        "initiative",
+    }
+)
 
 
 class _MiniChessBoard:
@@ -483,7 +495,7 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
         )
         if abs(w_sum - 1.0) > 0.001:
             errors.append(f"module:{mod.module_id}: skillWeights sum {w_sum:.4f} != 1.0")
-        if mod.playable_in_release == "v0.2.0" or mod.phase_id == "phase_3":
+        if mod.playable_in_release in {"v0.2.0", "v0.3.0"}:
             mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
             mod_exercises = catalog.exercises_by_module.get(mod.module_id, ())
             if not mod_lessons:
@@ -493,7 +505,7 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                     f"module:{mod.module_id}: exercise count {len(mod_exercises)} "
                     f"< sessionDrawCount {mod.session_draw_count}"
                 )
-            if mod.phase_id == "phase_3":
+            if mod.phase_id in {"phase_3", "phase_4"}:
                 if len(mod_exercises) < mod.pool_size:
                     errors.append(
                         f"module:{mod.module_id}: exercise count {len(mod_exercises)} "
@@ -509,10 +521,13 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                     )
 
     p3_lesson_count = 0
+    p4_lesson_count = 0
     for lesson in catalog.lessons:
-        require_both_kings = lesson.phase_id == "phase_3"
+        require_both_kings = lesson.phase_id in {"phase_3", "phase_4"}
         if lesson.phase_id == "phase_3":
             p3_lesson_count += 1
+        elif lesson.phase_id == "phase_4":
+            p4_lesson_count += 1
         _check_bilingual_and_clean(
             f"lesson:{lesson.lesson_id}.title",
             lesson.title.en,
@@ -553,9 +568,9 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                         require_both_kings=require_both_kings,
                     )
             else:
-                if lesson.phase_id == "phase_3":
+                if lesson.phase_id in {"phase_3", "phase_4"}:
                     errors.append(
-                        f"lesson:{lesson.lesson_id}: Phase 3 lesson requires microCheck"
+                        f"lesson:{lesson.lesson_id}: {lesson.phase_id} lesson requires microCheck"
                     )
                 _MiniChessBoard.from_fen(
                     lesson.board_state.initial_fen,
@@ -566,11 +581,16 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
 
     if p3_lesson_count != 24:
         errors.append(f"Expected exactly 24 Phase 3 lessons, found {p3_lesson_count}")
+    if p4_lesson_count != 24:
+        errors.append(f"Expected exactly 24 Phase 4 lessons, found {p4_lesson_count}")
 
     p1_count = 0
     p3_count = 0
+    p4_count = 0
     p2_fens_by_module: dict[str, set[str]] = {}
     p3_fens_by_module: dict[str, set[str]] = {}
+    p4_all_fens: dict[str, str] = {}
+    p4_covered_imbalances: set[str] = set()
     for ex in catalog.exercises:
         _check_bilingual_and_clean(
             f"exercise:{ex.exercise_id}.prompt",
@@ -692,11 +712,132 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                         )
             except ValueError as exc:
                 errors.append(f"exercise:{ex.exercise_id}: {exc}")
+        elif isinstance(ex, ImbalanceExerciseSpec):
+            p4_count += 1
+            mod = catalog.modules_by_id[ex.module_id]
+            if not (1150 <= ex.rating_band <= 1850):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: Phase 4 ratingBand {ex.rating_band} "
+                    "outside 1150..1850"
+                )
+            if mod.is_diagnostic_mix and not ex.is_diagnostic:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: diagnostic module '{ex.module_id}' "
+                    "requires isDiagnostic=True"
+                )
+            if ex.hint_text is not None:
+                if not mod.hints_enabled or ex.is_diagnostic or mod.is_diagnostic_mix:
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: hintText disallowed on "
+                        f"module '{ex.module_id}'"
+                    )
+                _check_bilingual_and_clean(
+                    f"exercise:{ex.exercise_id}.hintText",
+                    ex.hint_text.en,
+                    ex.hint_text.uk,
+                    errors,
+                )
+            prior_id = p4_all_fens.get(ex.fen)
+            if prior_id is not None:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: duplicate Phase 4 FEN already used by "
+                    f"'{prior_id}'"
+                )
+            else:
+                p4_all_fens[ex.fen] = ex.exercise_id
+            try:
+                board = _MiniChessBoard.from_fen(ex.fen, require_both_kings=True)
+                if board.turn != ex.player_color:
+                    raise ValueError(
+                        f"FEN turn '{board.turn}' does not match "
+                        f"playerColor '{ex.player_color}'"
+                    )
+                if ex.mode == "IMBALANCE_TAGGER":
+                    cfg = ex.imbalance_config
+                    assert cfg is not None
+                    for imb in cfg.primary_imbalances:
+                        if imb not in CANONICAL_SEVEN_IMBALANCES:
+                            errors.append(
+                                f"exercise:{ex.exercise_id}: primaryImbalance '{imb}' "
+                                "not in canonical 7-Imbalance enum"
+                            )
+                        p4_covered_imbalances.add(imb)
+                    if not cfg.tactical_safety_uci:
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: IMBALANCE_TAGGER requires "
+                            "tacticalSafetyUci"
+                        )
+                    for safety_uci in cfg.tactical_safety_uci:
+                        validate_standard_fen_and_uci_line(
+                            ex.fen,
+                            [safety_uci],
+                            expected_player_color=ex.player_color,
+                            require_both_kings=True,
+                        )
+                    for opt in cfg.plan_options:
+                        _check_bilingual_and_clean(
+                            f"exercise:{ex.exercise_id}.plan.{opt.option_id}.label",
+                            opt.label.en,
+                            opt.label.uk,
+                            errors,
+                        )
+                        _check_bilingual_and_clean(
+                            f"exercise:{ex.exercise_id}.plan.{opt.option_id}.explanation",
+                            opt.explanation.en,
+                            opt.explanation.uk,
+                            errors,
+                        )
+                        if opt.candidate_uci is not None:
+                            validate_standard_fen_and_uci_line(
+                                ex.fen,
+                                [opt.candidate_uci],
+                                expected_player_color=ex.player_color,
+                                require_both_kings=True,
+                            )
+                        if opt.refutation_uci:
+                            line = (
+                                [opt.candidate_uci, *opt.refutation_uci]
+                                if opt.candidate_uci is not None
+                                else list(opt.refutation_uci)
+                            )
+                            validate_standard_fen_and_uci_line(
+                                ex.fen,
+                                line,
+                                expected_player_color=ex.player_color,
+                                require_both_kings=True,
+                            )
+                elif ex.mode == "SANDBOX_DRILL":
+                    scfg = ex.sandbox_config
+                    assert scfg is not None
+                    if scfg.engine_type != "standard_8x8":
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: Phase 4 sandbox drill must use "
+                            "engineType='standard_8x8'"
+                        )
+                else:
+                    sol = ex.solution_tree
+                    assert sol is not None
+                    validate_standard_fen_and_uci_line(
+                        ex.fen,
+                        sol.uci_moves,
+                        alt_first_moves=sol.alt_winning_moves,
+                        expected_player_color=ex.player_color,
+                        require_both_kings=True,
+                    )
+            except ValueError as exc:
+                errors.append(f"exercise:{ex.exercise_id}: {exc}")
 
     if p1_count != 24:
         errors.append(f"Expected exactly 24 Phase 1 exercises, found {p1_count}")
     if p3_count < 218:
         errors.append(f"Expected at least 218 Phase 3 exercises, found {p3_count}")
+    if p4_count < 277:
+        errors.append(f"Expected at least 277 Phase 4 exercises, found {p4_count}")
+    missing_p4_imbs = CANONICAL_SEVEN_IMBALANCES - p4_covered_imbalances
+    if missing_p4_imbs:
+        errors.append(
+            f"Phase 4 catalog missing canonical imbalances: {sorted(missing_p4_imbs)}"
+        )
 
     # Special Phase 3 gate contracts (REQ-ENDG-003): EG-3.3.6 & EG-3.4.6
     eg_336 = [
@@ -746,6 +887,53 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
             "module:eg_3_4_6: expected 8 PUZZLE_DIAGNOSTIC + 4 SANDBOX_DRILL items "
             f"(REQ-ENDG-003), got ({p3_boss_diag}, {p3_boss_sand})"
         )
+
+    # Special Phase 4 gate contracts (REQ-IMB-001 / REQ-IMB-002 / REQ-IMB-003):
+    # IM-4.4.5 (10 Move-12 Check-In items) & IM-4.4.6 (15 Boss items covering all 7 imbalances)
+    im_445 = [
+        ex
+        for ex in catalog.exercises_by_module.get("im_4_4_5", ())
+        if isinstance(ex, ImbalanceExerciseSpec)
+    ]
+    if len(im_445) != 10:
+        errors.append(f"module:im_4_4_5: expected 10 Move-12 Check-In items, found {len(im_445)}")
+    else:
+        for ex in im_445:
+            if ex.mode != "IMBALANCE_TAGGER" or ex.imbalance_config is None:
+                errors.append(f"exercise:{ex.exercise_id}: im_4_4_5 requires IMBALANCE_TAGGER")
+            elif len(ex.imbalance_config.primary_imbalances) != 2:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: im_4_4_5 requires top-2 primaryImbalances"
+                )
+            if ex.time_limit_sec != 60:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: im_4_4_5 requires timeLimitSec=60"
+                )
+
+    im_446 = [
+        ex
+        for ex in catalog.exercises_by_module.get("im_4_4_6", ())
+        if isinstance(ex, ImbalanceExerciseSpec)
+    ]
+    if len(im_446) != 15:
+        errors.append(f"module:im_4_4_6: expected 15 Boss exam items, found {len(im_446)}")
+    else:
+        boss_imbs: set[str] = set()
+        for ex in im_446:
+            if ex.mode != "IMBALANCE_TAGGER" or ex.imbalance_config is None:
+                errors.append(f"exercise:{ex.exercise_id}: im_4_4_6 requires IMBALANCE_TAGGER")
+                continue
+            boss_imbs.update(ex.imbalance_config.primary_imbalances)
+            if not ex.is_diagnostic or ex.hint_text is not None:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: im_4_4_6 Boss must be diagnostic with zero hints"
+                )
+        missing_boss_imbs = CANONICAL_SEVEN_IMBALANCES - boss_imbs
+        if missing_boss_imbs:
+            errors.append(
+                f"module:im_4_4_6: Boss exam missing canonical imbalances "
+                f"{sorted(missing_boss_imbs)}"
+            )
 
     if len(catalog.badges) != 32:
         errors.append(f"Expected exactly 32 badges, found {len(catalog.badges)}")

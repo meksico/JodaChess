@@ -103,3 +103,11 @@ class StaticJsonCatalogAdapter:
     def is_hybrid_module(self, module_id: str) -> bool:
         """Return True when moduleId spans multiple exercise modes."""
         return self._catalog.is_hybrid_module(module_id)
+
+    def list_phase_lessons(self, phase_id: str) -> tuple[LessonBlock, ...]:
+        """Return all ordered bilingual lessons belonging to phaseId."""
+        return self._catalog.list_phase_lessons(phase_id)
+
+    def list_phase_exercises(self, phase_id: str) -> tuple[ExerciseItem, ...]:
+        """Return all exercises belonging to phaseId in catalog order."""
+        return self._catalog.list_phase_exercises(phase_id)

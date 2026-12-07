@@ -15,11 +15,13 @@ from jodachess.adapters.static_catalog import (
     StaticJsonCatalogAdapter,
 )
 from jodachess.domain.catalog_schemas import (
+    ImbalanceExerciseSpec,
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
     Phase3ExerciseSpec,
 )
 from jodachess.domain.catalog_validator import (
+    CANONICAL_SEVEN_IMBALANCES,
     validate_catalog,
     validate_catalog_directory,
     validate_standard_fen_and_uci_line,
@@ -58,10 +60,12 @@ def test_committed_v1_catalog_passes_full_integrity_and_legality_validation() ->
     assert len(adapter.list_modules("phase_5")) == 24
     assert len(adapter.list_modules("phase_6")) == 54
     assert len(adapter.list_badges()) == 32
-    assert len(catalog.lessons) == 72
-    assert len(catalog.exercises) == 346
+    assert len(catalog.lessons) == 96
+    assert len(catalog.exercises) == 623
     assert "lessons_p3.json" in adapter.loaded_bundles()
     assert "exercises_p3.json" in adapter.loaded_bundles()
+    assert "lessons_p4.json" in adapter.loaded_bundles()
+    assert "exercises_p4.json" in adapter.loaded_bundles()
 
 
 def test_phase1_dual_rule_routing_and_phase2_diagnostic_invariants() -> None:
@@ -379,7 +383,107 @@ def test_phase3_endgame_catalog_bilingual_integrity_gates_and_referential_checks
     with pytest.raises(AdapterConfigurationError, match="not declared on module"):
         load_curriculum_catalog_from_dir(bad_mode_dir)
 
-    # Cross-check all committed bundles (incl. Phase 3) via Node chess.js
+    # Cross-check all committed bundles (incl. Phase 3 & Phase 4) via Node chess.js
     seed_mod = _load_seed_module()
     cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
     assert cross_check_fn(DEFAULT_STATIC_CATALOG_DIR) == []
+
+
+def test_phase4_imbalances_catalog_distinct_fens_taxonomy_and_referential_checks(
+    tmp_path: Path,
+) -> None:
+    """Verify Story #62: 24 Phase 4 lessons, 277 distinct-FEN exercises, 7 imbalances & ETag."""
+    adapter = StaticJsonCatalogAdapter()
+    catalog = adapter.get_catalog()
+
+    p4_modules = adapter.list_modules("phase_4")
+    assert len(p4_modules) == 24
+    p4_lessons = adapter.list_phase_lessons("phase_4")
+    p4_exercises = [
+        ex for ex in adapter.list_phase_exercises("phase_4")
+        if isinstance(ex, ImbalanceExerciseSpec)
+    ]
+    assert len(p4_lessons) == 24
+    assert len(p4_exercises) == 277
+
+    # 100% globally distinct FENs across the entire Phase 4 catalog (zero placeholder FENs)
+    all_p4_fens = [ex.fen for ex in p4_exercises]
+    assert len(set(all_p4_fens)) == 277
+
+    # Exact mode counts across all 24 Phase 4 modules
+    assert sum(1 for ex in p4_exercises if ex.mode == "IMBALANCE_TAGGER") == 206
+    assert sum(1 for ex in p4_exercises if ex.mode == "SANDBOX_DRILL") == 37
+    assert sum(1 for ex in p4_exercises if ex.mode == "PUZZLE_GUIDED") == 34
+
+    # Every module has a bilingual IMBALANCE_GUIDE lesson with verified microCheck & >= poolSize
+    covered_imbalances: set[str] = set()
+    for mod in p4_modules:
+        mod_lessons = adapter.get_lessons(mod.module_id)
+        assert len(mod_lessons) == 1
+        assert mod_lessons[0].content_type == "IMBALANCE_GUIDE"
+        assert mod_lessons[0].micro_check is not None
+        assert mod_lessons[0].board_state.arrows
+        mod_exercises = adapter.get_exercises(mod.module_id)
+        assert len(mod_exercises) >= mod.session_draw_count
+        assert len(mod_exercises) >= mod.pool_size
+        if mod.secondary_modes:
+            assert adapter.is_hybrid_module(mod.module_id) is True
+            assert set(adapter.get_module_exercise_modes(mod.module_id)) == {
+                mod.primary_mode,
+                *mod.secondary_modes,
+            }
+        for ex in mod_exercises:
+            assert isinstance(ex, ImbalanceExerciseSpec)
+            if mod.is_diagnostic_mix or not mod.hints_enabled:
+                assert ex.hint_text is None
+            if ex.imbalance_config is not None:
+                covered_imbalances.update(ex.imbalance_config.primary_imbalances)
+                assert ex.imbalance_config.tactical_safety_uci
+
+    assert covered_imbalances == CANONICAL_SEVEN_IMBALANCES
+
+    # Special Phase 4 gate contracts: IM-4.4.5 (10 Move-12 items) & IM-4.4.6 (15 Boss items)
+    im_445 = adapter.get_exercises("im_4_4_5")
+    assert len(im_445) == 10
+    for ex in im_445:
+        assert isinstance(ex, ImbalanceExerciseSpec)
+        assert ex.mode == "IMBALANCE_TAGGER"
+        assert ex.time_limit_sec == 60
+        assert ex.hint_text is None
+        assert ex.imbalance_config is not None
+        assert len(ex.imbalance_config.primary_imbalances) == 2
+
+    im_446 = adapter.get_exercises("im_4_4_6")
+    assert len(im_446) == 15
+    boss_imbalances: set[str] = set()
+    for ex in im_446:
+        assert isinstance(ex, ImbalanceExerciseSpec)
+        assert ex.mode == "IMBALANCE_TAGGER"
+        assert ex.is_diagnostic is True
+        assert ex.hint_text is None
+        assert ex.imbalance_config is not None
+        boss_imbalances.update(ex.imbalance_config.primary_imbalances)
+    assert boss_imbalances == CANONICAL_SEVEN_IMBALANCES
+
+    # Deterministic ETag reacts to edits in lessons_p4.json & exercises_p4.json
+    copy_dir = tmp_path / "p4_etag"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, copy_dir)
+    baseline = load_curriculum_catalog_from_dir(copy_dir)
+    assert baseline.etag == catalog.etag
+
+    p4_les_path = copy_dir / "lessons_p4.json"
+    p4_les_raw = json.loads(p4_les_path.read_text(encoding="utf-8"))
+    p4_les_raw["lessons"][0]["title"]["en"] = "Anatomy of the 7 Imbalances (Updated)"
+    p4_les_path.write_text(json.dumps(p4_les_raw), encoding="utf-8")
+    assert load_curriculum_catalog_from_dir(copy_dir).etag != baseline.etag
+
+    # Validator rejects duplicate FENs in exercises_p4.json
+    dup_dir = tmp_path / "p4_dup_fen"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, dup_dir)
+    p4_ex_path = dup_dir / "exercises_p4.json"
+    p4_ex_raw = json.loads(p4_ex_path.read_text(encoding="utf-8"))
+    p4_ex_raw["exercises"][1]["fen"] = p4_ex_raw["exercises"][0]["fen"]
+    p4_ex_raw["exercises"][1]["playerColor"] = p4_ex_raw["exercises"][0]["playerColor"]
+    p4_ex_path.write_text(json.dumps(p4_ex_raw), encoding="utf-8")
+    _, dup_errors = validate_catalog_directory(dup_dir)
+    assert any("duplicate Phase 4 FEN" in err for err in dup_errors)

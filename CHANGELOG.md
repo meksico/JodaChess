@@ -2,6 +2,13 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.7] - 2026-12-07
+
+### Added
+- Authored `scripts/phase4_lessons_data.py` and generated `backend/src/jodachess/catalog/v1/lessons_p4.json` with 24 original bilingual (`EN`/`UK`) Phase 4 Imbalance-Based Thinking `IMBALANCE_GUIDE` concept cards (`IM-4.1.1`..`4.4.6`) featuring verified standard 8x8 FENs, highlight squares, strategic arrows, and 1-move interactive `microCheck` drills (`#62`, `REQ-IMB-001`, `REQ-NFR-002`, `REQ-NFR-004`).
+- Authored `scripts/phase4_exercises_data.py`, `scripts/phase4_tier12_data.py`, and `scripts/phase4_tier34_data.py`, generating `backend/src/jodachess/catalog/v1/exercises_p4.json` with 277 globally distinct-FEN exercises across all 24 Phase 4 modules (`206` `IMBALANCE_TAGGER` with ground-truth top-2 canonical 7-Imbalance tags, favored side, 3 bilingual plan options with candidate/refutation UCI moves & tactical safety checks; `37` `SANDBOX_DRILL` live sparring drills; `34` `PUZZLE_GUIDED` multi-ply strategic/tactical puzzles), including the 10-item `IM-4.4.5` Move-12 Rapid Check-In pool and 15-item zero-hint `IM-4.4.6` Grand Imbalances Synthesis Boss covering all 7 canonical imbalances (`#62`, `REQ-IMB-001`, `REQ-NFR-004`).
+- Extended `backend/src/jodachess/domain/curriculum_catalog.py`, `backend/src/jodachess/adapters/static_catalog.py`, `backend/src/jodachess/domain/catalog_validator.py`, and `scripts/seed_curriculum.py` with `list_phase_lessons` / `list_phase_exercises`, `CANONICAL_SEVEN_IMBALANCES` enforcement, global Phase 4 FEN distinctness checks, pure-Python FIDE + Node `chess.js` cross-verification of all Phase 4 lessons/plans/refutations/tactical-safety UCI moves, and expanded `pytest` suites (`test_curriculum_catalog.py`, `test_curriculum_api.py`), completing Feature `#61` (`8/8 SP`) (`#62`).
+
 ## [0.3.6] - 2026-12-07
 
 ### Added

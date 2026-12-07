@@ -201,6 +201,14 @@ class CurriculumCatalog:
         """Return True when module_id spans multiple distinct exercise modes."""
         return len(self.get_module_exercise_modes(module_id)) > 1
 
+    def list_phase_lessons(self, phase_id: str) -> tuple[LessonBlock, ...]:
+        """Return all ordered bilingual lessons belonging to phase_id."""
+        return tuple(lesson for lesson in self.lessons if lesson.phase_id == phase_id)
+
+    def list_phase_exercises(self, phase_id: str) -> tuple[ExerciseItem, ...]:
+        """Return all exercises belonging to phase_id in catalog order."""
+        return tuple(ex for ex in self.exercises if ex.phase_id == phase_id)
+
 
 def _compute_catalog_etag(
     schema_version: str,

@@ -1065,3 +1065,39 @@ def test_phase3_endgame_gates_ach_ph03_ach_ph05_and_phase4_unlock() -> None:
     assert p4_after["phases"][0]["unlocked"] is True
     assert p4_after["phases"][0]["modules"][0]["module"]["moduleId"] == "im_4_1_1"
     assert p4_after["phases"][0]["modules"][0]["progress"]["status"] == "unlocked"
+
+    # 8. Phase 4 module detail returns bilingual IMBALANCE_GUIDE lesson + distinct-FEN exercises
+    res_im411 = client.get("/api/curriculum/modules/im_4_1_1", headers=headers)
+    assert res_im411.status_code == 200
+    im411_body = res_im411.json()
+    assert len(im411_body["lessons"]) == 1
+    assert im411_body["lessons"][0]["contentType"] == "IMBALANCE_GUIDE"
+    assert im411_body["lessons"][0]["microCheck"]["validUciMoves"] == ["c4d5"]
+    assert len(im411_body["exercises"]) == 12
+    assert len({ex["fen"] for ex in im411_body["exercises"]}) == 12
+    assert im411_body["exercises"][0]["mode"] == "IMBALANCE_TAGGER"
+    assert im411_body["exercises"][0]["imbalanceConfig"]["primaryImbalances"]
+    assert im411_body["exercises"][0]["imbalanceConfig"]["tacticalSafetyUci"]
+
+    # Unlock im_4_4_5 and im_4_4_6 to verify Move-12 & 15-item Boss detail contracts
+    for mid in ("im_4_4_5", "im_4_4_6"):
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mid,
+                phase_id="phase_4",
+                status="unlocked",
+            )
+        )
+    res_im445 = client.get("/api/curriculum/modules/im_4_4_5", headers=headers)
+    assert res_im445.status_code == 200
+    assert len(res_im445.json()["exercises"]) == 10
+    assert all(ex["hintText"] is None for ex in res_im445.json()["exercises"])
+
+    res_im446 = client.get("/api/curriculum/modules/im_4_4_6", headers=headers)
+    assert res_im446.status_code == 200
+    assert len(res_im446.json()["exercises"]) == 15
+    assert all(
+        ex["isDiagnostic"] is True and ex["hintText"] is None
+        for ex in res_im446.json()["exercises"]
+    )
