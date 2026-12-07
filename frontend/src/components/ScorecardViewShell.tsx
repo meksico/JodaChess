@@ -1,4 +1,9 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  clearMove12Draft,
+  loadMove12Draft,
+  type Move12CheckInCapture,
+} from '../domain/move12CheckIn';
 import {
   computeOverallScore,
   findStrongestAndFocusDimensions,
@@ -28,6 +33,7 @@ interface ScorecardViewShellProps {
   tab?: ScorecardTab;
   api: ApiPort;
   debriefNotes?: readonly DebriefNote[];
+  initialMove12Capture?: Move12CheckInCapture | null;
   onChangeTab?: (tab: ScorecardTab) => void;
   onToggleLang: () => void;
   onPlayAgain: () => void;
@@ -46,6 +52,7 @@ export function ScorecardViewShell({
   tab,
   api,
   debriefNotes = [],
+  initialMove12Capture = null,
   onChangeTab,
   onToggleLang,
   onPlayAgain,
@@ -64,6 +71,10 @@ export function ScorecardViewShell({
   const [isSavingSelfReview, setIsSavingSelfReview] = useState(false);
 
   const activeTab: ScorecardTab = onChangeTab ? (tab ?? 'radar') : localTab;
+  const effectiveMove12Capture = useMemo<Move12CheckInCapture | null>(
+    () => initialMove12Capture ?? loadMove12Draft(gameId),
+    [gameId, initialMove12Capture],
+  );
 
   useEffect(() => {
     if (tab !== undefined) {
@@ -157,8 +168,16 @@ export function ScorecardViewShell({
             }
           : prev,
       );
+      clearMove12Draft(summary.gameId);
 
-      if (saved.newlyUnlockedBadges && saved.newlyUnlockedBadges.length > 0) {
+      if (saved.unlockedPhaseIds && saved.unlockedPhaseIds.includes('phase_5')) {
+        if (saved.newlyUnlockedBadges && saved.newlyUnlockedBadges.length > 0) {
+          onBadgesUnlocked?.(saved.newlyUnlockedBadges);
+        } else {
+          onRefreshGamification?.();
+        }
+        onNotify?.(t.toasts.phase5Unlocked, 'success');
+      } else if (saved.newlyUnlockedBadges && saved.newlyUnlockedBadges.length > 0) {
         onBadgesUnlocked?.(saved.newlyUnlockedBadges);
       } else {
         onRefreshGamification?.();
@@ -299,8 +318,10 @@ export function ScorecardViewShell({
           ) : activeTab === 'review' ? (
             <SelfReviewPanel
               t={t}
+              lang={lang}
               summary={summary}
               debriefNotes={debriefNotes}
+              move12Capture={effectiveMove12Capture}
               isSaving={isSavingSelfReview}
               onSaveReview={handleSaveSelfReview}
               onOpenRadar={() => handleSelectTab('radar')}

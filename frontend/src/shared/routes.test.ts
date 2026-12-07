@@ -140,6 +140,22 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
       route: { name: 'play', mode: 'rapid_training', tc: '15+10', level: 4 },
       canonicalUrl: '/play?mode=rapid_training&tc=15%2B10&level=4',
     });
+
+    // IM-4.4.5 Move-12 Rapid Check-In query parameter (?checkin=move12)
+    expect(parseRoute('/play', '?mode=rapid_training&tc=15+10&level=4&checkin=move12')).toEqual({
+      route: { name: 'play', mode: 'rapid_training', tc: '15+10', level: 4, checkin: 'move12' },
+      canonicalUrl: '/play?mode=rapid_training&tc=15%2B10&level=4&checkin=move12',
+    });
+
+    // Invalid ?checkin values sanitize cleanly and never leak onto non-rapid modes
+    expect(parseRoute('/play', '?mode=rapid_training&tc=10+5&level=6&checkin=bogus')).toEqual({
+      route: { name: 'play', mode: 'rapid_training', tc: '10+5', level: 6 },
+      canonicalUrl: '/play?mode=rapid_training&tc=10%2B5&level=6',
+    });
+    expect(parseRoute('/play', '?mode=sparring&level=2&checkin=move12')).toEqual({
+      route: { name: 'play', mode: 'sparring', level: 2 },
+      canonicalUrl: '/play?mode=sparring&level=2',
+    });
   });
 
   it('keeps query parameters strictly view-scoped', () => {

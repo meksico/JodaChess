@@ -540,6 +540,10 @@ class GameCreateResponse(_CamelModel):
         default_factory=list,
         alias="newlyUnlockedBadges",
     )
+    unlocked_phase_ids: list[str] = Field(
+        default_factory=list,
+        alias="unlockedPhaseIds",
+    )
 
 
 class FeedbackReactionRequest(_CamelModel):

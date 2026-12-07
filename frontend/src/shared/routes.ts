@@ -2,6 +2,7 @@ export type PlayMode = 'sparring' | 'etude' | 'rapid_training';
 export type SparringLevel = 1 | 2 | 3;
 export type RapidLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export type RapidTimeControl = '15+10' | '10+5';
+export type RapidCheckInProtocol = 'move12';
 export type EtudeId = 'etude-1' | 'etude-2' | 'etude-3' | 'etude-4' | 'etude-5';
 export type AdminFilter = 'all' | 'confusing' | 'pulse';
 export type PhaseId = 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
@@ -23,6 +24,7 @@ export type AppRoute =
       mode: 'rapid_training';
       tc: RapidTimeControl;
       level: RapidLevel;
+      checkin?: RapidCheckInProtocol;
       settings?: 'open';
     }
   | { name: 'play'; mode: 'etude'; id: EtudeId; settings?: 'open' }
@@ -56,6 +58,7 @@ export const QUERY_KEYS = {
   mode: 'mode',
   level: 'level',
   tc: 'tc',
+  checkin: 'checkin',
   id: 'id',
   filter: 'filter',
   fromDate: 'fromDate',
@@ -174,6 +177,10 @@ function parseRapidTimeControl(value: string | null): RapidTimeControl {
   return DEFAULT_RAPID_TC;
 }
 
+function parseRapidCheckIn(value: string | null): RapidCheckInProtocol | undefined {
+  return value === 'move12' ? 'move12' : undefined;
+}
+
 function parseAdminFilter(value: string | null): AdminFilter {
   if (value !== null && (VALID_ADMIN_FILTERS as readonly string[]).includes(value)) {
     return value as AdminFilter;
@@ -266,6 +273,9 @@ export function buildRouteUrl(route: AppRoute): string {
       } else if (route.mode === 'rapid_training') {
         params.set(QUERY_KEYS.tc, route.tc);
         params.set(QUERY_KEYS.level, String(route.level));
+        if (route.checkin === 'move12') {
+          params.set(QUERY_KEYS.checkin, 'move12');
+        }
       } else {
         params.set(QUERY_KEYS.level, String(route.level));
       }
@@ -386,11 +396,13 @@ export function parseRoute(
     }
 
     if (rawMode === 'rapid_training') {
+      const checkin = parseRapidCheckIn(params.get(QUERY_KEYS.checkin));
       const route: AppRoute = {
         name: 'play',
         mode: 'rapid_training',
         tc: parseRapidTimeControl(params.get(QUERY_KEYS.tc)),
         level: parseRapidLevel(params.get(QUERY_KEYS.level)),
+        ...(checkin ? { checkin } : {}),
         ...(settings ? { settings } : {}),
       };
       return { route, canonicalUrl: buildRouteUrl(route) };

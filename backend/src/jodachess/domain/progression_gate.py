@@ -30,6 +30,7 @@ from jodachess.domain.models import (
     CurriculumSessionCreateRequest,
     CurriculumSessionResponse,
     ModuleProgressStatus,
+    UserAchievementRecord,
     UserExerciseState,
     UserModuleProgress,
 )
@@ -40,6 +41,8 @@ MISTAKE_VAULT_GRADUATION_STREAK: int = 2
 MISTAKE_VAULT_REVIEW_HOURS_MISS: int = 24
 MISTAKE_VAULT_REVIEW_HOURS_SLOW: int = 48
 MISTAKE_VAULT_REVIEW_HOURS_RECOVERY: int = 72
+PHASE_4_DUAL_GATE_BADGE_ID: str = "ACH-PH-04"
+PHASE_4_DUAL_GATE_MOVE12_REQUIRED: float = 10.0
 SUPPORTED_RELEASE_TAGS: tuple[ReleaseTag, ...] = ("v0.2.0", "v0.3.0", "v0.4.0")
 ACTIVE_PLAYABLE_RELEASES: frozenset[ReleaseTag] = frozenset({"v0.2.0", "v0.3.0"})
 
@@ -469,6 +472,8 @@ def is_phase_unlocked(
     phase: CurriculumPhase,
     catalog: CurriculumCatalog,
     progress_by_module: Mapping[str, UserModuleProgress],
+    *,
+    achievements_by_id: Mapping[str, UserAchievementRecord] | None = None,
 ) -> bool:
     """Return True when a phase is unlocked under its unlockGate (0 writes)."""
     if phase.order == 1 or phase.unlock_gate.rule_type == "none":
@@ -476,7 +481,16 @@ def is_phase_unlocked(
     req_mod_id = phase.unlock_gate.required_module_id
     if req_mod_id is not None:
         req_progress = progress_by_module.get(req_mod_id)
-        return req_progress is not None and req_progress.status == "mastered"
+        if req_progress is None or req_progress.status != "mastered":
+            return False
+        # Phase 5 dual gate (#65, REQ-IMB-003, REQ-GAM-003):
+        # Requires BOTH IM-4.4.6 (>=80% mastered) AND 10 Move-12 Rapid audits (ACH-PH-04).
+        if phase.phase_id == "phase_5" and achievements_by_id is not None:
+            ph04 = achievements_by_id.get(PHASE_4_DUAL_GATE_BADGE_ID)
+            if ph04 is None:
+                return False
+            return ph04.unlocked or ph04.progress_value >= PHASE_4_DUAL_GATE_MOVE12_REQUIRED
+        return True
 
     prev_phase = next(
         (item for item in catalog.phases if item.order == phase.order - 1),
@@ -497,6 +511,8 @@ def resolve_effective_module_progress(
     module: Module,
     catalog: CurriculumCatalog,
     progress_by_module: Mapping[str, UserModuleProgress],
+    *,
+    achievements_by_id: Mapping[str, UserAchievementRecord] | None = None,
 ) -> UserModuleProgress:
     """Synthesize effective module status (locked/unlocked/etc.) without DB writes."""
     stored = progress_by_module.get(module.module_id)
@@ -504,7 +520,12 @@ def resolve_effective_module_progress(
         return stored
 
     phase = catalog.phases_by_id[module.phase_id]
-    phase_unlocked = is_phase_unlocked(phase, catalog, progress_by_module)
+    phase_unlocked = is_phase_unlocked(
+        phase,
+        catalog,
+        progress_by_module,
+        achievements_by_id=achievements_by_id,
+    )
     effective_status: ModuleProgressStatus = "locked"
     if phase_unlocked:
         phase_modules = catalog.modules_by_phase.get(phase.phase_id, ())
@@ -539,18 +560,29 @@ def build_curriculum_phases_response(
     *,
     phase_id_filter: str | None = None,
     active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
+    stored_achievements: Sequence[UserAchievementRecord] | None = None,
 ) -> CurriculumPhasesResponse:
     """Combine immutable static phases/modules with user progress (0 catalog reads)."""
     if phase_id_filter is not None and phase_id_filter not in catalog.phases_by_id:
         raise NotFoundError(f"Curriculum phase '{phase_id_filter}' was not found.")
 
     progress_by_module = {item.module_id: item for item in stored_progress}
+    achievements_by_id = (
+        {item.badge_id: item for item in stored_achievements}
+        if stored_achievements is not None
+        else None
+    )
     summaries: list[CurriculumPhaseSummary] = []
 
     for phase in catalog.phases:
         if phase_id_filter is not None and phase.phase_id != phase_id_filter:
             continue
-        phase_unlocked = is_phase_unlocked(phase, catalog, progress_by_module)
+        phase_unlocked = is_phase_unlocked(
+            phase,
+            catalog,
+            progress_by_module,
+            achievements_by_id=achievements_by_id,
+        )
         phase_modules = catalog.modules_by_phase.get(phase.phase_id, ())
         module_entries: list[ModuleWithProgress] = []
         playable_count = 0
@@ -563,6 +595,7 @@ def build_curriculum_phases_response(
                 mod,
                 catalog,
                 progress_by_module,
+                achievements_by_id=achievements_by_id,
             )
             if is_release_playable(mod.playable_in_release, active_releases):
                 playable_count += 1
@@ -802,6 +835,7 @@ def plan_curriculum_session(
     existing_vault_states: Sequence[UserExerciseState],
     now_iso: str,
     active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
+    stored_achievements: Sequence[UserAchievementRecord] | None = None,
 ) -> SessionEvaluationPlan:
     """Validate, score, dedupe, and plan minimal writes for POST /api/curriculum/sessions."""
     module = catalog.modules_by_id.get(request.module_id)
@@ -818,12 +852,18 @@ def plan_curriculum_session(
     progress_by_module: dict[str, UserModuleProgress] = {
         item.module_id: item for item in stored_progress
     }
+    achievements_by_id = (
+        {item.badge_id: item for item in stored_achievements}
+        if stored_achievements is not None
+        else None
+    )
     stored_current = progress_by_module.get(module.module_id)
     effective_current = resolve_effective_module_progress(
         uid,
         module,
         catalog,
         progress_by_module,
+        achievements_by_id=achievements_by_id,
     )
 
     # Idempotent replay guard (#35, REQ-CURR-003): zero duplicate writes or counter inflation.
@@ -911,12 +951,23 @@ def plan_curriculum_session(
     before_unlocked_phases = {
         phase.phase_id
         for phase in catalog.phases
-        if is_phase_unlocked(phase, catalog, progress_by_module)
+        if is_phase_unlocked(
+            phase,
+            catalog,
+            progress_by_module,
+            achievements_by_id=achievements_by_id,
+        )
     }
     before_unlocked_modules = {
         mod.module_id
         for mod in catalog.modules
-        if resolve_effective_module_progress(uid, mod, catalog, progress_by_module).status
+        if resolve_effective_module_progress(
+            uid,
+            mod,
+            catalog,
+            progress_by_module,
+            achievements_by_id=achievements_by_id,
+        ).status
         != "locked"
     }
 
@@ -927,7 +978,12 @@ def plan_curriculum_session(
     for phase in catalog.phases:
         if phase.phase_id in before_unlocked_phases:
             continue
-        if is_phase_unlocked(phase, catalog, after_progress_map):
+        if is_phase_unlocked(
+            phase,
+            catalog,
+            after_progress_map,
+            achievements_by_id=achievements_by_id,
+        ):
             unlocked_phase_ids.append(phase.phase_id)
 
     progress_writes: list[UserModuleProgress] = [updated_current]
@@ -942,6 +998,7 @@ def plan_curriculum_session(
             candidate,
             catalog,
             after_progress_map,
+            achievements_by_id=achievements_by_id,
         )
         if after_eff.status == "unlocked":
             unlocked_module_ids.append(candidate.module_id)

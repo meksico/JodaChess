@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.9] - 2026-12-07
+
+### Added
+- Registered `move12-checkin-modal`, `move12-checkin-modal__plan`, and `play-arena__move12-trigger` in `frontend/src/shared/anchors.ts` and view-scoped `?checkin=move12` on Rapid Training routes in `frontend/src/shared/routes.ts` (`#65`, `REQ-IMB-003`, `REQ-UX-009`).
+- Created pure domain module `frontend/src/domain/move12CheckIn.ts` (canonical-to-Silman imbalance key normalization, top-2 selection cap, configurable Move 10–12 trigger detection, bilingual plan formatting, and `sessionStorage` draft persistence) and bilingual (`EN`/`UK`) `Move12CheckInModal.tsx` with 60-second countdown, click-outside/`Escape` dismissal (`RULE-OVERLAY-DISMISS`), and mobile swipe-down drag-tracking dismissal (`RULE-BOTTOM-SHEET-SWIPE`) (`#65`, `REQ-IMB-003`).
+- Wired automatic Rapid clock pause/resume at configured Move 10–12, `M12` toggle + trigger-move selector in `CoachCorner.tsx` / `PlayArenaShell.tsx`, `IM-4.4.5` Lesson CTA (`Start Move-12 Rapid (15+10)` + live `ACH-PH-04` counter) in `LessonCardRunner.tsx`, and automatic pre-population of captured Move-12 imbalances and strategic plan into `ScorecardViewShell.tsx` / `SelfReviewPanel.tsx` persisted to `games.selfReview.move12Imbalances` (`#65`, `REQ-IMB-003`, `REQ-RAPID-001`).
+- Enforced the `ACH-PH-04` + Phase 5 dual gate (`IM-4.4.6 >= 80%` AND 10 Move-12 Rapid games in either completion order) across `progression_gate.py`, `achievement_engine.py`, `models.py` (`GameCreateResponse.unlockedPhaseIds`), and `presentation/app.py`, verified by expanded `backend/tests/test_achievement_engine.py` (`87/87` pytest), Vitest (`39` files / `184` tests), and 9-viewport Playwright E2E `frontend/e2e/phase4-imbalances.spec.ts` (`12/12` passing) (`#65`, `REQ-GAM-003`, `REQ-UX-009`).
+
 ## [0.3.8] - 2026-12-07
 
 ### Added

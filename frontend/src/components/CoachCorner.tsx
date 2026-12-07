@@ -1,5 +1,10 @@
 import type { RefObject } from 'react';
 import { BOT_LEVEL_ELO_LABELS } from '../domain/calibrator';
+import {
+  MOVE12_TRIGGER_MOVES,
+  type Move12CheckInCapture,
+  type Move12TriggerMove,
+} from '../domain/move12CheckIn';
 import type { RapidClockState } from '../domain/rapidClock';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
@@ -79,6 +84,13 @@ export interface CoachCornerProps {
   onToggleRapidTc?: () => void;
   onToggleRapidPause?: () => void;
   onResignRapid?: () => void;
+  move12Enabled?: boolean;
+  move12TriggerMove?: Move12TriggerMove;
+  move12Capture?: Move12CheckInCapture | null;
+  move12Triggered?: boolean;
+  onToggleMove12?: () => void;
+  onChangeMove12TriggerMove?: (moveNum: Move12TriggerMove) => void;
+  onOpenMove12Modal?: () => void;
   onReact: (card: CoachCommentCard, reaction: FeedbackReaction) => void;
   gamificationSummary?: GamificationSummaryResponse | null;
   onOpenSettings?: () => void;
@@ -183,6 +195,13 @@ export function CoachCorner({
   onToggleRapidTc,
   onToggleRapidPause,
   onResignRapid,
+  move12Enabled = false,
+  move12TriggerMove = 12,
+  move12Capture = null,
+  move12Triggered = false,
+  onToggleMove12,
+  onChangeMove12TriggerMove,
+  onOpenMove12Modal,
   onReact,
   gamificationSummary = null,
   onOpenSettings,
@@ -395,6 +414,60 @@ export function CoachCorner({
                 </button>
               );
             })()}
+            {onToggleMove12 && (
+              <button
+                type="button"
+                aria-pressed={move12Enabled}
+                aria-label={t.move12.toggleAria(move12Enabled)}
+                onClick={onToggleMove12}
+                data-testid="rapid-move12-toggle"
+                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                  move12Enabled
+                    ? 'border-amber-400 bg-amber-500/25 text-amber-100'
+                    : 'border-slate-600 bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {move12Capture
+                  ? t.move12.loggedBadge(move12Capture.capturedAtMove)
+                  : t.move12.toggleBtnShort}
+              </button>
+            )}
+            {move12Enabled && onChangeMove12TriggerMove && !move12Capture && (
+              <>
+                <label htmlFor={ANCHORS.playArenaMove12Trigger} className="sr-only">
+                  {t.move12.triggerMoveLabel}
+                </label>
+                <select
+                  id={ANCHORS.playArenaMove12Trigger}
+                  aria-label={t.move12.triggerMoveAria}
+                  value={move12TriggerMove}
+                  onChange={(event) => {
+                    const parsed = Number.parseInt(event.target.value, 10);
+                    if (parsed === 10 || parsed === 11 || parsed === 12) {
+                      onChangeMove12TriggerMove(parsed);
+                    }
+                  }}
+                  className="rounded border border-amber-400/60 bg-slate-900 px-1 py-0.5 text-[10px] font-bold text-amber-200"
+                >
+                  {MOVE12_TRIGGER_MOVES.map((mNum) => (
+                    <option key={mNum} value={mNum}>
+                      {t.move12.triggerOption(mNum)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            {move12Enabled && (move12Capture || move12Triggered) && onOpenMove12Modal && (
+              <button
+                type="button"
+                onClick={onOpenMove12Modal}
+                aria-label={t.move12.modalAria}
+                data-testid="rapid-move12-reopen"
+                className="rounded border border-emerald-400/60 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-100 hover:bg-emerald-500/30"
+              >
+                🧭
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={deliveryMode === 'debrief'}

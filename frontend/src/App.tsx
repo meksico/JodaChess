@@ -13,6 +13,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { SignInView } from './components/SignInView';
 import { ToastBanner } from './components/ToastBanner';
 import { DEFAULT_USER_SETTINGS, getBadgeLocalizedTitle } from './domain/gamification';
+import type { Move12CheckInCapture } from './domain/move12CheckIn';
 import { useAppRouter } from './hooks/useAppRouter';
 import { useLandscapeGuard } from './hooks/useLandscapeGuard';
 import { useToast } from './hooks/useToast';
@@ -68,7 +69,13 @@ function stripSettingsParam(route: AppRoute): AppRoute {
       return { name: 'play', mode: 'etude', id: route.id };
     }
     if (route.mode === 'rapid_training') {
-      return { name: 'play', mode: 'rapid_training', tc: route.tc, level: route.level };
+      return {
+        name: 'play',
+        mode: 'rapid_training',
+        tc: route.tc,
+        level: route.level,
+        ...(route.checkin ? { checkin: route.checkin } : {}),
+      };
     }
     return { name: 'play', mode: 'sparring', level: route.level };
   }
@@ -92,6 +99,7 @@ function withSettingsOpen(route: AppRoute): AppRoute | null {
         mode: 'rapid_training',
         tc: route.tc,
         level: route.level,
+        ...(route.checkin ? { checkin: route.checkin } : {}),
         settings: 'open',
       };
     }
@@ -123,6 +131,9 @@ export function App({
   const [lastSavedGameId, setLastSavedGameId] = useState<string | null>(null);
   const [debriefNotesByGameId, setDebriefNotesByGameId] = useState<
     Record<string, readonly DebriefNote[]>
+  >({});
+  const [move12CaptureByGameId, setMove12CaptureByGameId] = useState<
+    Record<string, Move12CheckInCapture>
   >({});
   const [gamificationSummary, setGamificationSummary] =
     useState<GamificationSummaryResponse | null>(null);
@@ -454,11 +465,15 @@ export function App({
       debriefNotes: readonly DebriefNote[],
       customToast?: { message: string; tone?: ToastTone },
       initialTab?: ScorecardTab,
+      move12Capture?: Move12CheckInCapture | null,
     ) => {
       setLastSavedGameId(gameId);
       setUser((prev) => ({ ...prev, latestScores5d: scores5d }));
       if (debriefNotes.length > 0) {
         setDebriefNotesByGameId((prev) => ({ ...prev, [gameId]: debriefNotes }));
+      }
+      if (move12Capture) {
+        setMove12CaptureByGameId((prev) => ({ ...prev, [gameId]: move12Capture }));
       }
       showToast(customToast?.message ?? COPY[lang].toasts.gameSaved, customToast?.tone ?? 'success');
       navigate(
@@ -529,6 +544,7 @@ export function App({
           tab={route.tab}
           api={api}
           debriefNotes={debriefNotesByGameId[route.gameId] ?? []}
+          initialMove12Capture={move12CaptureByGameId[route.gameId] ?? null}
           onChangeTab={(nextTab) =>
             navigate({ name: 'scorecard', gameId: route.gameId, tab: nextTab })
           }
@@ -580,6 +596,15 @@ export function App({
           }
           onOpenMistakeVault={(moduleId) =>
             navigate(moduleId ? { name: 'mistakeVault', moduleId } : { name: 'mistakeVault' })
+          }
+          onStartMove12Rapid={() =>
+            navigate({
+              name: 'play',
+              mode: 'rapid_training',
+              tc: '15+10',
+              level: 4,
+              checkin: 'move12',
+            })
           }
           onOpenSettings={handleOpenSettings}
           onBadgesUnlocked={handleBadgesUnlocked}

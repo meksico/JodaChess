@@ -18,6 +18,7 @@ from jodachess.diagnostics import (
 )
 from jodachess.domain.achievement_engine import (
     HEALTHY_REST_BADGE_ID,
+    PHASE_4_BADGE_ID,
     PHASE_4_EXIT_MODULE_ID,
     PHASE_6_ANNOTATED_GAMES_REQUIRED,
     PHASE_6_GRAND_GRAD_MIN_SCORE_100,
@@ -429,14 +430,14 @@ def _register_api_routes(app: FastAPI) -> None:
             existing_game is not None
             and existing_game.self_review is not None
             and existing_game.self_review.completed_before_engine
-            and len(existing_game.self_review.move12_imbalances) >= 1
+            and any(tag.strip() for tag in existing_game.self_review.move12_imbalances)
         )
         review_newly_attached = (not prev_had_move12) and (record.self_review is not None)
         phase4_exit_mastered = False
         if (
             record.self_review is not None
             and record.self_review.completed_before_engine
-            and len(record.self_review.move12_imbalances) >= 1
+            and any(tag.strip() for tag in record.self_review.move12_imbalances)
         ):
             p4_prog = container.storage.get_module_progress(
                 user.uid,
@@ -490,11 +491,18 @@ def _register_api_routes(app: FastAPI) -> None:
         if ach_result.writes:
             container.storage.upsert_achievements(ach_result.writes)
 
+        unlocked_phase_ids: list[str] = []
+        if phase4_exit_mastered and any(
+            badge.badge_id == PHASE_4_BADGE_ID for badge in ach_result.newly_unlocked
+        ):
+            unlocked_phase_ids.append("phase_5")
+
         return GameCreateResponse(
             game_id=record.game_id,
             saved_at=record.saved_at,
             streak_delta=streak_delta,
             newly_unlocked_badges=list(ach_result.newly_unlocked),
+            unlocked_phase_ids=unlocked_phase_ids,
         )
 
     @app.get(
@@ -606,12 +614,22 @@ def _register_api_routes(app: FastAPI) -> None:
         """Return static curriculum phases/modules hydrated with user progress (0 catalog reads)."""
         catalog = container.catalog.get_catalog()
         stored_progress = container.storage.list_module_progress(user.uid)
+        p4_mastered = any(
+            item.module_id == PHASE_4_EXIT_MODULE_ID and item.status == "mastered"
+            for item in stored_progress
+        )
+        ph04_record = (
+            container.storage.get_achievement(user.uid, PHASE_4_BADGE_ID)
+            if p4_mastered
+            else None
+        )
         result = build_curriculum_phases_response(
             user.uid,
             catalog,
             stored_progress,
             phase_id_filter=phase_id,
             active_releases=container.settings.active_playable_releases,
+            stored_achievements=[ph04_record] if ph04_record is not None else [],
         )
         response.headers["X-Catalog-ETag"] = catalog.etag
         response.headers["Cache-Control"] = "private, no-cache"
@@ -641,11 +659,25 @@ def _register_api_routes(app: FastAPI) -> None:
         phase = catalog.phases_by_id[module.phase_id]
         stored_progress = container.storage.list_module_progress(user.uid)
         progress_by_module = {item.module_id: item for item in stored_progress}
+        p4_prog = progress_by_module.get(PHASE_4_EXIT_MODULE_ID)
+        ph04_record = (
+            container.storage.get_achievement(user.uid, PHASE_4_BADGE_ID)
+            if (
+                module.phase_id == "phase_5"
+                and p4_prog is not None
+                and p4_prog.status == "mastered"
+            )
+            else None
+        )
+        achievements_by_id = (
+            {PHASE_4_BADGE_ID: ph04_record} if ph04_record is not None else {}
+        )
         effective_progress = resolve_effective_module_progress(
             user.uid,
             module,
             catalog,
             progress_by_module,
+            achievements_by_id=achievements_by_id,
         )
         vault_states = container.storage.list_mistake_vault(
             user.uid,
@@ -741,6 +773,11 @@ def _register_api_routes(app: FastAPI) -> None:
                 if historical is not None:
                     existing_vault.append(historical)
         now_iso = utc_now_iso()
+        stored_achievements = (
+            []
+            if is_replay
+            else container.storage.list_achievements(user.uid)
+        )
         plan = plan_curriculum_session(
             uid=user.uid,
             request=payload,
@@ -749,6 +786,7 @@ def _register_api_routes(app: FastAPI) -> None:
             existing_vault_states=existing_vault,
             now_iso=now_iso,
             active_releases=container.settings.active_playable_releases,
+            stored_achievements=stored_achievements,
         )
         for progress_doc in plan.progress_writes:
             container.storage.upsert_module_progress(progress_doc)
@@ -780,7 +818,6 @@ def _register_api_routes(app: FastAPI) -> None:
                 existing_vault,
                 plan.exercise_writes,
             )
-            stored_achievements = container.storage.list_achievements(user.uid)
             ach_result = evaluate_curriculum_session_achievements(
                 user_profile=user,
                 catalog=catalog,

@@ -53,6 +53,7 @@ export interface LessonCardRunnerProps {
   onBackToBoard: () => void;
   onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
   onOpenMistakeVault?: (moduleId?: string) => void;
+  onStartMove12Rapid?: () => void;
   onOpenSettings?: () => void;
   onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
   onRefreshGamification?: () => void;
@@ -148,6 +149,7 @@ export function LessonCardRunner({
   onBackToBoard,
   onOpenModule,
   onOpenMistakeVault,
+  onStartMove12Rapid,
   onOpenSettings,
   onBadgesUnlocked,
   onRefreshGamification,
@@ -775,6 +777,40 @@ export function LessonCardRunner({
                     <LessonMarkdownBody markdown={activeLesson.bodyMarkdown[lang]} />
                   </div>
                 </div>
+
+                {mod.moduleId === 'im_4_4_5' && onStartMove12Rapid && (
+                  <section
+                    data-testid="im445-rapid-launcher"
+                    aria-label={t.move12.modalAria}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-amber-500/10 p-2.5 text-[11px]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-extrabold text-amber-200">
+                        🧭 {t.move12.modalTitle}
+                      </div>
+                      <div className="mt-0.5 text-[10px] font-semibold text-slate-200">
+                        {t.move12.progressCounter(
+                          Math.min(
+                            10,
+                            Math.floor(
+                              gamificationSummary?.achievements.find(
+                                (item) => item.badgeId === 'ACH-PH-04',
+                              )?.progressValue ?? 0,
+                            ),
+                          ),
+                          10,
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onStartMove12Rapid}
+                      className="min-h-[30px] shrink-0 rounded-lg border border-amber-400 bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-amber-300"
+                    >
+                      {t.move12.launchRapidCtaBtn}
+                    </button>
+                  </section>
+                )}
 
                 {activeLesson.microCheck && (
                   <section

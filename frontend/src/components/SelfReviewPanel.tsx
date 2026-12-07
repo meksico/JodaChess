@@ -1,5 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import {
+  formatMove12PlanForNotes,
+  normalizeMove12ImbalanceKey,
+  normalizeMove12ImbalanceList,
+  type Move12CheckInCapture,
+} from '../domain/move12CheckIn';
+import {
   buildSelfReviewPayload,
   evaluateLocalSelfReview,
   isPersistedSelfReviewQualified,
@@ -15,14 +21,17 @@ import type { CopyDictionary } from '../shared/i18n';
 import type {
   DebriefNote,
   GameSummary,
+  Lang,
   SelfReviewPayload,
   ToastTone,
 } from '../shared/types';
 
 interface SelfReviewPanelProps {
   t: CopyDictionary;
+  lang?: Lang;
   summary: GameSummary;
   debriefNotes: readonly DebriefNote[];
+  move12Capture?: Move12CheckInCapture | null;
   isSaving: boolean;
   onSaveReview: (payload: SelfReviewPayload) => Promise<boolean>;
   onOpenRadar: () => void;
@@ -31,8 +40,10 @@ interface SelfReviewPanelProps {
 
 export function SelfReviewPanel({
   t,
+  lang = 'en',
   summary,
   debriefNotes,
+  move12Capture = null,
   isSaving,
   onSaveReview,
   onOpenRadar,
@@ -40,15 +51,23 @@ export function SelfReviewPanel({
 }: SelfReviewPanelProps) {
   const persistedReview = summary.selfReview ?? null;
 
-  const [notes, setNotes] = useState<string>(persistedReview?.unassistedNotes ?? '');
+  const [notes, setNotes] = useState<string>(() => {
+    if (persistedReview) {
+      return persistedReview.unassistedNotes;
+    }
+    return move12Capture ? formatMove12PlanForNotes(move12Capture, lang) : '';
+  });
   const [variationsText, setVariationsText] = useState<string>('');
   const [turningPoints, setTurningPoints] = useState<string[]>(
     persistedReview?.turningPoints ?? [],
   );
   const [turningPointInput, setTurningPointInput] = useState<string>('');
-  const [move12Imbalances, setMove12Imbalances] = useState<string[]>(
-    persistedReview?.move12Imbalances ?? [],
-  );
+  const [move12Imbalances, setMove12Imbalances] = useState<string[]>(() => {
+    if (persistedReview) {
+      return normalizeMove12ImbalanceList(persistedReview.move12Imbalances);
+    }
+    return move12Capture ? normalizeMove12ImbalanceList(move12Capture.imbalances) : [];
+  });
   const [engineRevealed, setEngineRevealed] = useState<boolean>(persistedReview !== null);
   const [revealedBeforeSave, setRevealedBeforeSave] = useState<boolean>(
     persistedReview !== null && !persistedReview.completedBeforeEngine,
@@ -57,15 +76,28 @@ export function SelfReviewPanel({
 
   useEffect(() => {
     const nextReview = summary.selfReview ?? null;
-    setNotes(nextReview?.unassistedNotes ?? '');
+    if (nextReview) {
+      setNotes(nextReview.unassistedNotes);
+      setVariationsText('');
+      setTurningPoints(nextReview.turningPoints);
+      setTurningPointInput('');
+      setMove12Imbalances(normalizeMove12ImbalanceList(nextReview.move12Imbalances));
+      setEngineRevealed(true);
+      setRevealedBeforeSave(!nextReview.completedBeforeEngine);
+      setIsEditing(false);
+      return;
+    }
+    setNotes(move12Capture ? formatMove12PlanForNotes(move12Capture, lang) : '');
     setVariationsText('');
-    setTurningPoints(nextReview?.turningPoints ?? []);
+    setTurningPoints([]);
     setTurningPointInput('');
-    setMove12Imbalances(nextReview?.move12Imbalances ?? []);
-    setEngineRevealed(nextReview !== null);
-    setRevealedBeforeSave(nextReview !== null && !nextReview.completedBeforeEngine);
-    setIsEditing(nextReview === null);
-  }, [summary.gameId, summary.selfReview]);
+    setMove12Imbalances(
+      move12Capture ? normalizeMove12ImbalanceList(move12Capture.imbalances) : [],
+    );
+    setEngineRevealed(false);
+    setRevealedBeforeSave(false);
+    setIsEditing(true);
+  }, [lang, move12Capture, summary.gameId, summary.selfReview]);
 
   const variationLines = parseVariationLines(variationsText);
   const effectiveVariationCount =
@@ -205,6 +237,33 @@ export function SelfReviewPanel({
         )}
       </div>
 
+      {/* Linked IM-4.4.5 Move-12 Check-In Pre-Population Banner */}
+      {move12Capture && (
+        <div
+          data-testid="self-review-move12-linked-banner"
+          className="flex min-w-0 flex-col gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-100"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-1 font-bold">
+            <span>🧭 {t.move12.loggedBannerTitle(move12Capture.capturedAtMove)}</span>
+            <div className="flex flex-wrap items-center gap-1">
+              {move12Capture.imbalances.map((key) => (
+                <span
+                  key={key}
+                  className="rounded border border-sky-400/50 bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-100"
+                >
+                  {t.selfReview.imbalanceLabels[key]}
+                </span>
+              ))}
+            </div>
+          </div>
+          {move12Capture.plan.trim().length > 0 && (
+            <p className="m-0 break-words text-[10px] text-amber-100/90">
+              <strong>{t.move12.loggedBannerPlanPrefix}</strong> {move12Capture.plan}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Persisted Self-Review Readout OR Active Form */}
       {persistedReview && !isEditing ? (
         <div
@@ -233,10 +292,10 @@ export function SelfReviewPanel({
           {persistedReview.move12Imbalances.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
               {persistedReview.move12Imbalances.map((item) => {
-                const label =
-                  item in t.selfReview.imbalanceLabels
-                    ? t.selfReview.imbalanceLabels[item as SilmanImbalanceKey]
-                    : item;
+                const normalized = normalizeMove12ImbalanceKey(item);
+                const label = normalized
+                  ? t.selfReview.imbalanceLabels[normalized]
+                  : item;
                 return (
                   <span
                     key={item}

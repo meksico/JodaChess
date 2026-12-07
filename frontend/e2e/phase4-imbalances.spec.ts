@@ -254,8 +254,146 @@ test.describe('Phase 4 Imbalances: ImbalanceTaggerArena, Zero-Hint Gates & IM-4.
     await expect(page.locator(`#${ANCHORS.mistakeVault}`)).toBeVisible();
   });
 
+  test('runs IM-4.4.5 Move-12 Rapid Check-In protocol (auto-pause, Escape/submit, clock resume & Self-Review pre-population, #65)', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 844, height: 390 });
+
+    // 1. Launch from IM-4.4.5 lesson card -> deep-links to /play?mode=rapid_training&tc=15%2B10&level=4&checkin=move12
+    await page.goto('/learn/im_4_4_5?tab=lesson');
+    await expect(page.getByTestId('im445-rapid-launcher')).toBeVisible();
+    await page.getByRole('button', { name: /Start Move-12 Rapid/i }).click();
+
+    await expect(page).toHaveURL(/\/play\?mode=rapid_training&tc=15%2B10&level=4&checkin=move12/);
+    await expect(page.locator(`#${ANCHORS.playArenaClock}`)).toBeVisible();
+
+    // Reload parity preserves ?checkin=move12
+    await page.reload();
+    await expect(page).toHaveURL(/checkin=move12/);
+
+    // Configure Move-12 trigger move to M10 and switch to Lv1 for fast live Stockfish replies
+    const triggerSelect = page.locator(`#${ANCHORS.playArenaMove12Trigger}`);
+    await expect(triggerSelect).toBeVisible();
+    await triggerSelect.selectOption('10');
+
+    const levelBtn = page.getByRole('button', { name: /cycle rapid opponent level/i });
+    for (let step = 0; step < 5; step += 1) {
+      await levelBtn.click();
+    }
+    await expect(levelBtn).toHaveText('Lv1');
+    await expect(page).toHaveURL(/level=1.*checkin=move12/);
+
+    // Play 10 legal moves cleanly against live Stockfish WASM
+    const clock = page.locator(`#${ANCHORS.playArenaClock}`);
+    const board = page.locator(`#${ANCHORS.playArenaBoard}`);
+
+    for (let moveNum = 1; moveNum <= 10; moveNum += 1) {
+      await expect(clock).toHaveAttribute('data-active-turn', 'w', { timeout: 15_000 });
+
+      // Find any White piece with at least one legal target square
+      const whitePieces = board.locator(
+        'button[data-piece="P"], button[data-piece="N"], button[data-piece="B"], button[data-piece="R"], button[data-piece="Q"], button[data-piece="K"]',
+      );
+      const count = await whitePieces.count();
+      let moved = false;
+      for (let idx = 0; idx < count; idx += 1) {
+        await whitePieces.nth(idx).click();
+        const targets = board.locator('button[data-legal-target="true"]');
+        if ((await targets.count()) > 0) {
+          await targets.first().click();
+          moved = true;
+          break;
+        }
+      }
+      expect(moved, `Expected a legal White move on move ${moveNum}`).toBe(true);
+
+      // Handle any unexpected blunder alert if triggered
+      const keepBtn = page.getByRole('button', { name: /Keep My Move/i });
+      if (await keepBtn.isVisible({ timeout: 300 }).catch(() => false)) {
+        await keepBtn.click();
+      }
+
+      // Wait for Black reply to finish and return turn to White with incremented move count
+      await expect(clock).toHaveAttribute('data-active-turn', 'w', { timeout: 15_000 });
+      await expect(page.locator(`#${ANCHORS.coachCornerEtudeBar}`)).toContainText(
+        new RegExp(`M${moveNum}/30`),
+        { timeout: 15_000 },
+      );
+    }
+
+    // 2. Verify Move-12 Check-In modal auto-opens and Rapid clock auto-pauses
+    const modal = page.locator(`#${ANCHORS.move12CheckinModal}`);
+    await expect(modal).toBeVisible();
+    await expect(clock).toHaveAttribute('data-running', 'false');
+    await expect(page.getByTestId('move12-countdown')).toContainText(/60s|59s|58s/);
+    await assertZeroOverflowAndBounds(page);
+
+    // 3. Verify Escape dismisses cleanly and resumes Rapid clock (RULE-OVERLAY-DISMISS)
+    await page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await expect(clock).toHaveAttribute('data-running', 'true');
+
+    // 4. Re-open check-in, tag top 2 imbalances + strategic plan, and submit -> resumes clock
+    await page.getByTestId('rapid-move12-reopen').click();
+    await expect(modal).toBeVisible();
+    await expect(clock).toHaveAttribute('data-running', 'false');
+
+    await modal.locator('[data-move12-imbalance="minor_pieces"]').click();
+    await modal.locator('[data-move12-imbalance="pawn_structure"]').click();
+    await page
+      .locator(`#${ANCHORS.move12CheckinPlan}`)
+      .fill('Seize the d5 outpost and undermine Black pawn structure.');
+    await modal.getByRole('button', { name: /Log Check-In & Resume/i }).click();
+
+    await expect(modal).toHaveCount(0);
+    await expect(clock).toHaveAttribute('data-running', 'true');
+    await expect(page.locator(`#${ANCHORS.toastBanner}`)).toContainText(/Move-12 check-in logged/i);
+
+    // 5. Resign & open Scorecard -> pre-populates SelfReviewPanel & persists move12Imbalances
+    await page.getByRole('button', { name: /resign current rapid game/i }).click();
+    await page.getByRole('button', { name: /5D Scorecard/i }).click();
+
+    await expect(page).toHaveURL(/\/scorecard\/game-[a-f0-9]+\?tab=review/);
+    await expect(page.locator(`#${ANCHORS.scorecardViewSelfReview}`)).toBeVisible();
+    await expect(page.getByTestId('self-review-move12-linked-banner')).toContainText(
+      /Seize the d5 outpost/,
+    );
+    await expect(
+      page
+        .locator(`#${ANCHORS.scorecardViewSelfReview}`)
+        .getByRole('button', { name: 'Minor pieces', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page
+        .locator(`#${ANCHORS.scorecardViewSelfReview}`)
+        .getByRole('button', { name: 'Pawn structure', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`#${ANCHORS.scorecardViewSelfReviewNotes}`)).toHaveValue(
+      /Seize the d5 outpost/,
+    );
+
+    const saveReviewReqPromise = page.waitForRequest(
+      (req) => req.url().includes('/api/games') && req.method() === 'POST',
+    );
+    await page
+      .locator(`#${ANCHORS.scorecardViewSelfReviewVariations}`)
+      .fill('11. Nd5 Nxd5\n11. c4 e6\n11. Rac1 Rc8');
+    await page.getByRole('button', { name: /Save Self-Review & Unlock Engine/i }).click();
+
+    const saveReviewReq = await saveReviewReqPromise;
+    expect(saveReviewReq.postDataJSON()).toMatchObject({
+      selfReview: {
+        completedBeforeEngine: true,
+        variationCount: 3,
+        move12Imbalances: ['minor_pieces', 'pawn_structure'],
+      },
+    });
+    await expect(page.getByTestId('self-review-saved-card')).toBeVisible();
+  });
+
   for (const vp of NINE_VIEWPORTS) {
-    test(`9-viewport layout audit for Phase 4 Imbalances (Roadmap, Lesson, IM-4.1.1, IM-4.2.6 & IM-4.4.6) at ${vp.name} (${vp.width}x${vp.height})`, async ({
+    test(`9-viewport layout audit for Phase 4 Imbalances (Roadmap, Lesson, IM-4.1.1, IM-4.2.6, IM-4.4.6 & Move-12 Rapid) at ${vp.name} (${vp.width}x${vp.height})`, async ({
       page,
     }) => {
       const consoleErrors: string[] = [];
@@ -277,6 +415,10 @@ test.describe('Phase 4 Imbalances: ImbalanceTaggerArena, Zero-Hint Gates & IM-4.
         { path: '/learn/im_4_1_1?tab=practice', anchor: ANCHORS.learnArenaImbalance },
         { path: '/learn/im_4_2_6?tab=practice', anchor: ANCHORS.learnArenaImbalance },
         { path: '/learn/im_4_4_6?tab=practice', anchor: ANCHORS.learnArenaImbalance },
+        {
+          path: '/play?mode=rapid_training&tc=15+10&level=4&checkin=move12',
+          anchor: ANCHORS.playArenaClock,
+        },
       ];
 
       for (const item of routes) {

@@ -9,6 +9,14 @@ import { BOT_LEVEL_ELO_LABELS } from '../domain/calibrator';
 import type { ArrowHint, BackendTacticalFactsPayload } from '../domain/chessTypes';
 import { getEtudeDefinition, getNextEtudeId } from '../domain/etudes';
 import {
+  DEFAULT_MOVE12_TRIGGER_MOVE,
+  getCompletedFullMoves,
+  saveMove12Draft,
+  shouldTriggerMove12CheckIn,
+  type Move12CheckInCapture,
+  type Move12TriggerMove,
+} from '../domain/move12CheckIn';
+import {
   commitRapidMove,
   createRapidClockState,
   getElapsedDurationSec,
@@ -64,6 +72,7 @@ import { useGameStore, type GameStoreEvent, type MoveHistoryRecord } from '../st
 import { ArenaHudBar } from './ArenaHudBar';
 import { ChessBoard } from './ChessBoard';
 import { CoachCorner, type CoachTimelineEntry } from './CoachCorner';
+import { Move12CheckInModal, type Move12DismissReason } from './Move12CheckInModal';
 
 interface PlayArenaShellProps {
   t: CopyDictionary;
@@ -84,6 +93,7 @@ interface PlayArenaShellProps {
     debriefNotes: readonly DebriefNote[],
     customToast?: { message: string; tone?: ToastTone },
     initialTab?: ScorecardTab,
+    move12Capture?: Move12CheckInCapture | null,
   ) => void;
   onNavigate: (next: AppRoute) => void;
   onToggleLang: () => void;
@@ -197,9 +207,16 @@ export function PlayArenaShell({
   const [rapidClock, setRapidClock] = useState<RapidClockState | null>(() =>
     route.mode === 'rapid_training' ? createRapidClockState(route.tc) : null,
   );
+  const [move12TriggerMove, setMove12TriggerMove] = useState<Move12TriggerMove>(
+    DEFAULT_MOVE12_TRIGGER_MOVE,
+  );
+  const [move12ModalOpen, setMove12ModalOpen] = useState(false);
+  const [move12Triggered, setMove12Triggered] = useState(false);
+  const [move12Capture, setMove12Capture] = useState<Move12CheckInCapture | null>(null);
 
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
+  const clockPausedByMove12Ref = useRef<boolean>(false);
   const ownedEngineRef = useRef<ChessEnginePort | null>(null);
   const ownedSoundFxRef = useRef<SoundFxPort | null>(null);
   const hintRequestIdRef = useRef(0);
@@ -317,6 +334,10 @@ export function PlayArenaShell({
       setBlunderCard(null);
       setWelcomeState({ simplerExpanded: false, reactions: {} });
       setEtudeReactionState({ simplerExpanded: false, reactions: {} });
+      clockPausedByMove12Ref.current = false;
+      setMove12ModalOpen(false);
+      setMove12Triggered(false);
+      setMove12Capture(null);
     },
     [allocateGameSession, resetRapidClockForRoute],
   );
@@ -626,6 +647,123 @@ export function PlayArenaShell({
       );
     }
   }, [activeSoundFx, flaggedSide, onNotify, route.mode, store, t]);
+
+  const move12Enabled = route.mode === 'rapid_training' && route.checkin === 'move12';
+  const completedFullMoves = getCompletedFullMoves(gameState.history.length);
+
+  // IM-4.4.5 Move-12 Rapid Check-In: auto-pause Rapid clock once full move 10–12 is reached
+  useEffect(() => {
+    if (
+      !shouldTriggerMove12CheckIn({
+        enabled: move12Enabled,
+        triggerMove: move12TriggerMove,
+        historyLength: gameState.history.length,
+        gameStatus: gameState.status,
+        alreadyTriggered: move12Triggered,
+      })
+    ) {
+      return;
+    }
+    setMove12Triggered(true);
+    const currentClock = rapidClockRef.current;
+    if (currentClock && currentClock.running && currentClock.flaggedSide === null) {
+      const paused = pauseRapidClock(currentClock);
+      rapidClockRef.current = paused;
+      setRapidClock(paused);
+      clockPausedByMove12Ref.current = true;
+    } else {
+      clockPausedByMove12Ref.current = false;
+    }
+    setMove12ModalOpen(true);
+    onNotify(t.toasts.move12CheckinOpened(completedFullMoves), 'info');
+  }, [
+    completedFullMoves,
+    gameState.history.length,
+    gameState.status,
+    move12Enabled,
+    move12TriggerMove,
+    move12Triggered,
+    onNotify,
+    t.toasts,
+  ]);
+
+  const resumeClockAfterMove12 = useCallback(() => {
+    if (!clockPausedByMove12Ref.current) {
+      return;
+    }
+    clockPausedByMove12Ref.current = false;
+    const currentClock = rapidClockRef.current;
+    if (
+      currentClock &&
+      !currentClock.running &&
+      currentClock.flaggedSide === null &&
+      gameState.status !== 'game_over'
+    ) {
+      lastClockTickAtRef.current = Date.now();
+      const resumed = resumeRapidClock(currentClock);
+      rapidClockRef.current = resumed;
+      setRapidClock(resumed);
+    }
+  }, [gameState.status]);
+
+  const handleMove12Submit = useCallback(
+    (capture: Move12CheckInCapture) => {
+      setMove12Capture(capture);
+      setMove12ModalOpen(false);
+      resumeClockAfterMove12();
+      onNotify(t.toasts.move12CheckinLogged(capture.imbalances.length), 'success');
+    },
+    [onNotify, resumeClockAfterMove12, t.toasts],
+  );
+
+  const handleMove12Dismiss = useCallback(
+    (reason: Move12DismissReason) => {
+      setMove12ModalOpen(false);
+      resumeClockAfterMove12();
+      onNotify(
+        reason === 'timeout' ? t.toasts.move12CheckinTimedOut : t.toasts.move12CheckinDismissed,
+        'info',
+      );
+    },
+    [onNotify, resumeClockAfterMove12, t.toasts],
+  );
+
+  const handleToggleMove12 = () => {
+    if (route.mode !== 'rapid_training') {
+      return;
+    }
+    const nextEnabled = route.checkin !== 'move12';
+    onNavigate({
+      name: 'play',
+      mode: 'rapid_training',
+      tc: route.tc,
+      level: route.level,
+      ...(nextEnabled ? { checkin: 'move12' as const } : {}),
+    });
+    onNotify(
+      nextEnabled ? t.toasts.move12Enabled(move12TriggerMove) : t.toasts.move12Disabled,
+      'info',
+    );
+  };
+
+  const handleChangeMove12TriggerMove = (nextMove: Move12TriggerMove) => {
+    setMove12TriggerMove(nextMove);
+    onNotify(t.toasts.move12TriggerMoveChanged(nextMove), 'info');
+  };
+
+  const handleOpenMove12Modal = () => {
+    if (!move12Enabled || gameState.status === 'game_over') {
+      return;
+    }
+    const currentClock = rapidClockRef.current;
+    if (currentClock && currentClock.running && currentClock.flaggedSide === null) {
+      const paused = pauseRapidClock(currentClock);
+      rapidClockRef.current = paused;
+      setRapidClock(paused);
+      clockPausedByMove12Ref.current = true;
+    }
+    setMove12ModalOpen(true);
+  };
 
   const closeAids = useCallback(() => setAidsOpen(false), []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
@@ -1146,7 +1284,13 @@ export function PlayArenaShell({
     }
     const nextTc: RapidTimeControl = route.tc === '15+10' ? '10+5' : '15+10';
     setHintArrows([]);
-    onNavigate({ name: 'play', mode: 'rapid_training', tc: nextTc, level: route.level });
+    onNavigate({
+      name: 'play',
+      mode: 'rapid_training',
+      tc: nextTc,
+      level: route.level,
+      ...(route.checkin ? { checkin: route.checkin } : {}),
+    });
     onNotify(t.toasts.rapidTimeControlChanged(nextTc), 'info');
   };
 
@@ -1259,6 +1403,10 @@ export function PlayArenaShell({
           }
         : undefined;
 
+      if (isRapid && move12Capture) {
+        saveMove12Draft(saved.gameId, move12Capture);
+      }
+
       if (onGameSaved) {
         onGameSaved(
           saved.gameId,
@@ -1266,6 +1414,7 @@ export function PlayArenaShell({
           debriefNotes,
           customToast,
           isRapid ? 'review' : undefined,
+          isRapid ? move12Capture : null,
         );
       } else {
         onNotify(customToast?.message ?? t.toasts.gameSaved, customToast?.tone ?? 'success');
@@ -1298,7 +1447,14 @@ export function PlayArenaShell({
       const nextTc: RapidTimeControl = value === 'rapid:10+5' ? '10+5' : '15+10';
       const nextLevel: RapidLevel =
         route.mode === 'rapid_training' ? route.level : DEFAULT_RAPID_LEVEL;
-      onNavigate({ name: 'play', mode: 'rapid_training', tc: nextTc, level: nextLevel });
+      const nextCheckin = route.mode === 'rapid_training' ? route.checkin : undefined;
+      onNavigate({
+        name: 'play',
+        mode: 'rapid_training',
+        tc: nextTc,
+        level: nextLevel,
+        ...(nextCheckin ? { checkin: nextCheckin } : {}),
+      });
       onNotify(t.toasts.rapidStarted(nextTc, nextLevel), 'info');
       return;
     }
@@ -1310,7 +1466,13 @@ export function PlayArenaShell({
   const handleCycleLevel = () => {
     if (route.mode === 'rapid_training') {
       const nextLevel = ((route.level % 8) + 1) as RapidLevel;
-      onNavigate({ name: 'play', mode: 'rapid_training', tc: route.tc, level: nextLevel });
+      onNavigate({
+        name: 'play',
+        mode: 'rapid_training',
+        tc: route.tc,
+        level: nextLevel,
+        ...(route.checkin ? { checkin: route.checkin } : {}),
+      });
       onNotify(
         t.toasts.rapidLevelChanged(nextLevel, BOT_LEVEL_ELO_LABELS[nextLevel]),
         'info',
@@ -1449,7 +1611,7 @@ export function PlayArenaShell({
           visualAids={visualAids}
           onTapSquare={(sq) => store.tapSquare(sq)}
           onClearSelection={() => store.clearSelection()}
-          suppressEscape={aidsOpen || accountOpen}
+          suppressEscape={aidsOpen || accountOpen || move12ModalOpen}
         />
       </div>
 
@@ -1506,11 +1668,29 @@ export function PlayArenaShell({
         onToggleRapidTc={handleToggleRapidTc}
         onToggleRapidPause={handleToggleRapidPause}
         onResignRapid={handleResignRapid}
+        move12Enabled={move12Enabled}
+        move12TriggerMove={move12TriggerMove}
+        move12Capture={move12Capture}
+        move12Triggered={move12Triggered}
+        onToggleMove12={handleToggleMove12}
+        onChangeMove12TriggerMove={handleChangeMove12TriggerMove}
+        onOpenMove12Modal={handleOpenMove12Modal}
         onReact={(card, reaction) => {
           void handleReact(card, reaction);
         }}
         gamificationSummary={gamificationSummary}
         onOpenSettings={onOpenSettings}
+      />
+
+      <Move12CheckInModal
+        t={t}
+        isOpen={move12ModalOpen}
+        triggerMove={move12TriggerMove}
+        currentMove={Math.max(move12TriggerMove, completedFullMoves)}
+        currentFen={activeFen}
+        initialCapture={move12Capture}
+        onSubmit={handleMove12Submit}
+        onDismiss={handleMove12Dismiss}
       />
     </main>
   );

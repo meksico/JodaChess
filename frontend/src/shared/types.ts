@@ -186,6 +186,7 @@ export interface GameCreateResponse {
   savedAt: string;
   streakDelta?: StreakDeltaSummary | null;
   newlyUnlockedBadges?: NewlyUnlockedBadge[];
+  unlockedPhaseIds?: string[];
 }
 
 export interface GameSummary {

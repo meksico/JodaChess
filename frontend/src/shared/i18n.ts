@@ -206,6 +206,31 @@ export interface CopyDictionary {
     savedNotesEmpty: string;
     noDebriefNotes: string;
   };
+  move12: {
+    modalAria: string;
+    modalTitle: string;
+    moveBadge: (moveNum: number) => string;
+    countdownAria: (secondsLeft: number) => string;
+    countdownLabel: (secondsLeft: number) => string;
+    clockPausedNotice: string;
+    closeAria: string;
+    imbalancesPrompt: (selected: number, max: number) => string;
+    imbalancesGroupAria: string;
+    planLabel: string;
+    planPlaceholder: string;
+    skipBtn: string;
+    submitBtn: string;
+    toggleBtnShort: string;
+    toggleAria: (enabled: boolean) => string;
+    triggerMoveLabel: string;
+    triggerMoveAria: string;
+    triggerOption: (moveNum: number) => string;
+    loggedBadge: (moveNum: number) => string;
+    loggedBannerTitle: (moveNum: number) => string;
+    loggedBannerPlanPrefix: string;
+    launchRapidCtaBtn: string;
+    progressCounter: (completed: number, target: number) => string;
+  };
   viewScorecardBtn: string;
   playAgainBtn: string;
   bestMoveLbl: string;
@@ -685,6 +710,14 @@ export interface CopyDictionary {
     selfReviewSavedAfterEngine: string;
     selfReviewSaveError: string;
     engineDebriefUnlockedEarly: string;
+    move12Enabled: (triggerMove: number) => string;
+    move12Disabled: string;
+    move12TriggerMoveChanged: (triggerMove: number) => string;
+    move12CheckinOpened: (moveNum: number) => string;
+    move12CheckinLogged: (count: number) => string;
+    move12CheckinDismissed: string;
+    move12CheckinTimedOut: string;
+    phase5Unlocked: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -956,6 +989,35 @@ export const COPY: Record<Lang, CopyDictionary> = {
       savedSummaryMeta: (words, variations) => `${words} words · ${variations} variation lines`,
       savedNotesEmpty: 'No free-form prose recorded (variation lines & tags saved).',
       noDebriefNotes: 'No move-by-move debrief notes recorded for this game.',
+    },
+    move12: {
+      modalAria: 'IM-4.4.5 Move-12 Rapid Check-In Protocol',
+      modalTitle: 'IM-4.4.5 · Move-12 Check-In',
+      moveBadge: (moveNum) => `Move ${moveNum}`,
+      countdownAria: (secondsLeft) => `Check-in countdown: ${secondsLeft} seconds remaining`,
+      countdownLabel: (secondsLeft) => `${secondsLeft}s`,
+      clockPausedNotice: 'Rapid clock auto-paused · Tag top 2 imbalances & your concrete plan.',
+      closeAria: 'Dismiss Move-12 Check-In and resume clock',
+      imbalancesPrompt: (selected, max) => `1. Top 2 Imbalances (${selected}/${max})`,
+      imbalancesGroupAria: 'Move-12 top 2 Silman imbalances',
+      planLabel: '2. Concrete Strategic Plan (linked to post-game Self-Review)',
+      planPlaceholder:
+        'e.g., Anchor Knight on d5 outpost, trade bad bishop, and double rooks on the c-file…',
+      skipBtn: 'Skip & Resume',
+      submitBtn: 'Log Check-In & Resume',
+      toggleBtnShort: 'M12',
+      toggleAria: (enabled) =>
+        enabled
+          ? 'Disable IM-4.4.5 Move-12 Rapid Check-In protocol'
+          : 'Enable IM-4.4.5 Move-12 Rapid Check-In protocol',
+      triggerMoveLabel: 'Check-In Move',
+      triggerMoveAria: 'Configure Move-12 Check-In trigger move (10–12)',
+      triggerOption: (moveNum) => `M${moveNum}`,
+      loggedBadge: (moveNum) => `✓ M${moveNum}`,
+      loggedBannerTitle: (moveNum) => `IM-4.4.5 Move-${moveNum} Check-In Linked`,
+      loggedBannerPlanPrefix: 'Plan:',
+      launchRapidCtaBtn: 'Start Move-12 Rapid (15+10)',
+      progressCounter: (completed, target) => `ACH-PH-04 Move-12 Rapid: ${completed}/${target}`,
     },
     viewScorecardBtn: '5D Scorecard →',
     playAgainBtn: 'Play Again',
@@ -1751,6 +1813,18 @@ export const COPY: Record<Lang, CopyDictionary> = {
       selfReviewSaveError: 'Could not save self-review — please retry.',
       engineDebriefUnlockedEarly:
         'Engine Debrief unlocked early — notes saved now will not count for STRK-08.',
+      move12Enabled: (triggerMove) =>
+        `IM-4.4.5 Move-12 Check-In active — Rapid clock will auto-pause at move ${triggerMove}.`,
+      move12Disabled: 'IM-4.4.5 Move-12 Check-In disabled for this Rapid game.',
+      move12TriggerMoveChanged: (triggerMove) =>
+        `Move-12 Check-In trigger set to move ${triggerMove}.`,
+      move12CheckinOpened: (moveNum) =>
+        `Move ${moveNum} reached — Rapid clock paused for your 60s imbalance check-in.`,
+      move12CheckinLogged: (count) =>
+        `Move-12 check-in logged (${count} imbalance${count === 1 ? '' : 's'}) — linked to post-game Self-Review.`,
+      move12CheckinDismissed: 'Move-12 check-in dismissed — Rapid clock resumed.',
+      move12CheckinTimedOut: '60s Move-12 check-in window finished — Rapid clock resumed.',
+      phase5Unlocked: 'ACH-PH-04 Dual Gate Complete — Phase 5 Woodpecker Method Unlocked!',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -2025,6 +2099,35 @@ export const COPY: Record<Lang, CopyDictionary> = {
       savedSummaryMeta: (words, variations) => `${words} слів · ${variations} варіантів`,
       savedNotesEmpty: 'Текстових нотаток немає (збережено варіанти та теги).',
       noDebriefNotes: 'Покрокових коментарів розбору для цієї партії немає.',
+    },
+    move12: {
+      modalAria: 'Протокол оцінки IM-4.4.5 на 12-му ході рапіду',
+      modalTitle: 'IM-4.4.5 · Оцінка на 12-му ході',
+      moveBadge: (moveNum) => `Хід ${moveNum}`,
+      countdownAria: (secondsLeft) => `Таймер перевірки: залишилось ${secondsLeft} секунд`,
+      countdownLabel: (secondsLeft) => `${secondsLeft}с`,
+      clockPausedNotice: 'Годинник рапіду на паузі · Позначте топ-2 дисбаланси та свій план.',
+      closeAria: 'Закрити оцінку на 12-му ході та відновити годинник',
+      imbalancesPrompt: (selected, max) => `1. Топ-2 дисбаланси (${selected}/${max})`,
+      imbalancesGroupAria: 'Топ-2 дисбаланси Сільмана на 12-му ході',
+      planLabel: '2. Конкретний стратегічний план (передається в Самоаналіз)',
+      planPlaceholder:
+        'Напр., поставити коня на форпост d5, розміняти поганого слона та здвоїти тури по c…',
+      skipBtn: 'Пропустити',
+      submitBtn: 'Зберегти й продовжити',
+      toggleBtnShort: 'Х12',
+      toggleAria: (enabled) =>
+        enabled
+          ? 'Вимкнути протокол оцінки IM-4.4.5 на 12-му ході рапіду'
+          : 'Увімкнути протокол оцінки IM-4.4.5 на 12-му ході рапіду',
+      triggerMoveLabel: 'Хід паузи',
+      triggerMoveAria: 'Налаштувати хід паузи для протоколу IM-4.4.5 (10–12)',
+      triggerOption: (moveNum) => `Х${moveNum}`,
+      loggedBadge: (moveNum) => `✓ Х${moveNum}`,
+      loggedBannerTitle: (moveNum) => `Прив’язано оцінку IM-4.4.5 (Хід ${moveNum})`,
+      loggedBannerPlanPrefix: 'План:',
+      launchRapidCtaBtn: 'Рапід з паузою Х12 (15+10)',
+      progressCounter: (completed, target) => `ACH-PH-04 Рапід Х12: ${completed}/${target}`,
     },
     viewScorecardBtn: '5D-картка →',
     playAgainBtn: 'Зіграти ще',
@@ -2821,6 +2924,18 @@ export const COPY: Record<Lang, CopyDictionary> = {
       selfReviewSaveError: 'Не вдалося зберегти самоаналіз — спробуйте ще раз.',
       engineDebriefUnlockedEarly:
         'Розбір рушія відкрито заздалегідь — нотатки тепер не зарахуються для STRK-08.',
+      move12Enabled: (triggerMove) =>
+        `Протокол IM-4.4.5 активний — годинник рапіду стане на паузу на ${triggerMove}-му ході.`,
+      move12Disabled: 'Протокол оцінки на 12-му ході вимкнено для цієї партії.',
+      move12TriggerMoveChanged: (triggerMove) =>
+        `Паузу протоколу IM-4.4.5 встановлено на ${triggerMove}-й хід.`,
+      move12CheckinOpened: (moveNum) =>
+        `Досягнуто ${moveNum}-го ходу — годинник рапіду на паузі (60с) для оцінки дисбалансів.`,
+      move12CheckinLogged: (count) =>
+        `Оцінку на 12-му ході збережено (${count} дисбаланс.) — прив’язано до Самоаналізу.`,
+      move12CheckinDismissed: 'Оцінку на 12-му ході закрито — годинник рапіду відновлено.',
+      move12CheckinTimedOut: '60-секундне вікно оцінки завершено — годинник рапіду відновлено.',
+      phase5Unlocked: 'Подвійний шлюз ACH-PH-04 виконано — Етап 5 Вудпекера відкрито!',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

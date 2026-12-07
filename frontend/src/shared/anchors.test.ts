@@ -25,6 +25,9 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.playArenaBoard).toBe('play-arena__board');
     expect(ANCHORS.playArenaArrows).toBe('play-arena__arrows');
     expect(ANCHORS.playArenaAdPill).toBe('play-arena__ad-pill');
+    expect(ANCHORS.playArenaMove12Trigger).toBe('play-arena__move12-trigger');
+    expect(ANCHORS.move12CheckinModal).toBe('move12-checkin-modal');
+    expect(ANCHORS.move12CheckinPlan).toBe('move12-checkin-modal__plan');
     expect(ANCHORS.visualAidsPopover).toBe('visual-aids-popover');
     expect(ANCHORS.accountMenuPopover).toBe('account-menu-popover');
     expect(ANCHORS.coachCorner).toBe('coach-corner');

@@ -27,6 +27,8 @@ PHASE_3_TIER_2_GATE_MODULE_ID: str = "eg_3_2_6"
 PHASE_3_LUCENA_PHILIDOR_MODULE_ID: str = "eg_3_3_6"
 PHASE_3_EXIT_MODULE_ID: str = "eg_3_4_6"
 PHASE_4_EXIT_MODULE_ID: str = "im_4_4_6"
+PHASE_4_BADGE_ID: str = "ACH-PH-04"
+PHASE_4_MOVE12_RAPID_REQUIRED: int = 10
 PHASE_5_CYCLE_1_MODULE_ID: str = "wp_5_1_6"
 PHASE_5_SINGLE_DAY_GATE_MODULE_ID: str = "wp_5_3_6"
 PHASE_5_SPRINT_MODULE_ID: str = "wp_5_4_6"
@@ -546,7 +548,7 @@ def evaluate_game_achievements(
         rapid_valid
         and game.self_review is not None
         and game.self_review.completed_before_engine
-        and len(game.self_review.move12_imbalances) >= 1
+        and any(tag.strip() for tag in game.self_review.move12_imbalances)
         and ((not is_duplicate_game) or review_newly_attached)
     )
 

@@ -1298,3 +1298,391 @@ def test_profile_settings_evaluator_handles_utc_explicit_save() -> None:
     )
     assert res_second.writes == ()
     assert res_second.newly_unlocked == ()
+
+
+def test_ach_ph_04_dual_gate_rapid_first_then_im446_unlocks_phase5(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Story #65: 10 Move-12 Rapid games first -> IM-4.4.6 >=80% unlocks ACH-PH-04 + phase_5."""
+    client, storage = _build_client()
+    headers = {"Authorization": "Bearer dev:move12-first@jodachess.org"}
+
+    me = client.get("/api/me", headers=headers).json()
+    uid = me["uid"]
+
+    # Unlock Phase 4 and im_4_4_6 prerequisites directly so we can test the dual gate cleanly.
+    for mod_id, phase_id in (
+        ("mg_1_4_6", "phase_1"),
+        ("st_2_4_6", "phase_2"),
+        ("eg_3_4_6", "phase_3"),
+        ("im_4_4_5", "phase_4"),
+    ):
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mod_id,
+                phase_id=phase_id,
+                status="mastered",
+                best_score_100=100,
+                stars=3,
+                current_streak=3,
+                best_streak=3,
+                attempts_count=1,
+            )
+        )
+
+    # Anti-gaming: whitespace-only move12Imbalances and <30 move Rapid games do NOT count.
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-07T08:00:00Z")
+    res_short = client.post(
+        "/api/games",
+        headers=headers,
+        json={
+            "mode": "rapid_training",
+            "level": 4,
+            "timeControl": "15+10",
+            "result": "win",
+            "movesCount": 14,
+            "pgn": "1. e4 e5",
+            "scores5d": {
+                "material": 80,
+                "tactics": 80,
+                "calculation": 80,
+                "kingSafety": 80,
+                "tempo": 80,
+            },
+            "selfReview": {
+                "unassistedNotes": "Short game",
+                "variationCount": 3,
+                "move12Imbalances": ["pawn_structure"],
+                "completedBeforeEngine": True,
+            },
+            "durationSec": 300,
+        },
+    )
+    assert res_short.status_code == 201
+    assert storage.get_achievement(uid, "ACH-PH-04") is None
+
+    res_blank_tags = client.post(
+        "/api/games",
+        headers=headers,
+        json={
+            "mode": "rapid_training",
+            "level": 4,
+            "timeControl": "15+10",
+            "result": "win",
+            "movesCount": 34,
+            "pgn": "1. e4 e5",
+            "scores5d": {
+                "material": 80,
+                "tactics": 80,
+                "calculation": 80,
+                "kingSafety": 80,
+                "tempo": 80,
+            },
+            "selfReview": {
+                "unassistedNotes": "Blank imbalance tags",
+                "variationCount": 3,
+                "move12Imbalances": ["   "],
+                "completedBeforeEngine": True,
+            },
+            "durationSec": 300,
+        },
+    )
+    assert res_blank_tags.status_code == 201
+    assert storage.get_achievement(uid, "ACH-PH-04") is None
+
+    # Record 10 valid STRK-07 Rapid games with unassisted Move-12 self-reviews across days.
+    for idx in range(1, 11):
+        day = 8 + (idx // 3)
+        hour = 10 + (idx % 3)
+        monkeypatch.setattr(
+            app_module,
+            "utc_now_iso",
+            lambda d=day, h=hour: f"2026-12-{d:02d}T{h:02d}:00:00Z",
+        )
+        sess_res = client.post(
+            "/api/games/session",
+            headers=headers,
+            json={"mode": "rapid_training", "timeControl": "15+10", "level": 4},
+        )
+        gid = sess_res.json()["gameId"]
+
+        # Step 1: Finish Rapid game without selfReview yet
+        res_game = client.post(
+            "/api/games",
+            headers=headers,
+            json={
+                "gameId": gid,
+                "mode": "rapid_training",
+                "level": 4,
+                "timeControl": "15+10",
+                "result": "win",
+                "movesCount": 36,
+                "pgn": "1. e4 e5 2. Nf3 Nc6",
+                "scores5d": {
+                    "material": 85,
+                    "tactics": 82,
+                    "calculation": 80,
+                    "kingSafety": 80,
+                    "tempo": 78,
+                },
+                "durationSec": 600,
+            },
+        )
+        assert res_game.status_code == 201
+
+        # Step 2: Attach Move-12 unassisted self-review (pre-populated from Move12CheckInModal)
+        res_review = client.post(
+            "/api/games",
+            headers=headers,
+            json={
+                "gameId": gid,
+                "mode": "rapid_training",
+                "level": 4,
+                "timeControl": "15+10",
+                "result": "win",
+                "movesCount": 36,
+                "pgn": "1. e4 e5 2. Nf3 Nc6",
+                "scores5d": {
+                    "material": 85,
+                    "tactics": 82,
+                    "calculation": 80,
+                    "kingSafety": 80,
+                    "tempo": 78,
+                },
+                "selfReview": {
+                    "unassistedNotes": f"[Move 12 Check-In Plan] Game {idx} outpost plan",
+                    "variationCount": 3,
+                    "move12Imbalances": ["minor_pieces", "pawn_structure"],
+                    "completedBeforeEngine": True,
+                },
+            },
+        )
+        assert res_review.status_code == 201
+        assert res_review.json()["unlockedPhaseIds"] == []
+
+        # Re-saving the same game MUST NOT double-increment ACH-PH-04!
+        res_dup = client.post(
+            "/api/games",
+            headers=headers,
+            json={
+                "gameId": gid,
+                "mode": "rapid_training",
+                "level": 4,
+                "timeControl": "15+10",
+                "result": "win",
+                "movesCount": 36,
+                "pgn": "1. e4 e5 2. Nf3 Nc6",
+                "scores5d": {
+                    "material": 85,
+                    "tactics": 82,
+                    "calculation": 80,
+                    "kingSafety": 80,
+                    "tempo": 78,
+                },
+                "selfReview": {
+                    "unassistedNotes": f"[Move 12 Check-In Plan] Game {idx} edited",
+                    "variationCount": 3,
+                    "move12Imbalances": ["minor_pieces", "pawn_structure"],
+                    "completedBeforeEngine": True,
+                },
+            },
+        )
+        assert res_dup.status_code == 201
+        ph04 = storage.get_achievement(uid, "ACH-PH-04")
+        assert ph04 is not None
+        assert ph04.progress_value == float(idx)
+        assert ph04.unlocked is False
+
+    # With 10 Move-12 Rapid games but IM-4.4.6 not yet mastered, Phase 5 MUST remain locked.
+    phases_before = client.get("/api/curriculum/phases", headers=headers).json()["phases"]
+    p5_before = next(p for p in phases_before if p["phase"]["phaseId"] == "phase_5")
+    assert p5_before["unlocked"] is False
+
+    # Now pass IM-4.4.6 Synthesis Boss (>=80% accuracy, 0 hints) -> unlocks ACH-PH-04 + phase_5!
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-13T10:00:00Z")
+    im446_detail = client.get("/api/curriculum/modules/im_4_4_6", headers=headers).json()
+    im446_attempts = [
+        {
+            "exerciseId": ex["exerciseId"],
+            "solved": True,
+            "mistakesCount": 0,
+            "hintsUsed": 0,
+            "solveTimeMs": 8000,
+            "pointsEarned": 100,
+            "maxPoints": 100,
+        }
+        for ex in im446_detail["exercises"]
+    ]
+    boss_res = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-im446-dual-gate-01",
+            "moduleId": "im_4_4_6",
+            "durationSec": 420,
+            "attempts": im446_attempts,
+        },
+    )
+    assert boss_res.status_code == 200
+    boss_body = boss_res.json()
+    assert boss_body["passedGate"] is True
+    assert "phase_5" in boss_body["unlockedPhaseIds"]
+    assert any(b["badgeId"] == "ACH-PH-04" for b in boss_body["newlyUnlockedBadges"])
+
+    phases_after = client.get("/api/curriculum/phases", headers=headers).json()["phases"]
+    p5_after = next(p for p in phases_after if p["phase"]["phaseId"] == "phase_5")
+    assert p5_after["unlocked"] is True
+
+
+def test_ach_ph_04_dual_gate_im446_first_then_tenth_move12_game_unlocks_phase5(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Story #65: IM-4.4.6 >=80% first stays gated until 10th Move-12 Rapid game unlocks Phase 5."""
+    client, storage = _build_client()
+    headers = {"Authorization": "Bearer dev:boss-first@jodachess.org"}
+
+    me = client.get("/api/me", headers=headers).json()
+    uid = me["uid"]
+
+    for mod_id, phase_id in (
+        ("mg_1_4_6", "phase_1"),
+        ("st_2_4_6", "phase_2"),
+        ("eg_3_4_6", "phase_3"),
+        ("im_4_4_5", "phase_4"),
+    ):
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mod_id,
+                phase_id=phase_id,
+                status="mastered",
+                best_score_100=100,
+                stars=3,
+                current_streak=3,
+                best_streak=3,
+                attempts_count=1,
+            )
+        )
+
+    # 1. Master IM-4.4.6 Boss (>=80%) FIRST with 0 Move-12 Rapid games.
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-07T09:00:00Z")
+    im446_detail = client.get("/api/curriculum/modules/im_4_4_6", headers=headers).json()
+    im446_attempts = [
+        {
+            "exerciseId": ex["exerciseId"],
+            "solved": True,
+            "mistakesCount": 0,
+            "hintsUsed": 0,
+            "solveTimeMs": 7000,
+            "pointsEarned": 90,
+            "maxPoints": 100,
+        }
+        for ex in im446_detail["exercises"]
+    ]
+    boss_res = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-im446-boss-first",
+            "moduleId": "im_4_4_6",
+            "durationSec": 360,
+            "attempts": im446_attempts,
+        },
+    )
+    assert boss_res.status_code == 200
+    boss_body = boss_res.json()
+    assert boss_body["passedGate"] is True
+    # Phase 5 and ACH-PH-04 MUST stay locked until 10 Move-12 Rapid games are completed.
+    assert "phase_5" not in boss_body["unlockedPhaseIds"]
+    assert not any(b["badgeId"] == "ACH-PH-04" for b in boss_body["newlyUnlockedBadges"])
+
+    phases_mid = client.get("/api/curriculum/phases", headers=headers).json()["phases"]
+    p5_mid = next(p for p in phases_mid if p["phase"]["phaseId"] == "phase_5")
+    assert p5_mid["unlocked"] is False
+
+    # 2. Complete 9 Move-12 Rapid games -> ACH-PH-04 reaches 9/10, still locked & phase_5 locked.
+    for idx in range(1, 10):
+        day = 8 + (idx // 3)
+        hour = 10 + (idx % 3)
+        monkeypatch.setattr(
+            app_module,
+            "utc_now_iso",
+            lambda d=day, h=hour: f"2026-12-{d:02d}T{h:02d}:00:00Z",
+        )
+        res = client.post(
+            "/api/games",
+            headers=headers,
+            json={
+                "mode": "rapid_training",
+                "level": 4,
+                "timeControl": "10+5",
+                "result": "win",
+                "movesCount": 32,
+                "pgn": "1. d4 d5 2. c4 e6",
+                "scores5d": {
+                    "material": 84,
+                    "tactics": 81,
+                    "calculation": 79,
+                    "kingSafety": 82,
+                    "tempo": 77,
+                },
+                "selfReview": {
+                    "unassistedNotes": f"[Move 12 Check-In Plan] Game {idx}",
+                    "variationCount": 3,
+                    "move12Imbalances": ["space", "files_squares"],
+                    "completedBeforeEngine": True,
+                },
+                "durationSec": 500,
+            },
+        )
+        assert res.status_code == 201
+        assert res.json()["unlockedPhaseIds"] == []
+        assert not any(b["badgeId"] == "ACH-PH-04" for b in res.json()["newlyUnlockedBadges"])
+
+    ph04_nine = storage.get_achievement(uid, "ACH-PH-04")
+    assert ph04_nine is not None
+    assert ph04_nine.progress_value == 9.0
+    assert ph04_nine.unlocked is False
+
+    # 3. 10th Move-12 Rapid game -> unlocks BOTH ACH-PH-04 AND Phase 5 gate!
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-14T11:00:00Z")
+    res_tenth = client.post(
+        "/api/games",
+        headers=headers,
+        json={
+            "mode": "rapid_training",
+            "level": 5,
+            "timeControl": "15+10",
+            "result": "win",
+            "movesCount": 40,
+            "pgn": "1. d4 d5 2. c4 e6",
+            "scores5d": {
+                "material": 88,
+                "tactics": 85,
+                "calculation": 84,
+                "kingSafety": 83,
+                "tempo": 80,
+            },
+            "selfReview": {
+                "unassistedNotes": "[Move 12 Check-In Plan] Final 10th game",
+                "variationCount": 3,
+                "move12Imbalances": ["initiative", "development"],
+                "completedBeforeEngine": True,
+            },
+            "durationSec": 650,
+        },
+    )
+    assert res_tenth.status_code == 201
+    tenth_body = res_tenth.json()
+    assert any(b["badgeId"] == "ACH-PH-04" for b in tenth_body["newlyUnlockedBadges"])
+    assert tenth_body["unlockedPhaseIds"] == ["phase_5"]
+
+    ph04_ten = storage.get_achievement(uid, "ACH-PH-04")
+    assert ph04_ten is not None
+    assert ph04_ten.progress_value == 10.0
+    assert ph04_ten.unlocked is True
+
+    phases_final = client.get("/api/curriculum/phases", headers=headers).json()["phases"]
+    p5_final = next(p for p in phases_final if p["phase"]["phaseId"] == "phase_5")
+    assert p5_final["unlocked"] is True
