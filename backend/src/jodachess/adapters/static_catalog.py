@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from jodachess.domain.catalog_schemas import ExerciseMode
 from jodachess.domain.curriculum_catalog import (
     AchievementDefinition,
     CurriculumCatalog,
@@ -90,3 +91,15 @@ class StaticJsonCatalogAdapter:
     def etag(self) -> str:
         """Return the deterministic ETag digest for the loaded catalog."""
         return self._catalog.etag
+
+    def loaded_bundles(self) -> tuple[str, ...]:
+        """Return the ordered list of static JSON bundle filenames loaded at startup."""
+        return self._catalog.loaded_bundles
+
+    def get_module_exercise_modes(self, module_id: str) -> tuple[ExerciseMode, ...]:
+        """Return ordered unique exercise modes present for moduleId (hybrid-aware)."""
+        return self._catalog.get_module_exercise_modes(module_id)
+
+    def is_hybrid_module(self, module_id: str) -> bool:
+        """Return True when moduleId spans multiple exercise modes."""
+        return self._catalog.is_hybrid_module(module_id)

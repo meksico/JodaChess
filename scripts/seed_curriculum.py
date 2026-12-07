@@ -19,6 +19,8 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from phase3_6_specs import build_phase3_to_6_modules  # noqa: E402
+from phase3_exercises_data import build_phase3_exercises  # noqa: E402
+from phase3_lessons_data import build_phase3_lessons  # noqa: E402
 
 from jodachess.domain.catalog_schemas import (  # noqa: E402
     AchievementDefinitionSpec,
@@ -30,6 +32,7 @@ from jodachess.domain.catalog_schemas import (  # noqa: E402
     EloBand,
     ExercisesPhase1CatalogFile,
     ExercisesPhase2CatalogFile,
+    ExercisesPhase3CatalogFile,
     GateRule,
     LessonBlockSpec,
     LessonBoardState,
@@ -60,7 +63,7 @@ from jodachess.domain.curriculum_catalog import (  # noqa: E402
 )
 from jodachess.domain.models import ArrowHint  # noqa: E402
 
-CATALOG_REVISION: str = "2026-12-06.v1"
+CATALOG_REVISION: str = "2026-12-07.v1"
 DEFAULT_OUTPUT_DIR: Path = BACKEND_SRC / "jodachess" / "catalog" / "v1"
 
 # Curated Phase 1 specifications (24 Mini-Games, exact Dual-Rule routing from plan §4).
@@ -3406,9 +3409,11 @@ def generate_catalog(
     ExercisesPhase1CatalogFile,
     ExercisesPhase2CatalogFile,
     BadgesCatalogFile,
+    LessonsCatalogFile,
+    ExercisesPhase3CatalogFile,
     CurriculumCatalog,
 ]:
-    """Generate and validate all 6 static JSON catalog models in memory."""
+    """Generate and validate all 8 static JSON catalog models in memory."""
     p2_bank = _build_verified_phase2_puzzle_bank()
     _fix_tactical_edge_cases(p2_bank)
     if lichess_csv is not None:
@@ -3420,6 +3425,8 @@ def generate_catalog(
     exercises_p1_file = _build_phase1_exercises()
     exercises_p2_file = _build_phase2_exercises(p2_bank)
     badges_file = _build_badges()
+    lessons_p3_file = build_phase3_lessons(CATALOG_REVISION)
+    exercises_p3_file = build_phase3_exercises(CATALOG_REVISION)
 
     catalog = build_curriculum_catalog(
         phases_file=phases_file,
@@ -3428,6 +3435,18 @@ def generate_catalog(
         exercises_p1_file=exercises_p1_file,
         exercises_p2_file=exercises_p2_file,
         badges_file=badges_file,
+        extra_lesson_files=(lessons_p3_file,),
+        exercises_p3_file=exercises_p3_file,
+        loaded_bundles=(
+            "phases.json",
+            "modules.json",
+            "lessons_p1_p2.json",
+            "exercises_p1.json",
+            "exercises_p2.json",
+            "badges.json",
+            "lessons_p3.json",
+            "exercises_p3.json",
+        ),
     )
     return (
         phases_file,
@@ -3436,6 +3455,8 @@ def generate_catalog(
         exercises_p1_file,
         exercises_p2_file,
         badges_file,
+        lessons_p3_file,
+        exercises_p3_file,
         catalog,
     )
 
@@ -3445,7 +3466,7 @@ def write_catalog_bundles(
     *,
     lichess_csv: Path | None = None,
 ) -> CurriculumCatalog:
-    """Generate, validate, and write all 6 deterministic static JSON catalog bundles."""
+    """Generate, validate, and write all 8 deterministic static JSON catalog bundles."""
     (
         phases_file,
         modules_file,
@@ -3453,6 +3474,8 @@ def write_catalog_bundles(
         exercises_p1_file,
         exercises_p2_file,
         badges_file,
+        lessons_p3_file,
+        exercises_p3_file,
         catalog,
     ) = generate_catalog(lichess_csv=lichess_csv)
 
@@ -3469,6 +3492,8 @@ def write_catalog_bundles(
         "exercises_p1.json": exercises_p1_file.model_dump(by_alias=True),
         "exercises_p2.json": exercises_p2_file.model_dump(by_alias=True),
         "badges.json": badges_file.model_dump(by_alias=True),
+        "lessons_p3.json": lessons_p3_file.model_dump(by_alias=True),
+        "exercises_p3.json": exercises_p3_file.model_dump(by_alias=True),
     }
     for filename, payload in files.items():
         target = output_dir / filename
@@ -3480,7 +3505,7 @@ def write_catalog_bundles(
 
 
 def cross_check_with_chessjs(catalog_dir: Path) -> list[str]:
-    """Cross-verify every standard 8x8 FEN and Phase 2 UCI solution tree via chess.js."""
+    """Cross-verify every standard 8x8 FEN and Phase 2/3 UCI solution tree via chess.js."""
     chessjs_entry = REPO_ROOT / "frontend" / "node_modules" / "chess.js"
     if not chessjs_entry.exists():
         return [f"chess.js not installed at {chessjs_entry}"]
@@ -3491,6 +3516,15 @@ const path = require('path');
 const { Chess } = require(process.argv[1]);
 const dir = process.argv[2];
 const errors = [];
+
+const playUci = (chess, uci) => {
+  const m = chess.move({
+    from: uci.slice(0, 2),
+    to: uci.slice(2, 4),
+    promotion: uci.length === 5 ? uci[4] : undefined,
+  });
+  if (!m) throw new Error(`illegal move ${uci}`);
+};
 
 const p1 = JSON.parse(fs.readFileSync(path.join(dir, 'exercises_p1.json'), 'utf8'));
 for (const ex of p1.exercises) {
@@ -3505,12 +3539,10 @@ for (const ex of p2.exercises) {
   try {
     const c = new Chess(ex.fen);
     for (const uci of ex.solutionTree.uciMoves) {
-      const m = c.move({
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        promotion: uci.length === 5 ? uci[4] : undefined,
-      });
-      if (!m) throw new Error(`illegal move ${uci}`);
+      playUci(c, uci);
+    }
+    for (const alt of (ex.solutionTree.altWinningMoves || [])) {
+      playUci(new Chess(ex.fen), alt);
     }
   } catch (e) {
     errors.push(`p2:${ex.exerciseId}: ${e.message}`);
@@ -3521,16 +3553,10 @@ const lessons = JSON.parse(fs.readFileSync(path.join(dir, 'lessons_p1_p2.json'),
 for (const les of lessons.lessons) {
   if (les.phaseId !== 'phase_2') continue;
   try {
-    const c = new Chess(les.boardState.initialFen);
+    new Chess(les.boardState.initialFen);
     if (les.microCheck) {
       for (const uci of les.microCheck.validUciMoves) {
-        const clone = new Chess(les.boardState.initialFen);
-        const m = clone.move({
-          from: uci.slice(0, 2),
-          to: uci.slice(2, 4),
-          promotion: uci.length === 5 ? uci[4] : undefined,
-        });
-        if (!m) throw new Error(`illegal microCheck ${uci}`);
+        playUci(new Chess(les.boardState.initialFen), uci);
       }
     }
   } catch (e) {
@@ -3538,11 +3564,60 @@ for (const les of lessons.lessons) {
   }
 }
 
+let checkedP3Lessons = 0;
+const p3LessonsPath = path.join(dir, 'lessons_p3.json');
+if (fs.existsSync(p3LessonsPath)) {
+  const lessonsP3 = JSON.parse(fs.readFileSync(p3LessonsPath, 'utf8'));
+  for (const les of lessonsP3.lessons) {
+    checkedP3Lessons += 1;
+    try {
+      new Chess(les.boardState.initialFen);
+      if (les.microCheck) {
+        for (const uci of les.microCheck.validUciMoves) {
+          playUci(new Chess(les.boardState.initialFen), uci);
+        }
+      }
+    } catch (e) {
+      errors.push(`lesson_p3:${les.lessonId}: ${e.message}`);
+    }
+  }
+}
+
+let checkedP3Exercises = 0;
+const p3ExPath = path.join(dir, 'exercises_p3.json');
+if (fs.existsSync(p3ExPath)) {
+  const p3 = JSON.parse(fs.readFileSync(p3ExPath, 'utf8'));
+  for (const ex of p3.exercises) {
+    checkedP3Exercises += 1;
+    try {
+      const c = new Chess(ex.fen);
+      if (c.turn() !== ex.playerColor) {
+        throw new Error(`turn ${c.turn()} !== playerColor ${ex.playerColor}`);
+      }
+      if (ex.solutionTree) {
+        for (const uci of ex.solutionTree.uciMoves) {
+          playUci(c, uci);
+        }
+        for (const alt of (ex.solutionTree.altWinningMoves || [])) {
+          playUci(new Chess(ex.fen), alt);
+        }
+      }
+    } catch (e) {
+      errors.push(`p3:${ex.exerciseId}: ${e.message}`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error(JSON.stringify(errors));
   process.exit(1);
 }
-console.log(JSON.stringify({ ok: true, checkedP2: p2.exercises.length }));
+console.log(JSON.stringify({
+  ok: true,
+  checkedP2: p2.exercises.length,
+  checkedP3Lessons,
+  checkedP3Exercises,
+}));
 """
     proc = subprocess.run(
         ["node", "-e", node_script, str(chessjs_entry), str(catalog_dir)],

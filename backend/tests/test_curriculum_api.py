@@ -755,3 +755,44 @@ def test_configurable_multi_release_gates_enable_v030_and_block_v040(
     assert parsed.active_playable_releases == frozenset({"v0.2.0", "v0.3.0"})
     with pytest.raises(ValueError, match="ACTIVE_PLAYABLE_RELEASES"):
         Settings.from_env(env={"ACTIVE_PLAYABLE_RELEASES": "v9.9.9"})
+
+
+def test_phase3_seeded_modules_endpoint_serves_bilingual_lessons_and_hybrid_exercises() -> None:
+    """Verify Story #56: GET /api/curriculum/modules/{eg_3_*} serves real v1 Phase 3 bundles."""
+    storage = InMemoryStorageAdapter()
+    client = _make_app_client(storage, catalog_dir=None)
+    headers = {"Authorization": "Bearer dev:phase3@jodachess.org"}
+
+    res_hybrid = client.get("/api/curriculum/modules/eg_3_1_1", headers=headers)
+    assert res_hybrid.status_code == 200
+    assert res_hybrid.headers["X-Catalog-ETag"].startswith('"v1-')
+    hybrid_body = res_hybrid.json()
+    assert len(hybrid_body["lessons"]) == 1
+    assert hybrid_body["lessons"][0]["microCheck"]["validUciMoves"] == ["a5a6"]
+    assert len(hybrid_body["exercises"]) == 14
+    assert {ex["mode"] for ex in hybrid_body["exercises"]} == {
+        "PUZZLE_DIAGNOSTIC",
+        "SANDBOX_DRILL",
+    }
+
+    res_trial = client.get("/api/curriculum/modules/eg_3_3_6", headers=headers)
+    assert res_trial.status_code == 200
+    trial_body = res_trial.json()
+    assert len(trial_body["lessons"]) == 1
+    assert len(trial_body["exercises"]) == 6
+    assert [ex["sandboxConfig"]["winCondition"] for ex in trial_body["exercises"]] == [
+        "promotion",
+        "hold_draw",
+        "promotion",
+        "hold_draw",
+        "promotion",
+        "hold_draw",
+    ]
+
+    res_boss = client.get("/api/curriculum/modules/eg_3_4_6", headers=headers)
+    assert res_boss.status_code == 200
+    boss_body = res_boss.json()
+    assert len(boss_body["lessons"]) == 1
+    assert len(boss_body["exercises"]) == 12
+    assert sum(1 for ex in boss_body["exercises"] if ex["mode"] == "PUZZLE_DIAGNOSTIC") == 8
+    assert sum(1 for ex in boss_body["exercises"] if ex["mode"] == "SANDBOX_DRILL") == 4

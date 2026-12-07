@@ -183,6 +183,7 @@ class CurriculumCatalog:
     exercises_by_module: dict[str, tuple[ExerciseItem, ...]]
     exercises_by_id: dict[str, ExerciseItem]
     badges_by_id: dict[str, AchievementDefinition]
+    loaded_bundles: tuple[str, ...] = ()
 
     def get_module_exercise_modes(self, module_id: str) -> tuple[ExerciseMode, ...]:
         """Return ordered unique exercise modes present in module_id (hybrid-aware)."""
@@ -238,6 +239,7 @@ def build_curriculum_catalog(
     exercises_p4_file: ExercisesPhase4CatalogFile | None = None,
     exercises_p5_file: ExercisesPhase5CatalogFile | None = None,
     exercises_p6_files: tuple[ExercisesPhase6CatalogFile, ...] = (),
+    loaded_bundles: tuple[str, ...] = (),
 ) -> CurriculumCatalog:
     """Validate cross-file referential integrity and build indexed CurriculumCatalog."""
     ordered_phases = tuple(sorted(phases_file.phases, key=lambda item: item.order))
@@ -350,6 +352,12 @@ def build_curriculum_catalog(
                 f"Exercise '{ex.exercise_id}' phaseId '{ex.phase_id}' does not match "
                 f"module '{target_mod.module_id}' phaseId '{target_mod.phase_id}'."
             )
+        allowed_modes = {target_mod.primary_mode, *target_mod.secondary_modes}
+        if ex.mode not in allowed_modes:
+            raise AdapterConfigurationError(
+                f"Exercise '{ex.exercise_id}' mode '{ex.mode}' is not declared on "
+                f"module '{target_mod.module_id}' ({sorted(allowed_modes)})."
+            )
         solution_tree = getattr(ex, "solution_tree", None)
         if isinstance(solution_tree, PuzzleSolutionTree):
             remedial_id = solution_tree.remedial_module_id
@@ -392,6 +400,7 @@ def build_curriculum_catalog(
         exercises_by_module=exercises_by_module,
         exercises_by_id=exercises_by_id,
         badges_by_id=badges_by_id,
+        loaded_bundles=loaded_bundles,
     )
 
 
@@ -431,35 +440,54 @@ def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
         ExercisesPhase2CatalogFile,
     )
     badges_file = _load_json_model(catalog_dir / "badges.json", BadgesCatalogFile)
+    loaded_bundles: list[str] = list(CATALOG_BUNDLE_FILENAMES)
 
-    extra_lesson_files = tuple(
-        _load_json_model(catalog_dir / filename, LessonsCatalogFile)
-        for filename in OPTIONAL_LESSON_BUNDLE_FILENAMES
-        if (catalog_dir / filename).is_file()
-    )
+    extra_lesson_files_list: list[LessonsCatalogFile] = []
+    for filename in OPTIONAL_LESSON_BUNDLE_FILENAMES:
+        lesson_path = catalog_dir / filename
+        if lesson_path.is_file():
+            extra_lesson_files_list.append(
+                _load_json_model(lesson_path, LessonsCatalogFile)
+            )
+            loaded_bundles.append(filename)
+    extra_lesson_files = tuple(extra_lesson_files_list)
+
     exercises_p3_path = catalog_dir / "exercises_p3.json"
-    exercises_p3_file = (
-        _load_json_model(exercises_p3_path, ExercisesPhase3CatalogFile)
-        if exercises_p3_path.is_file()
-        else None
-    )
+    exercises_p3_file: ExercisesPhase3CatalogFile | None = None
+    if exercises_p3_path.is_file():
+        exercises_p3_file = _load_json_model(
+            exercises_p3_path,
+            ExercisesPhase3CatalogFile,
+        )
+        loaded_bundles.append("exercises_p3.json")
+
     exercises_p4_path = catalog_dir / "exercises_p4.json"
-    exercises_p4_file = (
-        _load_json_model(exercises_p4_path, ExercisesPhase4CatalogFile)
-        if exercises_p4_path.is_file()
-        else None
-    )
+    exercises_p4_file: ExercisesPhase4CatalogFile | None = None
+    if exercises_p4_path.is_file():
+        exercises_p4_file = _load_json_model(
+            exercises_p4_path,
+            ExercisesPhase4CatalogFile,
+        )
+        loaded_bundles.append("exercises_p4.json")
+
     exercises_p5_path = catalog_dir / "exercises_p5.json"
-    exercises_p5_file = (
-        _load_json_model(exercises_p5_path, ExercisesPhase5CatalogFile)
-        if exercises_p5_path.is_file()
-        else None
-    )
-    exercises_p6_files = tuple(
-        _load_json_model(catalog_dir / filename, ExercisesPhase6CatalogFile)
-        for filename in OPTIONAL_PHASE6_EXERCISE_FILENAMES
-        if (catalog_dir / filename).is_file()
-    )
+    exercises_p5_file: ExercisesPhase5CatalogFile | None = None
+    if exercises_p5_path.is_file():
+        exercises_p5_file = _load_json_model(
+            exercises_p5_path,
+            ExercisesPhase5CatalogFile,
+        )
+        loaded_bundles.append("exercises_p5.json")
+
+    exercises_p6_files_list: list[ExercisesPhase6CatalogFile] = []
+    for filename in OPTIONAL_PHASE6_EXERCISE_FILENAMES:
+        p6_path = catalog_dir / filename
+        if p6_path.is_file():
+            exercises_p6_files_list.append(
+                _load_json_model(p6_path, ExercisesPhase6CatalogFile)
+            )
+            loaded_bundles.append(filename)
+    exercises_p6_files = tuple(exercises_p6_files_list)
 
     return build_curriculum_catalog(
         phases_file=phases_file,
@@ -473,6 +501,7 @@ def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
         exercises_p4_file=exercises_p4_file,
         exercises_p5_file=exercises_p5_file,
         exercises_p6_files=exercises_p6_files,
+        loaded_bundles=tuple(loaded_bundles),
     )
 
 

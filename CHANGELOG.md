@@ -2,6 +2,13 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.4] - 2026-12-07
+
+### Added
+- Authored `scripts/phase3_lessons_data.py` and generated `backend/src/jodachess/catalog/v1/lessons_p3.json` with 24 original bilingual (`EN`/`UK`) Phase 3 Endgame concept cards (`EG-3.1.1`..`EG-3.4.6`) featuring verified standard 8x8 FENs, square highlights, directional arrows, and interactive 1-move `microCheck` prompts (`#56`, `REQ-ENDG-001`, `REQ-NFR-002`, `REQ-NFR-004`).
+- Authored `scripts/phase3_exercises_data.py` and generated `backend/src/jodachess/catalog/v1/exercises_p3.json` with 218 distinct-FEN Phase 3 exercises covering all 24 endgame modules (Rule of the Square, Outside Passers, Stalemates, Basic Mates, Rook vs. Pawn, Direct & Distant Opposition, Key Squares, K+P Win/Draw, Rook Pawns, Tarrasch's Rule, Cutoffs, Lucena, Philidor, Wrong-Colored Bishop Draws, Simplification, King Centralization, Wing Pawn Majorities, Bishop vs. Knight, 7th-Rank Rook Activity, `EG-3.3.6` 6-round alternating Lucena/Philidor streak trial vs. `Lv 7`, and `EG-3.4.6` 8-diagnostic + 4-sparring Boss Gauntlet) (`#56`, `REQ-ENDG-001`, `REQ-NFR-004`).
+- Extended `backend/src/jodachess/domain/curriculum_catalog.py`, `backend/src/jodachess/adapters/static_catalog.py`, `backend/src/jodachess/domain/catalog_validator.py`, and `scripts/seed_curriculum.py` with `loaded_bundles` tracking, hybrid mode cross-file integrity validation, deterministic ETag coverage over Phase 3 bundles, pure-Python FIDE + Node `chess.js` cross-verification of all Phase 3 FENs/micro-checks/UCI lines, and expanded `pytest` suites (`test_curriculum_catalog.py`, `test_curriculum_api.py`), completing Feature `#55` (`8/8 SP`) (`#56`).
+
 ## [0.3.3] - 2026-12-07
 
 ### Added

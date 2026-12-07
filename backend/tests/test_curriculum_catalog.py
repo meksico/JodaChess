@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -12,12 +14,18 @@ from jodachess.adapters.static_catalog import (
     DEFAULT_STATIC_CATALOG_DIR,
     StaticJsonCatalogAdapter,
 )
-from jodachess.domain.catalog_schemas import Phase1ExerciseSpec, Phase2ExerciseSpec
+from jodachess.domain.catalog_schemas import (
+    Phase1ExerciseSpec,
+    Phase2ExerciseSpec,
+    Phase3ExerciseSpec,
+)
 from jodachess.domain.catalog_validator import (
     validate_catalog,
     validate_catalog_directory,
     validate_standard_fen_and_uci_line,
 )
+from jodachess.domain.curriculum_catalog import load_curriculum_catalog_from_dir
+from jodachess.domain.exceptions import AdapterConfigurationError
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 SEED_SCRIPT_PATH: Path = REPO_ROOT / "scripts" / "seed_curriculum.py"
@@ -50,8 +58,10 @@ def test_committed_v1_catalog_passes_full_integrity_and_legality_validation() ->
     assert len(adapter.list_modules("phase_5")) == 24
     assert len(adapter.list_modules("phase_6")) == 54
     assert len(adapter.list_badges()) == 32
-    assert len(catalog.lessons) == 48
-    assert len(catalog.exercises) == 128
+    assert len(catalog.lessons) == 72
+    assert len(catalog.exercises) == 346
+    assert "lessons_p3.json" in adapter.loaded_bundles()
+    assert "exercises_p3.json" in adapter.loaded_bundles()
 
 
 def test_phase1_dual_rule_routing_and_phase2_diagnostic_invariants() -> None:
@@ -296,3 +306,80 @@ def test_phase3_to_6_spreadsheet_sync_and_option_a_badges() -> None:
     assert {b.badge_id for b in v030_badges} == {"ACH-PH-03", "ACH-PH-04", "ACH-PH-05"}
     assert {b.badge_id for b in v040_badges} == {"ACH-PH-06", "ACH-PH-07", "ACH-PH-08"}
     assert catalog.badges_by_id["ACH-PH-05"].target_threshold == 6.0
+
+
+def test_phase3_endgame_catalog_bilingual_integrity_gates_and_referential_checks(
+    tmp_path: Path,
+) -> None:
+    """Verify Story #56: 24 Phase 3 bilingual lessons, 218 exercises, gates & ETag integrity."""
+    adapter = StaticJsonCatalogAdapter()
+    catalog = adapter.get_catalog()
+
+    p3_modules = adapter.list_modules("phase_3")
+    assert len(p3_modules) == 24
+    p3_lessons = [les for les in catalog.lessons if les.phase_id == "phase_3"]
+    p3_exercises = [ex for ex in catalog.exercises if isinstance(ex, Phase3ExerciseSpec)]
+    assert len(p3_lessons) == 24
+    assert len(p3_exercises) == 218
+
+    # Every Phase 3 module has a lesson with verified microCheck + >= pool_size distinct exercises
+    for mod in p3_modules:
+        mod_lessons = adapter.get_lessons(mod.module_id)
+        assert len(mod_lessons) == 1
+        assert mod_lessons[0].micro_check is not None
+        assert mod_lessons[0].board_state.arrows
+        mod_exercises = adapter.get_exercises(mod.module_id)
+        assert len(mod_exercises) >= mod.session_draw_count
+        assert len(mod_exercises) >= mod.pool_size
+        fens = [ex.fen for ex in mod_exercises]
+        assert len(set(fens)) == len(fens), f"Duplicate FENs in {mod.module_id}"
+        if mod.secondary_modes:
+            assert adapter.is_hybrid_module(mod.module_id) is True
+            assert set(adapter.get_module_exercise_modes(mod.module_id)) == {
+                mod.primary_mode,
+                *mod.secondary_modes,
+            }
+
+    # Special Phase 3 gates (REQ-ENDG-002 / REQ-ENDG-003)
+    eg_336 = adapter.get_exercises("eg_3_3_6")
+    assert len(eg_336) == 6
+    assert [
+        ex.sandbox_config.win_condition
+        for ex in eg_336
+        if isinstance(ex, Phase3ExerciseSpec) and ex.sandbox_config is not None
+    ] == ["promotion", "hold_draw", "promotion", "hold_draw", "promotion", "hold_draw"]
+
+    eg_346 = adapter.get_exercises("eg_3_4_6")
+    assert len(eg_346) == 12
+    assert sum(1 for ex in eg_346 if ex.mode == "PUZZLE_DIAGNOSTIC") == 8
+    assert sum(1 for ex in eg_346 if ex.mode == "SANDBOX_DRILL") == 4
+
+    # Deterministic ETag reacts to edits in lessons_p3.json & exercises_p3.json
+    copy_dir = tmp_path / "p3_etag"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, copy_dir)
+    baseline = load_curriculum_catalog_from_dir(copy_dir)
+    assert baseline.etag == catalog.etag
+
+    p3_les_path = copy_dir / "lessons_p3.json"
+    p3_les_raw = json.loads(p3_les_path.read_text(encoding="utf-8"))
+    p3_les_raw["lessons"][0]["title"]["en"] = "The Rule of the Square (Updated)"
+    p3_les_path.write_text(json.dumps(p3_les_raw), encoding="utf-8")
+    mutated = load_curriculum_catalog_from_dir(copy_dir)
+    assert mutated.etag != baseline.etag
+
+    # Cross-file referential integrity rejects undeclared exercise mode in exercises_p3.json
+    bad_mode_dir = tmp_path / "p3_bad_mode"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, bad_mode_dir)
+    p3_ex_path = bad_mode_dir / "exercises_p3.json"
+    p3_ex_raw = json.loads(p3_ex_path.read_text(encoding="utf-8"))
+    # eg_3_1_2 only declares SANDBOX_DRILL, so assigning a PUZZLE_GUIDED to it must fail
+    target_ex = next(ex for ex in p3_ex_raw["exercises"] if ex["moduleId"] == "eg_3_2_1")
+    target_ex["moduleId"] = "eg_3_1_2"
+    p3_ex_path.write_text(json.dumps(p3_ex_raw), encoding="utf-8")
+    with pytest.raises(AdapterConfigurationError, match="not declared on module"):
+        load_curriculum_catalog_from_dir(bad_mode_dir)
+
+    # Cross-check all committed bundles (incl. Phase 3) via Node chess.js
+    seed_mod = _load_seed_module()
+    cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
+    assert cross_check_fn(DEFAULT_STATIC_CATALOG_DIR) == []

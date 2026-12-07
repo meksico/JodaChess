@@ -8,6 +8,7 @@ from pathlib import Path
 from jodachess.domain.catalog_schemas import (
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
+    Phase3ExerciseSpec,
 )
 from jodachess.domain.curriculum_catalog import (
     CurriculumCatalog,
@@ -482,7 +483,7 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
         )
         if abs(w_sum - 1.0) > 0.001:
             errors.append(f"module:{mod.module_id}: skillWeights sum {w_sum:.4f} != 1.0")
-        if mod.playable_in_release == "v0.2.0":
+        if mod.playable_in_release == "v0.2.0" or mod.phase_id == "phase_3":
             mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
             mod_exercises = catalog.exercises_by_module.get(mod.module_id, ())
             if not mod_lessons:
@@ -492,8 +493,26 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                     f"module:{mod.module_id}: exercise count {len(mod_exercises)} "
                     f"< sessionDrawCount {mod.session_draw_count}"
                 )
+            if mod.phase_id == "phase_3":
+                if len(mod_exercises) < mod.pool_size:
+                    errors.append(
+                        f"module:{mod.module_id}: exercise count {len(mod_exercises)} "
+                        f"< poolSize {mod.pool_size}"
+                    )
+                expected_modes = {mod.primary_mode, *mod.secondary_modes}
+                actual_modes = {ex.mode for ex in mod_exercises}
+                missing_modes = expected_modes - actual_modes
+                if missing_modes:
+                    errors.append(
+                        f"module:{mod.module_id}: missing declared modes "
+                        f"{sorted(missing_modes)}"
+                    )
 
+    p3_lesson_count = 0
     for lesson in catalog.lessons:
+        require_both_kings = lesson.phase_id == "phase_3"
+        if lesson.phase_id == "phase_3":
+            p3_lesson_count += 1
         _check_bilingual_and_clean(
             f"lesson:{lesson.lesson_id}.title",
             lesson.title.en,
@@ -531,18 +550,27 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                     validate_standard_fen_and_uci_line(
                         lesson.board_state.initial_fen,
                         [uci],
-                        require_both_kings=False,
+                        require_both_kings=require_both_kings,
                     )
             else:
+                if lesson.phase_id == "phase_3":
+                    errors.append(
+                        f"lesson:{lesson.lesson_id}: Phase 3 lesson requires microCheck"
+                    )
                 _MiniChessBoard.from_fen(
                     lesson.board_state.initial_fen,
-                    require_both_kings=False,
+                    require_both_kings=require_both_kings,
                 )
         except ValueError as exc:
             errors.append(f"lesson:{lesson.lesson_id}: {exc}")
 
+    if p3_lesson_count != 24:
+        errors.append(f"Expected exactly 24 Phase 3 lessons, found {p3_lesson_count}")
+
     p1_count = 0
+    p3_count = 0
     p2_fens_by_module: dict[str, set[str]] = {}
+    p3_fens_by_module: dict[str, set[str]] = {}
     for ex in catalog.exercises:
         _check_bilingual_and_clean(
             f"exercise:{ex.exercise_id}.prompt",
@@ -588,9 +616,136 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                 )
             except ValueError as exc:
                 errors.append(f"exercise:{ex.exercise_id}: {exc}")
+        elif isinstance(ex, Phase3ExerciseSpec):
+            p3_count += 1
+            mod = catalog.modules_by_id[ex.module_id]
+            if not (900 <= ex.rating_band <= 1750):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: Phase 3 ratingBand {ex.rating_band} "
+                    "outside 900..1750"
+                )
+            if ex.endgame_category is None:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: Phase 3 exercise missing endgameCategory"
+                )
+            if ex.hint_text is not None:
+                if not mod.hints_enabled:
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: hintText disallowed when "
+                        f"module '{ex.module_id}' has hintsEnabled=False"
+                    )
+                _check_bilingual_and_clean(
+                    f"exercise:{ex.exercise_id}.hintText",
+                    ex.hint_text.en,
+                    ex.hint_text.uk,
+                    errors,
+                )
+            mod_fens = p3_fens_by_module.setdefault(ex.module_id, set())
+            if ex.fen in mod_fens:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: duplicate FEN inside module '{ex.module_id}'"
+                )
+            mod_fens.add(ex.fen)
+            try:
+                if ex.mode == "SANDBOX_DRILL":
+                    cfg = ex.sandbox_config
+                    assert cfg is not None
+                    if cfg.engine_type != "standard_8x8":
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: Phase 3 sandbox drill must use "
+                            "engineType='standard_8x8'"
+                        )
+                    board = _MiniChessBoard.from_fen(ex.fen, require_both_kings=True)
+                    if board.turn != ex.player_color:
+                        raise ValueError(
+                            f"FEN turn '{board.turn}' does not match "
+                            f"playerColor '{ex.player_color}'"
+                        )
+                    if cfg.win_condition == "hold_draw":
+                        if cfg.draw_eval_band_cp is None or cfg.draw_survive_moves is None:
+                            errors.append(
+                                f"exercise:{ex.exercise_id}: hold_draw drill requires "
+                                "drawEvalBandCp and drawSurviveMoves"
+                            )
+                        if cfg.bot_level < 6:
+                            errors.append(
+                                f"exercise:{ex.exercise_id}: hold_draw drill requires "
+                                "botLevel >= 6 (REQ-ENDG-002)"
+                            )
+                else:
+                    sol = ex.solution_tree
+                    assert sol is not None
+                    validate_standard_fen_and_uci_line(
+                        ex.fen,
+                        sol.uci_moves,
+                        alt_first_moves=sol.alt_winning_moves,
+                        expected_player_color=ex.player_color,
+                        require_both_kings=True,
+                    )
+                    if mod.is_diagnostic_mix and (
+                        sol.remedial_module_id is None
+                        or not sol.remedial_module_id.startswith("eg_3_")
+                    ):
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: Phase 3 diagnostic mix puzzle "
+                            "requires Phase 3 remedialModuleId"
+                        )
+            except ValueError as exc:
+                errors.append(f"exercise:{ex.exercise_id}: {exc}")
 
     if p1_count != 24:
         errors.append(f"Expected exactly 24 Phase 1 exercises, found {p1_count}")
+    if p3_count < 218:
+        errors.append(f"Expected at least 218 Phase 3 exercises, found {p3_count}")
+
+    # Special Phase 3 gate contracts (REQ-ENDG-003): EG-3.3.6 & EG-3.4.6
+    eg_336 = [
+        ex
+        for ex in catalog.exercises_by_module.get("eg_3_3_6", ())
+        if isinstance(ex, Phase3ExerciseSpec)
+    ]
+    if len(eg_336) != 6:
+        errors.append(f"module:eg_3_3_6: expected 6 Lucena/Philidor rounds, found {len(eg_336)}")
+    else:
+        win_conds = [
+            ex.sandbox_config.win_condition
+            for ex in eg_336
+            if ex.sandbox_config is not None
+        ]
+        if win_conds != [
+            "promotion",
+            "hold_draw",
+            "promotion",
+            "hold_draw",
+            "promotion",
+            "hold_draw",
+        ]:
+            errors.append(
+                f"module:eg_3_3_6: expected alternating Lucena/Philidor winConditions, "
+                f"got {win_conds}"
+            )
+        for ex in eg_336:
+            if ex.sandbox_config is None or not ex.sandbox_config.randomize_orientation:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: eg_3_3_6 must enable randomizeOrientation"
+                )
+            if ex.sandbox_config is None or ex.sandbox_config.bot_level < 6:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: eg_3_3_6 must use botLevel >= 6"
+                )
+
+    eg_346 = [
+        ex
+        for ex in catalog.exercises_by_module.get("eg_3_4_6", ())
+        if isinstance(ex, Phase3ExerciseSpec)
+    ]
+    p3_boss_diag = sum(1 for ex in eg_346 if ex.mode == "PUZZLE_DIAGNOSTIC")
+    p3_boss_sand = sum(1 for ex in eg_346 if ex.mode == "SANDBOX_DRILL")
+    if (p3_boss_diag, p3_boss_sand) != (8, 4):
+        errors.append(
+            "module:eg_3_4_6: expected 8 PUZZLE_DIAGNOSTIC + 4 SANDBOX_DRILL items "
+            f"(REQ-ENDG-003), got ({p3_boss_diag}, {p3_boss_sand})"
+        )
 
     if len(catalog.badges) != 32:
         errors.append(f"Expected exactly 32 badges, found {len(catalog.badges)}")
@@ -619,6 +774,6 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
 
 
 def validate_catalog_directory(catalog_dir: Path) -> tuple[CurriculumCatalog, list[str]]:
-    """Load all 6 static JSON files from catalog_dir and run full #36 validation."""
+    """Load all static JSON catalog bundles from catalog_dir and run full validation."""
     catalog = load_curriculum_catalog_from_dir(catalog_dir)
     return catalog, validate_catalog(catalog)
