@@ -610,7 +610,16 @@ export type SandboxWinCondition =
   | 'collect_gems'
   | 'eliminate_all'
   | 'survive_moves'
-  | 'zero_hang_win';
+  | 'zero_hang_win'
+  | 'hold_draw';
+
+export type EndgameCategory =
+  | 'pawn'
+  | 'rook'
+  | 'minor_piece'
+  | 'queen'
+  | 'theoretical_draw'
+  | 'conversion';
 
 export interface BoardDimensions {
   files: number;
@@ -628,6 +637,9 @@ export interface SandboxConfig {
   gemSquares: string[];
   mineSquares: string[];
   scriptedOpponentMoves: string[];
+  drawEvalBandCp?: number | null;
+  drawSurviveMoves?: number | null;
+  randomizeOrientation?: boolean;
 }
 
 export interface Phase1ExerciseSpec {
@@ -667,21 +679,75 @@ export interface Phase2ExerciseSpec {
   solutionTree: PuzzleSolutionTree;
 }
 
-export type CurriculumExerciseItem = Phase1ExerciseSpec | Phase2ExerciseSpec;
+export type Phase3ExerciseMode = 'SANDBOX_DRILL' | 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
+
+export interface Phase3ExerciseSpec {
+  exerciseId: string;
+  moduleId: string;
+  phaseId: 'phase_3';
+  mode: Phase3ExerciseMode;
+  source: 'lichess_cc0' | 'jodachess_original';
+  sourcePuzzleId?: string | null;
+  fen: string;
+  playerColor: 'w' | 'b';
+  themeTags: string[];
+  ratingBand: number;
+  prompt: LocalizedText;
+  hintText?: LocalizedText | null;
+  timeLimitSec?: number | null;
+  endgameCategory?: EndgameCategory | null;
+  sandboxConfig?: SandboxConfig | null;
+  solutionTree?: PuzzleSolutionTree | null;
+}
+
+export type SandboxExerciseSpec =
+  | Phase1ExerciseSpec
+  | (Phase3ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig });
+
+export type PuzzleExerciseSpec =
+  | Phase2ExerciseSpec
+  | (Phase3ExerciseSpec & {
+      mode: 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
+      solutionTree: PuzzleSolutionTree;
+    });
+
+export type CurriculumExerciseItem =
+  | Phase1ExerciseSpec
+  | Phase2ExerciseSpec
+  | Phase3ExerciseSpec;
+
+export function isSandboxExercise(
+  exercise: CurriculumExerciseItem,
+): exercise is SandboxExerciseSpec {
+  return (
+    exercise.mode === 'SANDBOX_DRILL' &&
+    'sandboxConfig' in exercise &&
+    exercise.sandboxConfig !== null &&
+    exercise.sandboxConfig !== undefined
+  );
+}
+
+export function isPuzzleExercise(
+  exercise: CurriculumExerciseItem,
+): exercise is PuzzleExerciseSpec {
+  return (
+    (exercise.mode === 'PUZZLE_GUIDED' || exercise.mode === 'PUZZLE_DIAGNOSTIC') &&
+    'solutionTree' in exercise &&
+    exercise.solutionTree !== null &&
+    exercise.solutionTree !== undefined
+  );
+}
 
 export function isPhase1SandboxExercise(
   exercise: CurriculumExerciseItem,
-): exercise is Phase1ExerciseSpec {
-  return exercise.mode === 'SANDBOX_DRILL' && 'sandboxConfig' in exercise;
+): exercise is SandboxExerciseSpec {
+  return isSandboxExercise(exercise);
 }
 
 export function isPhase2PuzzleExercise(
   exercise: CurriculumExerciseItem,
-): exercise is Phase2ExerciseSpec {
-  return (
-    (exercise.mode === 'PUZZLE_GUIDED' || exercise.mode === 'PUZZLE_DIAGNOSTIC') &&
-    'solutionTree' in exercise
-  );
+): exercise is PuzzleExerciseSpec {
+  return isPuzzleExercise(exercise);
 }
 
 export interface MistakeVaultItem {

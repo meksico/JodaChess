@@ -3,7 +3,7 @@ import type {
   CurriculumExerciseAttempt,
   Lang,
   ModuleSpec,
-  Phase2ExerciseSpec,
+  PuzzleExerciseSpec,
   StarRubric,
 } from '../shared/types';
 import type { ArrowHint, SquareCoord } from './chessTypes';
@@ -28,7 +28,7 @@ export interface PuzzlePlayedMove {
 }
 
 export interface PuzzleItemState {
-  exercise: Phase2ExerciseSpec;
+  exercise: PuzzleExerciseSpec;
   currentFen: string;
   plyIndex: number;
   status: PuzzleItemStatus;
@@ -127,6 +127,25 @@ const THEME_TAG_LABELS: Readonly<Record<string, { en: string; uk: string }>> = {
   step3aMix: { en: 'Step 3A Mix', uk: 'Мікс Кроку 3A' },
   step3bGate: { en: 'Phase 2 Gate Mix', uk: 'Фінальний мікс Етапу 2' },
   trappedPiece: { en: 'Trapped Piece', uk: 'Пастка для фігури' },
+  ruleOfSquare: { en: 'Rule of the Square', uk: 'Правило квадрата' },
+  passedPawn: { en: 'Passed Pawn', uk: 'Прохідний пішак' },
+  outsidePasser: { en: 'Outside Passer', uk: 'Віддалений прохідний' },
+  stalemate: { en: 'Stalemate Trick', uk: 'Патова ідея' },
+  opposition: { en: 'Opposition', uk: 'Опозиція' },
+  defensiveOpposition: { en: 'Defensive Opposition', uk: 'Захисна опозиція' },
+  keySquares: { en: 'Key Squares', uk: 'Ключові поля' },
+  kingAndPawnWin: { en: 'K+P Win', uk: 'Виграш у К+П' },
+  kingAndPawnDraw: { en: 'K+P Draw Hold', uk: 'Нічия у К+П' },
+  rookPawn: { en: 'Rook Pawn', uk: 'Крайній пішак' },
+  tarraschRule: { en: "Tarrasch's Rule", uk: 'Правило Тарраша' },
+  lucena: { en: 'Lucena Bridge', uk: 'Місток Лусени' },
+  philidor: { en: 'Philidor Defense', uk: 'Позиція Філідора' },
+  wrongColoredBishop: { en: 'Wrong-Colored Bishop', uk: 'Слон «не того» кольору' },
+  simplification: { en: 'Simplification', uk: 'Спрощення' },
+  kingCentralization: { en: 'King Centralization', uk: 'Централізація короля' },
+  pawnMajority: { en: 'Pawn Majority', uk: 'Пішакова більшість' },
+  bishopVsKnight: { en: 'Bishop vs Knight', uk: 'Слон проти коня' },
+  rookActivity: { en: 'Rook Activity', uk: 'Активність тури' },
 };
 
 export function formatThemeTag(tag: string, lang: Lang): string {
@@ -150,7 +169,7 @@ export function isDiagnosticPuzzleMode(
   return module.isDiagnosticMix || module.primaryMode === 'PUZZLE_DIAGNOSTIC';
 }
 
-export function createPuzzleItemState(exercise: Phase2ExerciseSpec): PuzzleItemState {
+export function createPuzzleItemState(exercise: PuzzleExerciseSpec): PuzzleItemState {
   return {
     exercise,
     currentFen: exercise.fen,
@@ -174,7 +193,7 @@ export function createPuzzleItemState(exercise: Phase2ExerciseSpec): PuzzleItemS
 
 export function createPuzzleSession(
   module: ModuleSpec,
-  exercises: readonly Phase2ExerciseSpec[],
+  exercises: readonly PuzzleExerciseSpec[],
 ): PuzzleSessionState {
   const diagnostic = isDiagnosticPuzzleMode(module);
   const hintsAllowedPerPuzzle =

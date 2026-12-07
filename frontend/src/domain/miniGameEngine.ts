@@ -9,11 +9,17 @@ import type {
   SquareCoord,
   TradeOutcome,
 } from './chessTypes';
+import {
+  adjudicateEndgamePosition,
+  isWithinDrawEvalBand,
+  normalizePositionKey,
+  type HoldDrawSubReason,
+} from './endgameJudge';
 import { parseLessonFen, type LessonPiece } from './lessonBoard';
 import { analyzePosition } from './tacticalFacts';
 import type {
-  Phase1ExerciseSpec,
   SandboxConfig,
+  SandboxExerciseSpec,
   VariantEngineType,
 } from '../shared/types';
 
@@ -110,16 +116,23 @@ export type MiniGameOutcomeReason =
   | 'player_checkmated'
   | 'mine_hit'
   | 'max_moves_exceeded'
-  | 'time_expired';
+  | 'time_expired'
+  | 'hold_draw_stalemate'
+  | 'hold_draw_repetition'
+  | 'hold_draw_fifty_move'
+  | 'hold_draw_insufficient_material'
+  | 'hold_draw_survived';
 
 export interface MiniGameOutcome {
   status: MiniGameOutcomeStatus;
   reason: MiniGameOutcomeReason;
+  holdDrawSubReason?: HoldDrawSubReason | null;
 }
 
 export interface MiniGameState {
   exerciseId: string;
   moduleId: string;
+  phaseId: SandboxExerciseSpec['phaseId'];
   config: SandboxConfig;
   playerColor: PieceColor;
   bounds: MiniGameBoardBounds;
@@ -139,6 +152,10 @@ export interface MiniGameState {
   hangingOpponentSquares: SquareCoord[];
   lastMove: { from: SquareCoord; to: SquareCoord; san: string; uci: string } | null;
   moveHistory: string[];
+  positionHistory: string[];
+  latestPlayerEvalCp: number | null;
+  withinDrawBand: boolean;
+  initialEnemyNonKingCount: number;
   outcome: MiniGameOutcome;
 }
 
@@ -722,11 +739,13 @@ function countNonKingPieces(
   return count;
 }
 
-export function createMiniGameState(exercise: Phase1ExerciseSpec): MiniGameState {
+export function createMiniGameState(exercise: SandboxExerciseSpec): MiniGameState {
   const { sandboxConfig: config, playerColor } = exercise;
   const bounds = resolveBoardBounds(config);
   const parsed = parseLessonFen(exercise.fen);
   const mineSet = new Set<SquareCoord>(config.mineSquares);
+  const opponentColor: PieceColor = playerColor === 'w' ? 'b' : 'w';
+  const initialEnemyNonKingCount = countNonKingPieces(parsed.pieces, opponentColor, bounds);
 
   let hangingPlayerSquares: SquareCoord[] = [];
   let hangingOpponentSquares: SquareCoord[] = [];
@@ -750,6 +769,7 @@ export function createMiniGameState(exercise: Phase1ExerciseSpec): MiniGameState
   return {
     exerciseId: exercise.exerciseId,
     moduleId: exercise.moduleId,
+    phaseId: exercise.phaseId,
     config,
     playerColor,
     bounds,
@@ -769,7 +789,11 @@ export function createMiniGameState(exercise: Phase1ExerciseSpec): MiniGameState
     hangingOpponentSquares,
     lastMove: null,
     moveHistory: [],
-    outcome: { status: 'playing', reason: 'in_progress' },
+    positionHistory: [normalizePositionKey(exercise.fen)],
+    latestPlayerEvalCp: null,
+    withinDrawBand: false,
+    initialEnemyNonKingCount,
+    outcome: { status: 'playing', reason: 'in_progress', holdDrawSubReason: null },
   };
 }
 
@@ -820,11 +844,16 @@ export function getMiniGameLegalTargets(
   return Array.from(unique);
 }
 
+export interface MiniGameMoveEvalOptions {
+  playerEvalCp?: number | null;
+}
+
 export function applyMiniGameMove(
   state: MiniGameState,
   from: SquareCoord,
   to: SquareCoord,
   promotion: 'q' | 'r' | 'b' | 'n' = 'q',
+  evalOptions?: MiniGameMoveEvalOptions,
 ): MiniGameState | null {
   if (state.outcome.status !== 'playing') {
     return null;
@@ -953,6 +982,13 @@ export function applyMiniGameMove(
     }
   }
 
+  const nextPositionHistory = [...state.positionHistory, normalizePositionKey(nextFen)];
+  const nextPlayerEvalCp =
+    evalOptions?.playerEvalCp !== undefined ? evalOptions.playerEvalCp : state.latestPlayerEvalCp;
+  const drawBandCp = state.config.drawEvalBandCp ?? 50;
+  let nextWithinDrawBand =
+    nextPlayerEvalCp !== null ? isWithinDrawEvalBand(nextPlayerEvalCp, drawBandCp) : false;
+
   // Evaluate win / loss / draw outcome
   const winCond = state.config.winCondition;
   let outcome: MiniGameOutcome = { status: 'playing', reason: 'in_progress' };
@@ -965,7 +1001,31 @@ export function applyMiniGameMove(
     (chosenMove.promotion !== undefined ||
       Number.parseInt(chosenMove.to[1], 10) === promoRankForMover);
 
-  if (winCond === 'collect_gems') {
+  const useEndgameJudge =
+    isStandardFideVariant(state.config.engineType) &&
+    (winCond === 'hold_draw' || state.phaseId === 'phase_3');
+
+  if (useEndgameJudge) {
+    const judged = adjudicateEndgamePosition({
+      fen: nextFen,
+      playerColor: state.playerColor,
+      winCondition: winCond,
+      lastMoverColor: moverColor,
+      lastMovePromoted: moverPromoted,
+      playerMoves: nextPlayerMoves,
+      positionHistory: nextPositionHistory,
+      latestPlayerEvalCp: nextPlayerEvalCp,
+      drawEvalBandCp: state.config.drawEvalBandCp,
+      drawSurviveMoves: state.config.drawSurviveMoves,
+      maxMovesLimit: state.config.maxMovesLimit,
+    });
+    outcome = {
+      status: judged.status,
+      reason: judged.reason,
+      holdDrawSubReason: judged.holdDrawSubReason,
+    };
+    nextWithinDrawBand = judged.withinDrawBand;
+  } else if (winCond === 'collect_gems') {
     if (remainingGems.length === 0) {
       outcome = { status: 'won', reason: 'collect_gems' };
     } else if (
@@ -988,7 +1048,7 @@ export function applyMiniGameMove(
       outcome = isPlayerMove
         ? { status: 'won', reason: 'promotion' }
         : { status: 'lost', reason: 'opponent_promotion' };
-    } else if (enemyNonKingCount === 0) {
+    } else if (state.initialEnemyNonKingCount > 0 && enemyNonKingCount === 0) {
       outcome = { status: 'won', reason: 'eliminate_all' };
     } else if (playerNonKingCount === 0) {
       outcome = { status: 'lost', reason: 'player_eliminated' };
@@ -1034,6 +1094,7 @@ export function applyMiniGameMove(
 
   // Max move limit guardrail (if still playing after player's move)
   if (
+    !useEndgameJudge &&
     outcome.status === 'playing' &&
     isPlayerMove &&
     state.config.maxMovesLimit &&
@@ -1062,7 +1123,53 @@ export function applyMiniGameMove(
       uci: chosenMove.uci,
     },
     moveHistory: [...state.moveHistory, chosenMove.san],
+    positionHistory: nextPositionHistory,
+    latestPlayerEvalCp: nextPlayerEvalCp,
+    withinDrawBand: nextWithinDrawBand,
     outcome,
+  };
+}
+
+export function applyEndgameEvalUpdate(
+  state: MiniGameState,
+  playerEvalCp: number,
+): MiniGameState {
+  if (state.outcome.status !== 'playing') {
+    return state;
+  }
+  const drawBandCp = state.config.drawEvalBandCp ?? 50;
+  const withinDrawBand = isWithinDrawEvalBand(playerEvalCp, drawBandCp);
+
+  if (state.config.winCondition === 'hold_draw' && isStandardFideVariant(state.config.engineType)) {
+    const judged = adjudicateEndgamePosition({
+      fen: state.fen,
+      playerColor: state.playerColor,
+      winCondition: state.config.winCondition,
+      lastMoverColor: state.turn === 'w' ? 'b' : 'w',
+      lastMovePromoted: false,
+      playerMoves: state.playerMoves,
+      positionHistory: state.positionHistory,
+      latestPlayerEvalCp: playerEvalCp,
+      drawEvalBandCp: state.config.drawEvalBandCp,
+      drawSurviveMoves: state.config.drawSurviveMoves,
+      maxMovesLimit: state.config.maxMovesLimit,
+    });
+    return {
+      ...state,
+      latestPlayerEvalCp: playerEvalCp,
+      withinDrawBand: judged.withinDrawBand,
+      outcome: {
+        status: judged.status,
+        reason: judged.reason,
+        holdDrawSubReason: judged.holdDrawSubReason,
+      },
+    };
+  }
+
+  return {
+    ...state,
+    latestPlayerEvalCp: playerEvalCp,
+    withinDrawBand,
   };
 }
 

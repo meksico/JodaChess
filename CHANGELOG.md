@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.5] - 2026-12-07
+
+### Added
+- Implemented `frontend/src/domain/endgameJudge.ts` with pure win-conversion (`promotion`, `checkmate`) and `hold_draw` adjudication against Stockfish `Lv 6–8` (stalemate, 3-fold repetition via 4-field FIDE position-key history, 50-move rule, insufficient material, or surviving `>= 20` moves within the `±0.5` pawn eval band), plus deterministic seeded file mirroring, safe pawn-class-preserving file shifts, and White/Black side inversion for Lucena, Philidor, and K+P drills (`#58`, `REQ-ENDG-002`).
+- Registered `learn-arena__endgame` in `frontend/src/shared/anchors.ts`, extended `frontend/src/shared/types.ts` with `SandboxWinCondition = 'hold_draw'`, `Phase3ExerciseSpec`, `SandboxExerciseSpec`, `PuzzleExerciseSpec`, and widened type guards, and added full bilingual (`EN`/`UK`) endgame HUD and draw-hold copy in `frontend/src/shared/i18n.ts` (`#58`, `REQ-ENDG-002`, `REQ-UX-009`).
+- Built `frontend/src/components/HybridPracticeRunner.tsx` and upgraded `frontend/src/components/LessonCardRunner.tsx`, `frontend/src/components/MiniGameArena.tsx`, `frontend/src/components/PuzzleArena.tsx`, `frontend/src/domain/miniGameEngine.ts`, and `frontend/src/domain/puzzleRunner.ts` to orchestrate hybrid Puzzle+Sparring arrays (`EG-3.1.1`, `3.1.6`, `3.2.5`, `3.4.5`, `3.4.6`) and multi-round endgame sparring seamlessly in one idempotent `POST /api/curriculum/sessions` submission with Black-perspective board orientation and live draw-hold eval meters (`#58`, `REQ-ENDG-002`, `REQ-UX-009`).
+- Added comprehensive Vitest suites (`endgameJudge.test.ts` validating all 218 Phase 3 exercises & 47 randomized setups, `HybridPracticeRunner.test.tsx`, expanded `MiniGameArena.test.tsx`, and `anchors.test.ts`) verified alongside `eslint-plugin-jsx-a11y` strict mode (`--max-warnings 0`), `tsc -b && vite build`, and `scripts/quality_check.py` (`#58`).
+
 ## [0.3.4] - 2026-12-07
 
 ### Added

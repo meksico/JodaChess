@@ -53,6 +53,7 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.learnArenaPractice).toBe('learn-arena__practice');
     expect(ANCHORS.learnArenaSandbox).toBe('learn-arena__sandbox');
     expect(ANCHORS.learnArenaSandboxStatus).toBe('learn-arena__sandbox-status');
+    expect(ANCHORS.learnArenaEndgame).toBe('learn-arena__endgame');
     expect(ANCHORS.learnArenaPuzzle).toBe('learn-arena__puzzle');
     expect(ANCHORS.learnArenaPuzzleStatus).toBe('learn-arena__puzzle-status');
     expect(ANCHORS.learnArenaTimer).toBe('learn-arena__timer');

@@ -11,6 +11,7 @@ import {
   type CurriculumSessionResponse,
   type ModuleSpec,
   type Phase1ExerciseSpec,
+  type Phase3ExerciseSpec,
   type UserModuleProgress,
 } from '../shared/types';
 import { MiniGameArena } from './MiniGameArena';
@@ -524,5 +525,84 @@ describe('MiniGameArena (#39)', () => {
         'warning',
       );
     });
+  });
+
+  it('renders learn-arena__endgame for standalone Phase 3 hold_draw drill, supports Lv 6 Stockfish eval & submits win (#58)', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+
+    const holdDrawEx: Phase3ExerciseSpec & {
+      mode: 'SANDBOX_DRILL';
+      sandboxConfig: NonNullable<Phase3ExerciseSpec['sandboxConfig']>;
+    } = {
+      exerciseId: 'ex_eg_3_2_4_001',
+      moduleId: 'eg_3_2_4',
+      phaseId: 'phase_3',
+      mode: 'SANDBOX_DRILL',
+      source: 'jodachess_original',
+      fen: '8/8/4k3/4P3/8/8/8/4K3 b - - 0 1',
+      playerColor: 'b',
+      themeTags: ['kingAndPawnDraw'],
+      ratingBand: 1332,
+      prompt: {
+        en: 'Capture the last pawn to claim insufficient material draw.',
+        uk: 'Заберіть останнього пішака для нічиєї.',
+      },
+      sandboxConfig: {
+        engineType: 'standard_8x8',
+        boardDimensions: { files: 8, ranks: 8 },
+        botLevel: 6,
+        winCondition: 'hold_draw',
+        parMoves: null,
+        maxMovesLimit: null,
+        boardMask: [],
+        gemSquares: [],
+        mineSquares: [],
+        scriptedOpponentMoves: [],
+        drawEvalBandCp: 50,
+        drawSurviveMoves: 20,
+        randomizeOrientation: false,
+      },
+    };
+
+    render(
+      <MiniGameArena
+        t={COPY.en}
+        lang="en"
+        phase={{
+          ...PHASE_1,
+          phaseId: 'phase_3',
+          order: 3,
+          pedagogySystem: 'ENDGAMES',
+        }}
+        module={makeModule({ moduleId: 'eg_3_2_4', code: 'EG-3.2.4', phaseId: 'phase_3' })}
+        progress={makeProgress({ moduleId: 'eg_3_2_4', phaseId: 'phase_3' })}
+        exercise={holdDrawEx}
+        visualAids={DEFAULT_VISUAL_AIDS}
+        api={api}
+        onChangeTab={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToRoadmap={vi.fn()}
+        onBackToBoard={vi.fn()}
+        onProgressUpdated={vi.fn()}
+        onNotify={vi.fn()}
+      />,
+    );
+
+    expect(document.getElementById(ANCHORS.learnArenaEndgame)).not.toBeNull();
+    expect(screen.getByText(/Playing Black/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hold Draw 0\/20/i)).toBeInTheDocument();
+
+    // Black captures e5 pawn -> K vs K insufficient material -> hold_draw win!
+    await user.click(screen.getByRole('button', { name: 'e6' }));
+    await user.click(screen.getByRole('button', { name: 'e5' }));
+
+    await waitFor(() => {
+      expect(document.getElementById(ANCHORS.learnArenaResult)).not.toBeNull();
+    });
+    expect(screen.getByText(/insufficient mating material/i)).toBeInTheDocument();
+    expect(api.submitCurriculumSession).toHaveBeenCalledTimes(1);
+    const submitted = vi.mocked(api.submitCurriculumSession).mock.calls[0][0];
+    expect(submitted.attempts[0].solved).toBe(true);
   });
 });

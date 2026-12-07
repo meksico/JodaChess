@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createWebAudioSoundFx, type SoundFxPort } from '../audio/soundFx';
+import { FILES, RANKS } from '../domain/boardGeometry';
 import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
 import {
   advanceToNextPuzzle,
@@ -32,7 +33,7 @@ import type {
   Lang,
   ModuleSpec,
   NewlyUnlockedBadge,
-  Phase2ExerciseSpec,
+  PuzzleExerciseSpec,
   ToastTone,
   UserModuleProgress,
   VisualAidsState,
@@ -45,7 +46,7 @@ export interface PuzzleArenaProps {
   phase: CurriculumPhaseSpec;
   module: ModuleSpec;
   progress: UserModuleProgress;
-  exercises: readonly Phase2ExerciseSpec[];
+  exercises: readonly PuzzleExerciseSpec[];
   mistakeVaultExerciseIds: readonly string[];
   visualAids: VisualAidsState;
   api: ApiPort;
@@ -513,6 +514,15 @@ export function PuzzleArena({
     activeItem?.exercise.solutionTree.uciMoves[0] ??
     '';
 
+  const boardVisibleFiles = useMemo(
+    () => (activeItem?.exercise.playerColor === 'b' ? [...FILES].reverse() : FILES),
+    [activeItem?.exercise.playerColor],
+  );
+  const boardVisibleRanks = useMemo(
+    () => (activeItem?.exercise.playerColor === 'b' ? [...RANKS].reverse() : RANKS),
+    [activeItem?.exercise.playerColor],
+  );
+
   return (
     <main
       id={ANCHORS.learnArena}
@@ -568,6 +578,8 @@ export function PuzzleArena({
             boardId={ANCHORS.learnArenaBoard}
             arrowsId={ANCHORS.learnArenaArrows}
             ariaLabel={c.puzzleBoardAria}
+            visibleFiles={boardVisibleFiles}
+            visibleRanks={boardVisibleRanks}
           />
         </div>
       </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOARD_COORDS, PIECE_GLYPHS } from '../domain/boardGeometry';
 import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
+import { requiresHybridEndgameRunner } from '../domain/endgameJudge';
 import {
   applyLessonMove,
   getLessonLegalTargets,
@@ -18,8 +19,8 @@ import type { CopyDictionary } from '../shared/i18n';
 import { isReleasePlayable } from '../shared/releases';
 import type { LearnTab, PhaseId } from '../shared/routes';
 import {
-  isPhase1SandboxExercise,
-  isPhase2PuzzleExercise,
+  isPuzzleExercise,
+  isSandboxExercise,
   type CurriculumModuleDetailResponse,
   type GamificationSummaryResponse,
   type Lang,
@@ -31,6 +32,7 @@ import {
 } from '../shared/types';
 import { BoardArrowsOverlay } from './BoardArrowsOverlay';
 import { FatigueBanner } from './FatigueBanner';
+import { HybridPracticeRunner } from './HybridPracticeRunner';
 import { MiniGameArena } from './MiniGameArena';
 import { PuzzleArena } from './PuzzleArena';
 
@@ -320,15 +322,24 @@ export function LessonCardRunner({
     onNotify(t.toasts.lessonBoardReset, 'info');
   };
 
-  const activePhase2Exercises = useMemo(
+  const useHybridRunner = useMemo(
     () =>
       tab === 'practice' &&
-      detail &&
-      (detail.module.primaryMode === 'PUZZLE_GUIDED' ||
-        detail.module.primaryMode === 'PUZZLE_DIAGNOSTIC')
-        ? detail.exercises.filter(isPhase2PuzzleExercise)
-        : [],
+      detail !== null &&
+      requiresHybridEndgameRunner(detail.exercises),
     [detail, tab],
+  );
+
+  const activePuzzleExercises = useMemo(
+    () =>
+      tab === 'practice' &&
+      detail !== null &&
+      !useHybridRunner &&
+      detail.exercises.length > 0 &&
+      detail.exercises.every(isPuzzleExercise)
+        ? detail.exercises.filter(isPuzzleExercise)
+        : [],
+    [detail, tab, useHybridRunner],
   );
 
   const c = t.curriculum;
@@ -348,13 +359,40 @@ export function LessonCardRunner({
   const { module: mod, phase, progress, lessons, exercises, mistakeVaultExerciseIds } = detail;
   const totalLessons = lessons.length;
   const activeSandboxExercise =
-    tab === 'practice' && mod.primaryMode === 'SANDBOX_DRILL'
-      ? exercises.find(isPhase1SandboxExercise) ?? null
+    tab === 'practice' && !useHybridRunner
+      ? exercises.find(isSandboxExercise) ?? null
       : null;
 
   const handleProgressUpdated = (nextProgress: UserModuleProgress) => {
     setDetail((prev) => (prev ? { ...prev, progress: nextProgress } : prev));
   };
+
+  if (useHybridRunner) {
+    return (
+      <HybridPracticeRunner
+        t={t}
+        lang={lang}
+        phase={phase}
+        module={mod}
+        progress={progress}
+        exercises={exercises}
+        mistakeVaultExerciseIds={mistakeVaultExerciseIds}
+        visualAids={visualAids}
+        api={api}
+        engine={engine}
+        onChangeTab={onChangeTab}
+        onToggleLang={onToggleLang}
+        onBackToRoadmap={onBackToRoadmap}
+        onBackToBoard={onBackToBoard}
+        onOpenModule={onOpenModule}
+        onOpenMistakeVault={onOpenMistakeVault}
+        onProgressUpdated={handleProgressUpdated}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onRefreshGamification={onRefreshGamification}
+        onNotify={onNotify}
+      />
+    );
+  }
 
   if (activeSandboxExercise) {
     return (
@@ -381,7 +419,7 @@ export function LessonCardRunner({
     );
   }
 
-  if (activePhase2Exercises.length > 0) {
+  if (activePuzzleExercises.length > 0) {
     return (
       <PuzzleArena
         t={t}
@@ -389,7 +427,7 @@ export function LessonCardRunner({
         phase={phase}
         module={mod}
         progress={progress}
-        exercises={activePhase2Exercises}
+        exercises={activePuzzleExercises}
         mistakeVaultExerciseIds={mistakeVaultExerciseIds}
         visualAids={visualAids}
         api={api}

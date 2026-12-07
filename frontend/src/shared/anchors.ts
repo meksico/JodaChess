@@ -53,6 +53,7 @@ export const ANCHORS = {
   learnArenaPractice: 'learn-arena__practice',
   learnArenaSandbox: 'learn-arena__sandbox',
   learnArenaSandboxStatus: 'learn-arena__sandbox-status',
+  learnArenaEndgame: 'learn-arena__endgame',
   learnArenaPuzzle: 'learn-arena__puzzle',
   learnArenaPuzzleStatus: 'learn-arena__puzzle-status',
   learnArenaTimer: 'learn-arena__timer',

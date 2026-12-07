@@ -25,7 +25,7 @@ import {
   type MistakeVaultItem,
   type ModuleSpec,
   type NewlyUnlockedBadge,
-  type Phase2ExerciseSpec,
+  type PuzzleExerciseSpec,
   type ToastTone,
   type VisualAidsState,
 } from '../shared/types';
@@ -52,12 +52,12 @@ function buildVaultSessionId(exerciseId: string): string {
   return `vault-${exerciseId.replace(/[^a-zA-Z0-9_-]/g, '')}-${nonce}`;
 }
 
-function buildSyntheticVaultModule(exercise: Phase2ExerciseSpec): ModuleSpec {
+function buildSyntheticVaultModule(exercise: PuzzleExerciseSpec): ModuleSpec {
   return {
     moduleId: exercise.moduleId,
     code: exercise.moduleId.toUpperCase(),
-    phaseId: 'phase_2',
-    tierCode: '2.1',
+    phaseId: exercise.phaseId,
+    tierCode: exercise.phaseId === 'phase_3' ? '3.1' : '2.1',
     order: 1,
     title: { en: exercise.moduleId, uk: exercise.moduleId },
     objective: exercise.prompt,

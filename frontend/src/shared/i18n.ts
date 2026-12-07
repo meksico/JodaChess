@@ -374,6 +374,24 @@ export interface CopyDictionary {
     sandboxBlunderWarning: (moveSan: string) => string;
     sandboxMineBlockedNote: string;
     sandboxZeroHangTarget: (moves: number, target: number) => string;
+    endgameArenaAria: string;
+    endgameBoardAria: string;
+    endgameDrawHoldBadge: (moves: number, target: number, evalText: string, bandPawns: string) => string;
+    endgameWinConvertBadge: (winCondition: 'promotion' | 'checkmate') => string;
+    endgamePlayingSideBadge: (color: 'w' | 'b') => string;
+    endgameRandomizedChip: string;
+    endgameHybridProgressBadge: (current: number, total: number) => string;
+    endgameItemKindPuzzle: string;
+    endgameItemKindSparring: string;
+    endgameItemKindDrawHold: string;
+    endgameNextItemBtn: string;
+    endgameFinishSetBtn: string;
+    endgameItemClearedBanner: string;
+    endgameItemMissedBanner: string;
+    endgameHybridResultTitlePassed: string;
+    endgameHybridResultTitleRetry: string;
+    endgameHybridSummaryLine: (solved: number, total: number, accuracyPct: number) => string;
+    endgameHybridSessionSavedToast: (score: number, stars: number, passed: boolean) => string;
     puzzleBoardAria: string;
     puzzleArenaAria: string;
     puzzleProgressBadge: (current: number, total: number) => string;
@@ -1241,6 +1259,11 @@ export const COPY: Record<Lang, CopyDictionary> = {
         mine_hit: 'Blocked by a hazard mine.',
         max_moves_exceeded: 'Move limit reached before completing the objective.',
         time_expired: 'Time limit expired before finishing the drill.',
+        hold_draw_stalemate: 'Theoretical draw held by stalemate!',
+        hold_draw_repetition: 'Theoretical draw held by 3-fold repetition!',
+        hold_draw_fifty_move: 'Theoretical draw held under the 50-move rule!',
+        hold_draw_insufficient_material: 'Theoretical draw held — insufficient mating material!',
+        hold_draw_survived: 'Theoretical draw held — survived 20+ moves within the draw eval band!',
       },
       sandboxScoreSummary: (score, stars) => `Score ${score}/100 · ${'★'.repeat(stars)}${'☆'.repeat(Math.max(0, 3 - stars))}`,
       sandboxLockedPreviewNote:
@@ -1249,6 +1272,30 @@ export const COPY: Record<Lang, CopyDictionary> = {
         `Hang alert on ${moveSan}: a valuable piece is undefended. Tap Rewind to fix it.`,
       sandboxMineBlockedNote: 'Mines (✹) block Rook paths — navigate around them to grab every gem (◆).',
       sandboxZeroHangTarget: (moves, target) => `Gauntlet ${moves}/${target} moves`,
+      endgameArenaAria: 'Phase 3 endgame hybrid training arena',
+      endgameBoardAria: 'Phase 3 endgame training chessboard',
+      endgameDrawHoldBadge: (moves, target, evalText, bandPawns) =>
+        `Hold Draw ${moves}/${target} · Eval ${evalText} (±${bandPawns})`,
+      endgameWinConvertBadge: (winCondition) =>
+        winCondition === 'checkmate' ? 'Goal: Checkmate' : 'Goal: Convert & Promote',
+      endgamePlayingSideBadge: (color) => (color === 'w' ? 'Playing White' : 'Playing Black'),
+      endgameRandomizedChip: 'Randomized Setup',
+      endgameHybridProgressBadge: (current, total) => `Drill ${current}/${total}`,
+      endgameItemKindPuzzle: 'Diagnostic Puzzle',
+      endgameItemKindSparring: 'Live Sparring',
+      endgameItemKindDrawHold: 'Hold Draw',
+      endgameNextItemBtn: 'Next Drill →',
+      endgameFinishSetBtn: 'Finish & Score →',
+      endgameItemClearedBanner: 'Drill cleared — advance to the next position.',
+      endgameItemMissedBanner: 'Drill missed — review the idea and continue.',
+      endgameHybridResultTitlePassed: 'Endgame Session Passed — Gate Cleared!',
+      endgameHybridResultTitleRetry: 'Endgame Session Complete — Keep Drilling',
+      endgameHybridSummaryLine: (solved, total, accuracyPct) =>
+        `Cleared ${solved}/${total} drills (${accuracyPct}%)`,
+      endgameHybridSessionSavedToast: (score, stars, passed) =>
+        passed
+          ? `Endgame session mastered: ${score}/100 (${stars}★)!`
+          : `Endgame session recorded: ${score}/100 (${stars}★).`,
       puzzleBoardAria: 'Phase 2 tactical puzzle chessboard',
       puzzleArenaAria: 'Phase 2 Steps Method puzzle runner',
       puzzleProgressBadge: (current, total) => `Puzzle ${current}/${total}`,
@@ -2197,6 +2244,11 @@ export const COPY: Record<Lang, CopyDictionary> = {
         mine_hit: 'Шлях перекрито міною.',
         max_moves_exceeded: 'Перевищено ліміт ходів для цієї вправи.',
         time_expired: 'Час на виконання вправи вичерпано.',
+        hold_draw_stalemate: 'Теоретичну нічию втримано патом!',
+        hold_draw_repetition: 'Теоретичну нічию втримано триразовим повторенням позиції!',
+        hold_draw_fifty_move: 'Теоретичну нічию втримано за правилом 50 ходів!',
+        hold_draw_insufficient_material: 'Теоретичну нічию втримано — недостатньо матеріалу для мату!',
+        hold_draw_survived: 'Теоретичну нічию втримано — 20+ ходів у межах нічийної оцінки!',
       },
       sandboxScoreSummary: (score, stars) => `Бали ${score}/100 · ${'★'.repeat(stars)}${'☆'.repeat(Math.max(0, 3 - stars))}`,
       sandboxLockedPreviewNote:
@@ -2205,6 +2257,30 @@ export const COPY: Record<Lang, CopyDictionary> = {
         `Увага на ході ${moveSan}: цінна фігура без захисту. Натисніть «Назад».`,
       sandboxMineBlockedNote: 'Міни (✹) блокують шлях тури — обходьте їх, щоб зібрати всі самоцвіти (◆).',
       sandboxZeroHangTarget: (moves, target) => `Гантлет ${moves}/${target} ходів`,
+      endgameArenaAria: 'Гібридна арена ендшпілю Етапу 3',
+      endgameBoardAria: 'Шахова дошка тренажера ендшпілю',
+      endgameDrawHoldBadge: (moves, target, evalText, bandPawns) =>
+        `Нічия ${moves}/${target} · Оцінка ${evalText} (±${bandPawns})`,
+      endgameWinConvertBadge: (winCondition) =>
+        winCondition === 'checkmate' ? 'Мета: Мат' : 'Мета: Реалізація й ферзь',
+      endgamePlayingSideBadge: (color) => (color === 'w' ? 'Гра за білих' : 'Гра за чорних'),
+      endgameRandomizedChip: 'Випадкова орієнтація',
+      endgameHybridProgressBadge: (current, total) => `Вправа ${current}/${total}`,
+      endgameItemKindPuzzle: 'Діагностика',
+      endgameItemKindSparring: 'Спаринг',
+      endgameItemKindDrawHold: 'Захист нічиєї',
+      endgameNextItemBtn: 'Наступна вправа →',
+      endgameFinishSetBtn: 'Завершити й оцінити →',
+      endgameItemClearedBanner: 'Вправу пройдено — переходьте до наступної позиції.',
+      endgameItemMissedBanner: 'Спробу не зараховано — перегляньте ідею й рухайтеся далі.',
+      endgameHybridResultTitlePassed: 'Ендшпільну сесію пройдено — ворота відкрито!',
+      endgameHybridResultTitleRetry: 'Сесію завершено — продовжуйте практику',
+      endgameHybridSummaryLine: (solved, total, accuracyPct) =>
+        `Пройдено ${solved}/${total} вправ (${accuracyPct}%)`,
+      endgameHybridSessionSavedToast: (score, stars, passed) =>
+        passed
+          ? `Ендшпільний модуль опановано: ${score}/100 (${stars}★)!`
+          : `Ендшпільну сесію збережено: ${score}/100 (${stars}★).`,
       puzzleBoardAria: 'Шахова дошка тактичної задачі Етапу 2',
       puzzleArenaAria: 'Тренажер задач Методу Кроків (Етап 2)',
       puzzleProgressBadge: (current, total) => `Задача ${current}/${total}`,

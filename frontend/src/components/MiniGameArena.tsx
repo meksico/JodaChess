@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createWebAudioSoundFx, type SoundFxPort } from '../audio/soundFx';
+import { FILES, RANKS } from '../domain/boardGeometry';
 import {
   BOT_LEVEL_ELO_LABELS,
   selectCalibratedEngineMove,
 } from '../domain/calibrator';
 import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
+import {
+  applyEndgameRandomizationToExercise,
+  DEFAULT_DRAW_EVAL_BAND_CP,
+  DEFAULT_DRAW_SURVIVE_MOVES,
+  estimateEndgameMaterialEvalCp,
+  extractPlayerEvalCp,
+  formatEvalPawns,
+} from '../domain/endgameJudge';
 import {
   applyMiniGameMove,
   applyTimeoutLoss,
@@ -31,7 +40,7 @@ import type {
   Lang,
   ModuleSpec,
   NewlyUnlockedBadge,
-  Phase1ExerciseSpec,
+  SandboxExerciseSpec,
   ToastTone,
   UserModuleProgress,
   VisualAidsState,
@@ -44,10 +53,11 @@ export interface MiniGameArenaProps {
   phase: CurriculumPhaseSpec;
   module: ModuleSpec;
   progress: UserModuleProgress;
-  exercise: Phase1ExerciseSpec;
+  exercise: SandboxExerciseSpec;
   visualAids: VisualAidsState;
   api: ApiPort;
   engine?: ChessEnginePort;
+  randomizationSeed?: string | number;
   onChangeTab: (tab: LearnTab) => void;
   onToggleLang: () => void;
   onBackToRoadmap: (phase?: PhaseId) => void;
@@ -81,6 +91,7 @@ export function MiniGameArena({
   visualAids,
   api,
   engine: injectedEngine,
+  randomizationSeed,
   onChangeTab,
   onToggleLang,
   onBackToRoadmap,
@@ -91,15 +102,24 @@ export function MiniGameArena({
   onRefreshGamification,
   onNotify,
 }: MiniGameArenaProps) {
+  const [runCounter, setRunCounter] = useState<number>(1);
+  const initialPrepared = useMemo(
+    () =>
+      applyEndgameRandomizationToExercise(
+        exercise,
+        randomizationSeed ?? `${exercise.exerciseId}:run-1`,
+      ),
+    [exercise, randomizationSeed],
+  );
+  const [activeSetup, setActiveSetup] = useState(initialPrepared.setup);
   const [sandboxState, setSandboxState] = useState<MiniGameState>(() =>
-    createMiniGameState(exercise),
+    createMiniGameState(initialPrepared.exercise),
   );
   const [undoStack, setUndoStack] = useState<MiniGameState[]>([]);
   const [selectedSquare, setSelectedSquare] = useState<SquareCoord | null>(null);
   const [hintArrows, setHintArrows] = useState<ArrowHint[]>([]);
   const [botThinking, setBotThinking] = useState<boolean>(false);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
-  const [runCounter, setRunCounter] = useState<number>(1);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [sessionResult, setSessionResult] = useState<CurriculumSessionResponse | null>(null);
   const [lockedPreview, setLockedPreview] = useState<boolean>(false);
@@ -148,7 +168,8 @@ export function MiniGameArena({
     startedAtMsRef.current = Date.now();
     activeRunSessionIdRef.current = buildSessionId(mod.moduleId, 1);
     submittedSessionIdRef.current = null;
-    setSandboxState(createMiniGameState(exercise));
+    setActiveSetup(initialPrepared.setup);
+    setSandboxState(createMiniGameState(initialPrepared.exercise));
     setUndoStack([]);
     setSelectedSquare(null);
     setHintArrows([]);
@@ -159,7 +180,7 @@ export function MiniGameArena({
     setSessionResult(null);
     setLockedPreview(false);
     setSubmitError(false);
-  }, [exercise, mod.moduleId]);
+  }, [initialPrepared, mod.moduleId]);
 
   // Terminate lazily owned Stockfish worker & audio context on unmount
   useEffect(() => {
@@ -309,7 +330,13 @@ export function MiniGameArena({
                 const fromSq = selection.moveUci.slice(0, 2);
                 const toSq = selection.moveUci.slice(2, 4);
                 const promo = selection.moveUci[4] as 'q' | 'r' | 'b' | 'n' | undefined;
-                const afterBot = applyMiniGameMove(sandboxState, fromSq, toSq, promo);
+                const playerEvalCp = extractPlayerEvalCp(
+                  selection.selectedLine,
+                  sandboxState.playerColor,
+                );
+                const afterBot = applyMiniGameMove(sandboxState, fromSq, toSq, promo, {
+                  playerEvalCp,
+                });
                 if (afterBot) {
                   playSound(afterBot.lastMove?.san.includes('x') ? 'capture' : 'move');
                   setSandboxState(afterBot);
@@ -330,11 +357,16 @@ export function MiniGameArena({
         if (!decision) {
           return;
         }
+        const fallbackEvalCp =
+          sandboxState.config.winCondition === 'hold_draw'
+            ? estimateEndgameMaterialEvalCp(sandboxState.fen, sandboxState.playerColor)
+            : undefined;
         const afterBot = applyMiniGameMove(
           sandboxState,
           decision.move.from,
           decision.move.to,
           decision.move.promotion,
+          fallbackEvalCp !== undefined ? { playerEvalCp: fallbackEvalCp } : undefined,
         );
         if (afterBot && botTurnSeqRef.current === seq) {
           playSound(decision.move.captured ? 'capture' : 'move');
@@ -394,12 +426,19 @@ export function MiniGameArena({
   const handleRestart = useCallback(
     (silent = false) => {
       const nextRun = runCounter + 1;
+      const nextPrepared = applyEndgameRandomizationToExercise(
+        exercise,
+        randomizationSeed !== undefined
+          ? `${String(randomizationSeed)}:run-${nextRun}`
+          : `${exercise.exerciseId}:run-${nextRun}`,
+      );
       botTurnSeqRef.current += 1;
       startedAtMsRef.current = Date.now();
       activeRunSessionIdRef.current = buildSessionId(mod.moduleId, nextRun);
       submittedSessionIdRef.current = null;
       setRunCounter(nextRun);
-      setSandboxState(createMiniGameState(exercise));
+      setActiveSetup(nextPrepared.setup);
+      setSandboxState(createMiniGameState(nextPrepared.exercise));
       setUndoStack([]);
       setSelectedSquare(null);
       setHintArrows([]);
@@ -413,7 +452,7 @@ export function MiniGameArena({
         onNotify(t.toasts.sandboxRestarted, 'info');
       }
     },
-    [exercise, mod.moduleId, onNotify, runCounter, t.toasts.sandboxRestarted],
+    [exercise, mod.moduleId, onNotify, randomizationSeed, runCounter, t.toasts.sandboxRestarted],
   );
 
   const handleTapSquare = (square: SquareCoord) => {
@@ -555,6 +594,23 @@ export function MiniGameArena({
     ? sessionResult.progress.currentStreak
     : progress.currentStreak;
   const nextUnlockedModuleId = sessionResult?.unlockedModuleIds[0] ?? null;
+  const isEndgameDrill =
+    exercise.phaseId === 'phase_3' || exercise.sandboxConfig.winCondition === 'hold_draw';
+  const isHoldDraw = exercise.sandboxConfig.winCondition === 'hold_draw';
+  const drawBandCp = exercise.sandboxConfig.drawEvalBandCp ?? DEFAULT_DRAW_EVAL_BAND_CP;
+  const drawSurviveTarget =
+    exercise.sandboxConfig.drawSurviveMoves ?? DEFAULT_DRAW_SURVIVE_MOVES;
+  const drawBandPawns = (drawBandCp / 100).toFixed(2);
+  const setupWasRandomized =
+    activeSetup.mirrored || activeSetup.fileShift !== 0 || activeSetup.colorInverted;
+  const boardVisibleFiles =
+    isStandardFideVariant(sandboxState.config.engineType) && sandboxState.playerColor === 'b'
+      ? [...FILES].reverse()
+      : sandboxState.bounds.activeFiles;
+  const boardVisibleRanks =
+    isStandardFideVariant(sandboxState.config.engineType) && sandboxState.playerColor === 'b'
+      ? [...RANKS].reverse()
+      : sandboxState.bounds.activeRanks;
 
   return (
     <main
@@ -602,9 +658,9 @@ export function MiniGameArena({
           onClearSelection={() => setSelectedSquare(null)}
           boardId={ANCHORS.learnArenaBoard}
           arrowsId={ANCHORS.learnArenaArrows}
-          ariaLabel={c.sandboxBoardAria}
-          visibleFiles={sandboxState.bounds.activeFiles}
-          visibleRanks={sandboxState.bounds.activeRanks}
+          ariaLabel={isEndgameDrill ? c.endgameBoardAria : c.sandboxBoardAria}
+          visibleFiles={boardVisibleFiles}
+          visibleRanks={boardVisibleRanks}
           gemSquares={sandboxState.remainingGems}
           mineSquares={sandboxState.mineSquares}
         />
@@ -688,8 +744,8 @@ export function MiniGameArena({
           className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2"
         >
           <section
-            id={ANCHORS.learnArenaSandbox}
-            aria-label={c.practiceTitle}
+            id={isEndgameDrill ? ANCHORS.learnArenaEndgame : ANCHORS.learnArenaSandbox}
+            aria-label={isEndgameDrill ? c.endgameArenaAria : c.practiceTitle}
             className="flex flex-col gap-2"
           >
             <div
@@ -729,6 +785,47 @@ export function MiniGameArena({
                     )}
                   </span>
                 )}
+
+                {isEndgameDrill && (
+                  <span className="rounded bg-slate-700/90 px-1.5 py-0.5 text-slate-100">
+                    {c.endgamePlayingSideBadge(sandboxState.playerColor)}
+                  </span>
+                )}
+
+                {isEndgameDrill && setupWasRandomized && (
+                  <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-violet-200">
+                    {c.endgameRandomizedChip}
+                  </span>
+                )}
+
+                {isHoldDraw && (
+                  <span
+                    data-hold-draw-band={sandboxState.withinDrawBand ? 'in' : 'out'}
+                    className={`rounded px-1.5 py-0.5 font-mono ${
+                      sandboxState.latestPlayerEvalCp === null
+                        ? 'bg-amber-500/20 text-amber-100'
+                        : sandboxState.latestPlayerEvalCp >= -drawBandCp
+                          ? 'bg-emerald-500/20 text-emerald-200'
+                          : 'bg-rose-500/25 text-rose-200'
+                    }`}
+                  >
+                    {c.endgameDrawHoldBadge(
+                      sandboxState.playerMoves,
+                      drawSurviveTarget,
+                      formatEvalPawns(sandboxState.latestPlayerEvalCp),
+                      drawBandPawns,
+                    )}
+                  </span>
+                )}
+
+                {isEndgameDrill &&
+                  !isHoldDraw &&
+                  (exercise.sandboxConfig.winCondition === 'promotion' ||
+                    exercise.sandboxConfig.winCondition === 'checkmate') && (
+                    <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-indigo-200">
+                      {c.endgameWinConvertBadge(exercise.sandboxConfig.winCondition)}
+                    </span>
+                  )}
 
                 {exercise.sandboxConfig.winCondition === 'zero_hang_win' && (
                   <span
