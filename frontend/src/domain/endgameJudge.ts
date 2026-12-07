@@ -7,7 +7,7 @@ import type {
   SandboxWinCondition,
   StarRubric,
 } from '../shared/types';
-import { isPuzzleExercise, isSandboxExercise } from '../shared/types';
+import { isImbalanceExercise, isPuzzleExercise, isSandboxExercise } from '../shared/types';
 import type { EnginePvLine, PieceColor } from './chessTypes';
 import { MATE_SCORE_BASE, mateToCentipawns } from './uciParser';
 
@@ -841,6 +841,9 @@ export function requiresHybridEndgameRunner(
   exercises: readonly CurriculumExerciseItem[],
 ): boolean {
   if (exercises.length <= 1) {
+    return false;
+  }
+  if (exercises.some(isImbalanceExercise)) {
     return false;
   }
   return exercises.some(isSandboxExercise);

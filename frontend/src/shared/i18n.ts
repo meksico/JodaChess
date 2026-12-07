@@ -13,9 +13,11 @@ import type {
   AchievementFamily,
   AchievementTierRank,
   BotLevel,
+  CanonicalImbalanceCategory,
   CoachDeliveryMode,
   CurriculumReleaseTag,
   ExerciseMode,
+  FavoredSide,
   FeedbackReaction,
   GateRule,
   Lang,
@@ -409,6 +411,48 @@ export interface CopyDictionary {
       sparringTotal: number,
     ) => string;
     endgamePhase4UnlockedBanner: string;
+    imbalanceArenaAria: string;
+    imbalanceBoardAria: string;
+    imbalanceItemKindTagger: string;
+    imbalanceProgressBadge: (current: number, total: number) => string;
+    imbalanceBossBadge: (current: number, total: number) => string;
+    imbalanceZeroHintBanner: string;
+    imbalanceBossBanner: string;
+    imbalanceStep1Label: (selected: number, max: number) => string;
+    imbalanceStep1Aria: string;
+    imbalanceStep2Label: string;
+    imbalanceStep2Aria: string;
+    imbalanceStep3Label: string;
+    imbalanceStep3Aria: string;
+    imbalanceBoardMoveChip: (moveSan: string) => string;
+    imbalanceClearBoardMoveBtn: string;
+    imbalanceCategories: Record<CanonicalImbalanceCategory, string>;
+    imbalanceFavoredSides: Record<FavoredSide, string>;
+    imbalanceCommitBtn: string;
+    imbalanceHintBtn: string;
+    imbalanceHintUsedBadge: string;
+    imbalanceKeySquaresLabel: (squares: string) => string;
+    imbalanceScoreSummaryBanner: (
+      points: number,
+      imbalancePts: number,
+      sidePts: number,
+      planPts: number,
+    ) => string;
+    imbalanceTacticalBlunderBanner: (penalty: number, refutationSan: string | null) => string;
+    imbalanceTimedOutBanner: string;
+    imbalanceGroundTruthLine: (imbalancesText: string, sideText: string) => string;
+    imbalanceNextItemBtn: string;
+    imbalanceFinishSetBtn: string;
+    imbalanceResultTitlePassed: string;
+    imbalanceResultTitleRetry: string;
+    imbalanceBossMasteredBanner: string;
+    imbalanceSummaryLine: (
+      solved: number,
+      total: number,
+      accuracyPct: number,
+      blunders: number,
+    ) => string;
+    imbalanceSessionSavedToast: (score: number, stars: number, passed: boolean) => string;
     puzzleBoardAria: string;
     puzzleArenaAria: string;
     puzzleProgressBadge: (current: number, total: number) => string;
@@ -606,6 +650,13 @@ export interface CopyDictionary {
     puzzleRestarted: string;
     endgameStreakReset: (brokenAt: number, required: number) => string;
     endgamePhase4Unlocked: (score: number, stars: number) => string;
+    imbalanceCommittedSolved: (points: number) => string;
+    imbalanceCommittedMissed: (points: number, tacticalBlunder: boolean) => string;
+    imbalanceItemTimedOut: string;
+    imbalanceHintRevealed: string;
+    imbalanceBoardMoveMatched: (moveSan: string, optionLetter: string) => string;
+    imbalanceBoardMoveSelected: (moveSan: string) => string;
+    imbalanceBossCleared: (score: number, stars: number) => string;
     vaultGraduated: string;
     vaultProgressSaved: (streak: number, target: number) => string;
     vaultRetryNeeded: string;
@@ -1326,6 +1377,62 @@ export const COPY: Record<Lang, CopyDictionary> = {
       endgameBossMixBadge: (puzzleDone, puzzleTotal, sparringDone, sparringTotal) =>
         `Boss Mix: ${puzzleDone}/${puzzleTotal} Diag · ${sparringDone}/${sparringTotal} Spar`,
       endgamePhase4UnlockedBanner: 'Phase 4 (Imbalances) Unlocked!',
+      imbalanceArenaAria: 'Phase 4 Imbalance Tagger arena',
+      imbalanceBoardAria: 'Phase 4 strategic imbalance chessboard',
+      imbalanceItemKindTagger: 'Imbalance Tagger',
+      imbalanceProgressBadge: (current, total) => `Position ${current}/${total}`,
+      imbalanceBossBadge: (current, total) => `Boss ${current}/${total} · 0 hints`,
+      imbalanceZeroHintBanner:
+        'Zero-hint diagnostic gate: tag top 2 imbalances, favored side & plan within 60s/pos.',
+      imbalanceBossBanner:
+        'IM-4.4.6 Synthesis Boss: 15 unseen positions across all 7 Silman imbalances · 0 hints · >=80% to pass.',
+      imbalanceStep1Label: (selected, max) => `1. Top ${max} Imbalances (${selected}/${max})`,
+      imbalanceStep1Aria: 'Select top 2 positional imbalances',
+      imbalanceStep2Label: '2. Favored Side',
+      imbalanceStep2Aria: 'Select which side the imbalances favor',
+      imbalanceStep3Label: '3. Commit Strategic Plan (or tap a move on board)',
+      imbalanceStep3Aria: 'Select the strongest strategic plan',
+      imbalanceBoardMoveChip: (moveSan) => `Board move: ${moveSan}`,
+      imbalanceClearBoardMoveBtn: 'Clear move',
+      imbalanceCategories: {
+        superior_minor_piece: 'Minor Pieces',
+        pawn_structure: 'Pawn Structure',
+        space: 'Space',
+        material: 'Material',
+        control_of_key_files_squares: 'Files & Squares',
+        lead_in_development: 'Development',
+        initiative: 'Initiative',
+      },
+      imbalanceFavoredSides: {
+        w: 'White',
+        equal: 'Equal',
+        b: 'Black',
+      },
+      imbalanceCommitBtn: 'Commit Plan',
+      imbalanceHintBtn: 'Hint (-10 pts)',
+      imbalanceHintUsedBadge: 'Hint used (-10)',
+      imbalanceKeySquaresLabel: (squares) => `Key squares: ${squares}`,
+      imbalanceScoreSummaryBanner: (points, imbalancePts, sidePts, planPts) =>
+        `Score ${points}/100 · Tags ${imbalancePts}/40 · Side ${sidePts}/20 · Plan ${planPts}/40`,
+      imbalanceTacticalBlunderBanner: (penalty, refutationSan) =>
+        refutationSan
+          ? `Tactical safety penalty (-${penalty} pts): refuted by ${refutationSan}.`
+          : `Tactical safety penalty (-${penalty} pts): move violates tactical safety check.`,
+      imbalanceTimedOutBanner:
+        '60s diagnostic clock expired (0/100) — review the ground-truth imbalances and plan below.',
+      imbalanceGroundTruthLine: (imbalancesText, sideText) =>
+        `Ground truth: ${imbalancesText} · Favored: ${sideText}`,
+      imbalanceNextItemBtn: 'Next Position →',
+      imbalanceFinishSetBtn: 'Finish & Score →',
+      imbalanceResultTitlePassed: 'Imbalance Module Passed — Gate Cleared!',
+      imbalanceResultTitleRetry: 'Imbalance Session Complete — Review & Retry',
+      imbalanceBossMasteredBanner: 'IM-4.4.6 Phase 4 Synthesis Boss Mastered!',
+      imbalanceSummaryLine: (solved, total, accuracyPct, blunders) =>
+        `Solved ${solved}/${total} (${accuracyPct}%) · Tactical blunders: ${blunders}`,
+      imbalanceSessionSavedToast: (score, stars, passed) =>
+        passed
+          ? `Imbalance module mastered: ${score}/100 (${stars}★)!`
+          : `Imbalance session saved: ${score}/100 (${stars}★).`,
       puzzleBoardAria: 'Phase 2 tactical puzzle chessboard',
       puzzleArenaAria: 'Phase 2 Steps Method puzzle runner',
       puzzleProgressBadge: (current, total) => `Puzzle ${current}/${total}`,
@@ -1591,6 +1698,19 @@ export const COPY: Record<Lang, CopyDictionary> = {
         `Streak reset to 0/${required} after missing round ${brokenAt + 1}.`,
       endgamePhase4Unlocked: (score, stars) =>
         `Phase 3 Boss mastered (${score}/100, ${stars}★) — Phase 4 (Imbalances) unlocked!`,
+      imbalanceCommittedSolved: (points) => `Plan committed cleanly: ${points}/100!`,
+      imbalanceCommittedMissed: (points, tacticalBlunder) =>
+        tacticalBlunder
+          ? `Plan missed with tactical refutation (${points}/100) — review red arrow.`
+          : `Diagnosis needs work (${points}/100) — review ground truth below.`,
+      imbalanceItemTimedOut: '60s diagnostic timer expired — recorded 0/100.',
+      imbalanceHintRevealed: 'Strategic hint & key squares revealed (-10 pts).',
+      imbalanceBoardMoveMatched: (moveSan, optionLetter) =>
+        `Board move ${moveSan} matched Plan ${optionLetter}.`,
+      imbalanceBoardMoveSelected: (moveSan) =>
+        `Board move ${moveSan} staged for tactical safety check.`,
+      imbalanceBossCleared: (score, stars) =>
+        `IM-4.4.6 Phase 4 Boss mastered (${score}/100, ${stars}★)!`,
       vaultGraduated: 'Graduated from Mistake Vault (2/2 clean solves)!',
       vaultProgressSaved: (streak, target) =>
         `Clean solve recorded! Graduation streak ${streak}/${target}.`,
@@ -2326,6 +2446,62 @@ export const COPY: Record<Lang, CopyDictionary> = {
       endgameBossMixBadge: (puzzleDone, puzzleTotal, sparringDone, sparringTotal) =>
         `Іспит: ${puzzleDone}/${puzzleTotal} діaгн. · ${sparringDone}/${sparringTotal} спар.`,
       endgamePhase4UnlockedBanner: 'Етап 4 (Дисбаланси) відкрито!',
+      imbalanceArenaAria: 'Арена діагностики дисбалансів Етапу 4',
+      imbalanceBoardAria: 'Шахова дошка дисбалансів Етапу 4',
+      imbalanceItemKindTagger: 'Дисбаланси',
+      imbalanceProgressBadge: (current, total) => `Позиція ${current}/${total}`,
+      imbalanceBossBadge: (current, total) => `Бос ${current}/${total} · 0 підказок`,
+      imbalanceZeroHintBanner:
+        'Діагностичні ворота без підказок: оберіть 2 дисбаланси, сторону та план за 60с.',
+      imbalanceBossBanner:
+        'Фінальний іспит IM-4.4.6: 15 позицій з усіх 7 дисбалансів Сільмана · 0 підказок · >=80%.',
+      imbalanceStep1Label: (selected, max) => `1. Головні ${max} дисбаланси (${selected}/${max})`,
+      imbalanceStep1Aria: 'Оберіть 2 головні позиційні дисбаланси',
+      imbalanceStep2Label: '2. Кому вигідно',
+      imbalanceStep2Aria: 'Оберіть сторону з перевагою',
+      imbalanceStep3Label: '3. Оберіть стратегічний план (або хід на дошці)',
+      imbalanceStep3Aria: 'Оберіть найсильніший стратегічний план',
+      imbalanceBoardMoveChip: (moveSan) => `Хід на дошці: ${moveSan}`,
+      imbalanceClearBoardMoveBtn: 'Скинути хід',
+      imbalanceCategories: {
+        superior_minor_piece: 'Легкі фігури',
+        pawn_structure: 'Пішакова структура',
+        space: 'Простір',
+        material: 'Матеріал',
+        control_of_key_files_squares: 'Лінії та поля',
+        lead_in_development: 'Розвиток',
+        initiative: 'Ініціатива',
+      },
+      imbalanceFavoredSides: {
+        w: 'Білі',
+        equal: 'Рівно',
+        b: 'Чорні',
+      },
+      imbalanceCommitBtn: 'Підтвердити план',
+      imbalanceHintBtn: 'Підказка (-10 б.)',
+      imbalanceHintUsedBadge: 'Підказку використано (-10)',
+      imbalanceKeySquaresLabel: (squares) => `Ключові поля: ${squares}`,
+      imbalanceScoreSummaryBanner: (points, imbalancePts, sidePts, planPts) =>
+        `Бал ${points}/100 · Теги ${imbalancePts}/40 · Сторона ${sidePts}/20 · План ${planPts}/40`,
+      imbalanceTacticalBlunderBanner: (penalty, refutationSan) =>
+        refutationSan
+          ? `Штраф тактичної безпеки (-${penalty} б.): спростування ${refutationSan}.`
+          : `Штраф тактичної безпеки (-${penalty} б.): хід не проходить тактичну перевірку.`,
+      imbalanceTimedOutBanner:
+        'Час 60с вичерпано (0/100) — перегляньте еталонні дисбаланси та план нижче.',
+      imbalanceGroundTruthLine: (imbalancesText, sideText) =>
+        `Еталон: ${imbalancesText} · Перевага: ${sideText}`,
+      imbalanceNextItemBtn: 'Наступна позиція →',
+      imbalanceFinishSetBtn: 'Завершити й оцінити →',
+      imbalanceResultTitlePassed: 'Модуль дисбалансів пройдено — ворота відкрито!',
+      imbalanceResultTitleRetry: 'Сесію завершено — перегляньте й спробуйте ще',
+      imbalanceBossMasteredBanner: 'Фінального боса Етапу 4 IM-4.4.6 опановано!',
+      imbalanceSummaryLine: (solved, total, accuracyPct, blunders) =>
+        `Розвʼязано ${solved}/${total} (${accuracyPct}%) · Тактичних позіхів: ${blunders}`,
+      imbalanceSessionSavedToast: (score, stars, passed) =>
+        passed
+          ? `Модуль дисбалансів опановано: ${score}/100 (${stars}★)!`
+          : `Сесію дисбалансів збережено: ${score}/100 (${stars}★).`,
       puzzleBoardAria: 'Шахова дошка тактичної задачі Етапу 2',
       puzzleArenaAria: 'Тренажер задач Методу Кроків (Етап 2)',
       puzzleProgressBadge: (current, total) => `Задача ${current}/${total}`,
@@ -2592,6 +2768,19 @@ export const COPY: Record<Lang, CopyDictionary> = {
         `Серію скинуто до 0/${required} після помилки в раунді ${brokenAt + 1}.`,
       endgamePhase4Unlocked: (score, stars) =>
         `Боса Етапу 3 пройдено (${score}/100, ${stars}★) — Етап 4 (Дисбаланси) відкрито!`,
+      imbalanceCommittedSolved: (points) => `План підтверджено точно: ${points}/100!`,
+      imbalanceCommittedMissed: (points, tacticalBlunder) =>
+        tacticalBlunder
+          ? `План спростовано тактично (${points}/100) — перевірте червону стрілку.`
+          : `Діагностику треба уточнити (${points}/100) — дивіться еталон нижче.`,
+      imbalanceItemTimedOut: 'Таймер 60с вичерпано — зафіксовано 0/100.',
+      imbalanceHintRevealed: 'Стратегічну підказку й ключові поля відкрито (-10 б.).',
+      imbalanceBoardMoveMatched: (moveSan, optionLetter) =>
+        `Хід ${moveSan} на дошці обрав План ${optionLetter}.`,
+      imbalanceBoardMoveSelected: (moveSan) =>
+        `Хід ${moveSan} підготовлено для перевірки тактичної безпеки.`,
+      imbalanceBossCleared: (score, stars) =>
+        `Боса Етапу 4 IM-4.4.6 опановано (${score}/100, ${stars}★)!`,
       vaultGraduated: 'Задачу випущено зі Сховища помилок (2/2 чистих розвʼязання)!',
       vaultProgressSaved: (streak, target) =>
         `Чистий розвʼязок збережено! Серія закріплення ${streak}/${target}.`,

@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.8] - 2026-12-07
+
+### Added
+- Created deterministic Phase 4 scoring engine `frontend/src/domain/imbalanceTagger.ts` covering top-2 canonical 7-imbalance matching (`0..40` pts), favored-side diagnosis (`0..20` pts), strategic plan/board-move commitment (`0..40` pts), tactical safety refutation penalty (`-20` pts + `blundered` telemetry), guided hint deduction (`-10` pts), 0–3 star rubric mapping, visual feedback arrows, and backend-parity session gate evaluation (`#64`, `REQ-IMB-002`).
+- Registered `learn-arena__imbalance` in `frontend/src/shared/anchors.ts`, extended `frontend/src/shared/types.ts` with Phase 4 `ImbalanceExerciseSpec` / `Phase4ExerciseSpec` contracts and `isImbalanceExercise` guard, added optional `highlightSquares` key-square rendering to `ChessBoard.tsx`, and added full bilingual (`EN`/`UK`) Phase 4 Imbalance Tagger copy in `frontend/src/shared/i18n.ts` (`#64`, `REQ-IMB-002`, `REQ-UX-009`).
+- Built accessible bilingual `frontend/src/components/ImbalanceTaggerArena.tsx` (zero div-soup, `aria-pressed` 7-imbalance chips, favored-side buttons, plan option cards + direct board-move commitment, 60s per-item & module diagnostic clocks, zero-hint lockout on `IM-4.1.6`/`4.2.6`/`4.3.6`/`4.4.5`/`4.4.6`, `IM-4.4.6` 15-item Synthesis Boss HUD, and seamless inline hybrid `SANDBOX_DRILL`/`PUZZLE_GUIDED` sequencing in one idempotent `POST /api/curriculum/sessions` call) wired into `LessonCardRunner.tsx` (`#64`, `REQ-IMB-002`, `REQ-UX-009`).
+- Added comprehensive Vitest suites (`imbalanceTagger.test.ts` validating all `277` Phase 4 catalog exercises & `ImbalanceTaggerArena.test.tsx`) and 9-viewport Playwright E2E suite `frontend/e2e/phase4-imbalances.spec.ts` (`11/11` passing with zero overflow across all 9 viewports and zero vertical overflow at `568×320`) (`#64`, `REQ-UX-009`).
+
 ## [0.3.7] - 2026-12-07
 
 ### Added

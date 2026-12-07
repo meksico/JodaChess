@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOARD_COORDS, PIECE_GLYPHS } from '../domain/boardGeometry';
 import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
 import { requiresHybridEndgameRunner } from '../domain/endgameJudge';
+import { requiresImbalanceTaggerRunner } from '../domain/imbalanceTagger';
 import {
   applyLessonMove,
   getLessonLegalTargets,
@@ -33,6 +34,7 @@ import {
 import { BoardArrowsOverlay } from './BoardArrowsOverlay';
 import { FatigueBanner } from './FatigueBanner';
 import { HybridPracticeRunner } from './HybridPracticeRunner';
+import { ImbalanceTaggerArena } from './ImbalanceTaggerArena';
 import { MiniGameArena } from './MiniGameArena';
 import { PuzzleArena } from './PuzzleArena';
 
@@ -322,24 +324,34 @@ export function LessonCardRunner({
     onNotify(t.toasts.lessonBoardReset, 'info');
   };
 
+  const useImbalanceRunner = useMemo(
+    () =>
+      tab === 'practice' &&
+      detail !== null &&
+      requiresImbalanceTaggerRunner(detail.exercises),
+    [detail, tab],
+  );
+
   const useHybridRunner = useMemo(
     () =>
       tab === 'practice' &&
       detail !== null &&
+      !useImbalanceRunner &&
       requiresHybridEndgameRunner(detail.exercises),
-    [detail, tab],
+    [detail, tab, useImbalanceRunner],
   );
 
   const activePuzzleExercises = useMemo(
     () =>
       tab === 'practice' &&
       detail !== null &&
+      !useImbalanceRunner &&
       !useHybridRunner &&
       detail.exercises.length > 0 &&
       detail.exercises.every(isPuzzleExercise)
         ? detail.exercises.filter(isPuzzleExercise)
         : [],
-    [detail, tab, useHybridRunner],
+    [detail, tab, useHybridRunner, useImbalanceRunner],
   );
 
   const c = t.curriculum;
@@ -359,13 +371,40 @@ export function LessonCardRunner({
   const { module: mod, phase, progress, lessons, exercises, mistakeVaultExerciseIds } = detail;
   const totalLessons = lessons.length;
   const activeSandboxExercise =
-    tab === 'practice' && !useHybridRunner
+    tab === 'practice' && !useImbalanceRunner && !useHybridRunner
       ? exercises.find(isSandboxExercise) ?? null
       : null;
 
   const handleProgressUpdated = (nextProgress: UserModuleProgress) => {
     setDetail((prev) => (prev ? { ...prev, progress: nextProgress } : prev));
   };
+
+  if (useImbalanceRunner) {
+    return (
+      <ImbalanceTaggerArena
+        t={t}
+        lang={lang}
+        phase={phase}
+        module={mod}
+        progress={progress}
+        exercises={exercises}
+        mistakeVaultExerciseIds={mistakeVaultExerciseIds}
+        visualAids={visualAids}
+        api={api}
+        engine={engine}
+        onChangeTab={onChangeTab}
+        onToggleLang={onToggleLang}
+        onBackToRoadmap={onBackToRoadmap}
+        onBackToBoard={onBackToBoard}
+        onOpenModule={onOpenModule}
+        onOpenMistakeVault={onOpenMistakeVault}
+        onProgressUpdated={handleProgressUpdated}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onRefreshGamification={onRefreshGamification}
+        onNotify={onNotify}
+      />
+    );
+  }
 
   if (useHybridRunner) {
     return (

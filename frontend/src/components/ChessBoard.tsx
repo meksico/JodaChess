@@ -31,6 +31,7 @@ interface ChessBoardProps {
   visibleRanks?: readonly number[];
   gemSquares?: readonly SquareCoord[];
   mineSquares?: readonly SquareCoord[];
+  highlightSquares?: readonly SquareCoord[];
 }
 
 const OUTCOME_PILL_CLASSES: Record<TradeOutcome, string> = {
@@ -60,6 +61,7 @@ export function ChessBoard({
   visibleRanks = RANKS,
   gemSquares = [],
   mineSquares = [],
+  highlightSquares = [],
 }: ChessBoardProps) {
   useEffect(() => {
     if (!selectedSquare || suppressEscape) {
@@ -79,6 +81,7 @@ export function ChessBoard({
   const legalTargetSet = useMemo(() => new Set(legalTargets), [legalTargets]);
   const gemSet = useMemo(() => new Set(gemSquares), [gemSquares]);
   const mineSet = useMemo(() => new Set(mineSquares), [mineSquares]);
+  const highlightSet = useMemo(() => new Set(highlightSquares), [highlightSquares]);
 
   const hangingSquareSet = useMemo(() => {
     const set = new Set(tacticalSummary.hangingSquares);
@@ -177,6 +180,7 @@ export function ChessBoard({
           const isLegalTarget = legalTargetSet.has(sq.coord);
           const isGem = gemSet.has(sq.coord);
           const isMine = mineSet.has(sq.coord);
+          const isKeyHighlight = highlightSet.has(sq.coord);
           const isLastMove =
             lastMove !== null &&
             (lastMove.from === sq.coord || lastMove.to === sq.coord);
@@ -201,6 +205,8 @@ export function ChessBoard({
             ringClass = 'ring-2 ring-inset ring-sky-400/80';
           } else if (isGem) {
             ringClass = 'ring-2 ring-inset ring-emerald-400/90';
+          } else if (isKeyHighlight) {
+            ringClass = 'ring-2 ring-inset ring-amber-400/90';
           } else if (isLastMove) {
             ringClass = 'square-last-move';
           }
@@ -231,6 +237,7 @@ export function ChessBoard({
               data-ad-role={adRole}
               data-gem={isGem ? 'true' : undefined}
               data-mine={isMine ? 'true' : undefined}
+              data-key-square={isKeyHighlight ? 'true' : undefined}
               onClick={() => onTapSquare(sq.coord)}
               className={`relative flex h-full w-full items-center justify-center overflow-hidden text-[clamp(14px,4.4vh,34px)] leading-none ${
                 isMine

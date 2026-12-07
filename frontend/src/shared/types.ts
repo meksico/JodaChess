@@ -700,13 +700,87 @@ export interface Phase3ExerciseSpec {
   solutionTree?: PuzzleSolutionTree | null;
 }
 
+export type ImbalanceCategory =
+  | 'superior_minor_piece'
+  | 'pawn_structure'
+  | 'space'
+  | 'material'
+  | 'control_of_key_files_squares'
+  | 'lead_in_development'
+  | 'initiative'
+  | 'king_safety';
+
+export type CanonicalImbalanceCategory =
+  | 'superior_minor_piece'
+  | 'pawn_structure'
+  | 'space'
+  | 'material'
+  | 'control_of_key_files_squares'
+  | 'lead_in_development'
+  | 'initiative';
+
+export type FavoredSide = 'w' | 'b' | 'equal';
+
+export type Phase4ExerciseMode =
+  | 'IMBALANCE_TAGGER'
+  | 'PUZZLE_GUIDED'
+  | 'PUZZLE_DIAGNOSTIC'
+  | 'SANDBOX_DRILL';
+
+export interface ImbalancePlanOption {
+  optionId: string;
+  label: LocalizedText;
+  explanation: LocalizedText;
+  isCorrect: boolean;
+  candidateUci?: string | null;
+  refutationUci: string[];
+}
+
+export interface ImbalanceTaggerConfig {
+  primaryImbalances: ImbalanceCategory[];
+  favoredSide: FavoredSide;
+  planOptions: ImbalancePlanOption[];
+  keySquares: string[];
+  tacticalSafetyUci: string[];
+}
+
+export interface Phase4ExerciseSpec {
+  exerciseId: string;
+  moduleId: string;
+  phaseId: 'phase_4';
+  mode: Phase4ExerciseMode;
+  source: 'lichess_cc0' | 'jodachess_original';
+  sourcePuzzleId?: string | null;
+  fen: string;
+  playerColor: 'w' | 'b';
+  themeTags: string[];
+  ratingBand: number;
+  prompt: LocalizedText;
+  hintText?: LocalizedText | null;
+  timeLimitSec?: number | null;
+  isDiagnostic: boolean;
+  imbalanceConfig?: ImbalanceTaggerConfig | null;
+  sandboxConfig?: SandboxConfig | null;
+  solutionTree?: PuzzleSolutionTree | null;
+}
+
+export type ImbalanceExerciseSpec = Phase4ExerciseSpec & {
+  mode: 'IMBALANCE_TAGGER';
+  imbalanceConfig: ImbalanceTaggerConfig;
+};
+
 export type SandboxExerciseSpec =
   | Phase1ExerciseSpec
-  | (Phase3ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig });
+  | (Phase3ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig })
+  | (Phase4ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig });
 
 export type PuzzleExerciseSpec =
   | Phase2ExerciseSpec
   | (Phase3ExerciseSpec & {
+      mode: 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
+      solutionTree: PuzzleSolutionTree;
+    })
+  | (Phase4ExerciseSpec & {
       mode: 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
       solutionTree: PuzzleSolutionTree;
     });
@@ -714,7 +788,19 @@ export type PuzzleExerciseSpec =
 export type CurriculumExerciseItem =
   | Phase1ExerciseSpec
   | Phase2ExerciseSpec
-  | Phase3ExerciseSpec;
+  | Phase3ExerciseSpec
+  | Phase4ExerciseSpec;
+
+export function isImbalanceExercise(
+  exercise: CurriculumExerciseItem,
+): exercise is ImbalanceExerciseSpec {
+  return (
+    exercise.mode === 'IMBALANCE_TAGGER' &&
+    'imbalanceConfig' in exercise &&
+    exercise.imbalanceConfig !== null &&
+    exercise.imbalanceConfig !== undefined
+  );
+}
 
 export function isSandboxExercise(
   exercise: CurriculumExerciseItem,

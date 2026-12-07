@@ -57,7 +57,12 @@ function buildSyntheticVaultModule(exercise: PuzzleExerciseSpec): ModuleSpec {
     moduleId: exercise.moduleId,
     code: exercise.moduleId.toUpperCase(),
     phaseId: exercise.phaseId,
-    tierCode: exercise.phaseId === 'phase_3' ? '3.1' : '2.1',
+    tierCode:
+      exercise.phaseId === 'phase_4'
+        ? '4.1'
+        : exercise.phaseId === 'phase_3'
+          ? '3.1'
+          : '2.1',
     order: 1,
     title: { en: exercise.moduleId, uk: exercise.moduleId },
     objective: exercise.prompt,
