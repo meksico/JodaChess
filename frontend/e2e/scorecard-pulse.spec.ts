@@ -1,13 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ANCHORS } from '../src/shared/anchors';
 
-const LANDSCAPE_VIEWPORTS = [
-  { name: 'SE Landscape', width: 568, height: 320 },
-  { name: 'Phone Landscape 667', width: 667, height: 375 },
-  { name: 'Phone Landscape 844', width: 844, height: 390 },
-  { name: 'Tablet Landscape', width: 1024, height: 768 },
-  { name: 'Desktop', width: 1280, height: 800 },
+const NINE_VIEWPORTS = [
+  { name: 'SE Portrait', width: 320, height: 568, expectPortraitGuard: true },
+  { name: 'Phone Portrait 375', width: 375, height: 667, expectPortraitGuard: true },
+  { name: 'Phone Portrait 390', width: 390, height: 844, expectPortraitGuard: true },
+  { name: 'Tablet Portrait', width: 768, height: 1024, expectPortraitGuard: true },
+  { name: 'SE Landscape', width: 568, height: 320, expectPortraitGuard: false },
+  { name: 'Phone Landscape 667', width: 667, height: 375, expectPortraitGuard: false },
+  { name: 'Phone Landscape 844', width: 844, height: 390, expectPortraitGuard: false },
+  { name: 'Tablet Landscape', width: 1024, height: 768, expectPortraitGuard: false },
+  { name: 'Desktop', width: 1280, height: 800, expectPortraitGuard: false },
 ] as const;
+
+const LANDSCAPE_VIEWPORTS = NINE_VIEWPORTS.filter((vp) => !vp.expectPortraitGuard);
 
 async function assertZeroHorizontalOverflow(page: Page) {
   const layout = await page.evaluate(() => {
@@ -189,4 +195,151 @@ test.describe('Post-Game 5D Scorecard, Highlight Move & 5s Feedback Pulse E2E', 
       await assertZeroHorizontalOverflow(page);
     });
   }
+
+  test('completes Unassisted Self-Review (?tab=review), attaches selfReview without duplicating game, unlocks ACH-PR-02 & Engine Debrief, and survives reload', async ({
+    page,
+    request,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+
+    const authHeaders = { Authorization: 'Bearer dev:player@jodachess.local' };
+    const gamesBeforeRes = await request.get('/api/games', { headers: authHeaders });
+    expect(gamesBeforeRes.status()).toBe(200);
+    const gamesBeforeCount = ((await gamesBeforeRes.json()) as unknown[]).length;
+
+    // Seed a real game via POST /api/games so we can cold-load /scorecard/<id>?tab=review
+    const createRes = await request.post('/api/games', {
+      headers: authHeaders,
+      data: {
+        mode: 'rapid_training',
+        level: 4,
+        timeControl: '15+10',
+        result: 'win',
+        movesCount: 32,
+        minClockRemainingSec: 210,
+        pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6',
+        scores5d: {
+          material: 88,
+          tactics: 84,
+          calculation: 76,
+          kingSafety: 82,
+          tempo: 78,
+        },
+        highlightMove: '12. Nd5 (+3)',
+        turningPoint: '18. Qh5 (+180 cp)',
+      },
+    });
+    expect(createRes.status()).toBe(201);
+    const { gameId } = (await createRes.json()) as { gameId: string };
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(`/scorecard/${gameId}?tab=review`);
+
+    // Verify locked unassisted Self-Review panel renders before engine reveal
+    const panel = page.locator(`#${ANCHORS.scorecardViewSelfReview}`);
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveAttribute('data-engine-locked', 'true');
+    await expect(page.getByTestId('self-review-engine-gate')).toHaveAttribute(
+      'data-engine-locked',
+      'true',
+    );
+    await expect(page.getByText('12. Nd5 (+3)')).toHaveCount(0);
+
+    // Fill notes, 3 candidate variation lines, turning-point tag & Move-12 imbalance
+    await page
+      .locator(`#${ANCHORS.scorecardViewSelfReviewNotes}`)
+      .fill('Controlled the d5 outpost and spotted kingside attacking chances without engine.');
+    await page
+      .locator(`#${ANCHORS.scorecardViewSelfReviewVariations}`)
+      .fill('12. Nd5 Nxd5 13. exd5\n15. Bxf6 gxf6 16. Qh5\n19. Re1+ Kf8 20. Qh6+');
+    await expect(page.getByTestId('self-review-variation-counter')).toContainText('3/3 lines');
+    await expect(page.getByTestId('self-review-strk08-status')).toContainText(/STRK-08 Ready/i);
+
+    await page.locator(`#${ANCHORS.scorecardViewSelfReviewTurningPoint}`).fill('12. Nd5');
+    await page.getByRole('button', { name: /^Add$/i }).click();
+    await page.getByRole('button', { name: /Pawn structure/i }).click();
+
+    // Persist selfReview to POST /api/games
+    const attachPromise = page.waitForResponse(
+      (res) => res.url().endsWith('/api/games') && res.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: /save self-review & unlock engine/i }).click();
+    const attachRes = await attachPromise;
+    expect(attachRes.status()).toBe(201);
+    const attachJson = (await attachRes.json()) as {
+      gameId: string;
+      streakDelta?: { selfReviewValid?: boolean };
+      newlyUnlockedBadges?: Array<{ badgeId: string }>;
+    };
+    expect(attachJson.gameId).toBe(gameId);
+    expect(attachJson.streakDelta?.selfReviewValid).toBe(true);
+
+    // Confirm zero game duplication in backend
+    const gamesAfterRes = await request.get('/api/games', { headers: authHeaders });
+    expect(gamesAfterRes.status()).toBe(200);
+    const gamesAfterCount = ((await gamesAfterRes.json()) as unknown[]).length;
+    expect(gamesAfterCount).toBe(gamesBeforeCount + 1);
+
+    // Confirm Engine Debrief unlocked & toast displayed
+    await expect(page.getByTestId('self-review-engine-gate')).toHaveAttribute(
+      'data-engine-locked',
+      'false',
+    );
+    await expect(page.getByTestId('self-review-engine-gate')).toContainText('12. Nd5 (+3)');
+    await expect(page.locator(`#${ANCHORS.toastBanner}`)).toBeVisible();
+
+    // Cold reload /scorecard/<gameId>?tab=review and verify saved review persists
+    await page.reload();
+    await expect(page.getByTestId('self-review-saved-card')).toContainText(
+      'Controlled the d5 outpost',
+    );
+    await expect(page.getByTestId('self-review-lock-banner')).toContainText(/STRK-08 Verified/i);
+
+    // Switch to 5D Radar tab (?tab=radar) and verify Back/Forward history parity
+    await page.getByRole('tab', { name: /5d radar/i }).click();
+    await expect(page).toHaveURL(new RegExp(`/scorecard/${gameId}\\?tab=radar$`));
+    await expect(page.getByTestId('scorecard-radar-svg')).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/scorecard/${gameId}\\?tab=review$`));
+    await expect(page.locator(`#${ANCHORS.scorecardViewSelfReview}`)).toBeVisible();
+
+    // Verify bilingual UK copy on Self-Review tab
+    await page.getByRole('button', { name: /switch language/i }).click();
+    await expect(page.getByRole('tab', { name: /самоаналіз/i })).toBeVisible();
+    await expect(page.getByTestId('self-review-lock-banner')).toContainText(
+      /STRK-08 підтверджено/i,
+    );
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('passes 9-viewport responsive layout audit on /scorecard/demo-game?tab=review', async ({
+    page,
+  }) => {
+    for (const vp of NINE_VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/scorecard/demo-game?tab=review');
+
+      if (vp.expectPortraitGuard) {
+        await expect(page.locator(`#${ANCHORS.portraitGuard}`)).toBeVisible();
+      } else {
+        await expect(page.locator(`#${ANCHORS.scorecardView}`)).toBeVisible();
+        await expect(page.locator(`#${ANCHORS.scorecardViewSelfReview}`)).toBeVisible();
+        await expect(page.locator(`#${ANCHORS.scorecardViewPulse}`)).toBeVisible();
+      }
+
+      await assertZeroHorizontalOverflow(page);
+    }
+  });
 });

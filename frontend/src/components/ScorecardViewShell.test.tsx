@@ -9,6 +9,7 @@ import type {
   FeedbackPulseRequest,
   GameCreateRequest,
   GameSummary,
+  NewlyUnlockedBadge,
 } from '../shared/types';
 import { ScorecardViewShell } from './ScorecardViewShell';
 
@@ -309,5 +310,158 @@ describe('ScorecardViewShell & 5s Pulse (REQ-SCORE-001..003, REQ-FDBK-002)', () 
     expect(
       screen.getByRole('heading', { name: /післяматчева 5d-картка навичок/i }),
     ).toBeInTheDocument();
+  });
+
+  it('locks Engine Debrief before save, tracks live word & variation counters, persists selfReview, emits ACH-PR-02 toast, and unlocks debrief', async () => {
+    const user = userEvent.setup();
+    const achPr02Badge: NewlyUnlockedBadge = {
+      badgeId: 'ACH-PR-02',
+      family: 'CONTINUITY_PROCESS',
+      tierRank: 'SILVER',
+      title: { en: 'Honest Mirror', uk: 'Чесне дзеркало' },
+      description: {
+        en: 'Complete an unassisted post-game self-review before engine reveal.',
+        uk: 'Завершіть самостійний аналіз партії до відкриття рушія.',
+      },
+      iconKey: 'journal',
+      unlockedAt: '2026-12-07T07:00:00Z',
+    };
+
+    const api = createMockApi({
+      saveGame: vi.fn(async (payload: GameCreateRequest) => ({
+        gameId: payload.gameId ?? SAMPLE_GAME.gameId,
+        savedAt: '2026-12-07T07:00:00Z',
+        streakDelta: {
+          logicalDate: '2026-12-07',
+          qualifiedToday: true,
+          newlyQualifiedToday: false,
+          currentDailyStreak: 1,
+          longestDailyStreak: 1,
+          streakShieldsAvailable: 0,
+          shieldEarnedToday: false,
+          shieldsConsumedOnGap: 0,
+          softResetApplied: false,
+          reboundWeekActive: false,
+          reboundRestored: false,
+          dailyActiveMinutesToday: 15,
+          fatigueWarningActive: false,
+          fatigueCapReachedToday: false,
+          creditFrozenByFatigue: false,
+          woodpeckerSprintExempt: false,
+          selfReviewValid: true,
+        },
+        newlyUnlockedBadges: [achPr02Badge],
+      })),
+    });
+
+    window.history.replaceState(null, '', `/scorecard/${SAMPLE_GAME.gameId}?tab=review`);
+    render(<App api={api} engine={createMockEngine()} />);
+
+    const reviewPanel = await screen.findByRole('tabpanel', {
+      name: /unassisted post-game self-review journal/i,
+    });
+    expect(reviewPanel).toHaveAttribute('id', 'scorecard-view__self-review');
+    expect(reviewPanel).toHaveAttribute('data-engine-locked', 'true');
+    expect(screen.getByTestId('self-review-engine-gate')).toHaveAttribute(
+      'data-engine-locked',
+      'true',
+    );
+    expect(screen.queryByText('4. Nxe5 (+5)')).not.toBeInTheDocument();
+
+    // Enter notes + 3 variation lines + turning-point tag + Move-12 imbalance
+    await user.type(
+      screen.getByLabelText(/unassisted game notes/i),
+      'Controlled the center early and spotted tactical pressure on e5.',
+    );
+    expect(screen.getByTestId('self-review-word-counter')).toHaveTextContent('10/200 words');
+    expect(screen.getByTestId('self-review-strk08-status')).toHaveTextContent(/need 200\+ words/i);
+
+    await user.type(
+      screen.getByLabelText(/candidate variation lines/i),
+      '4. Nxe5 Nxe5 5. d4{enter}5. Qh5 g6 6. Qxe5+{enter}6. Bc4 Nf6 7. O-O',
+    );
+    expect(screen.getByTestId('self-review-variation-counter')).toHaveTextContent('3/3 lines');
+    expect(screen.getByTestId('self-review-strk08-status')).toHaveTextContent(/strk-08 ready/i);
+
+    await user.type(screen.getByLabelText(/turning-point tags/i), '4. Nxe5');
+    await user.click(screen.getByRole('button', { name: /^add$/i }));
+    await user.click(screen.getByRole('button', { name: /pawn structure/i }));
+
+    await user.click(screen.getByRole('button', { name: /save self-review & unlock engine/i }));
+
+    await waitFor(() => {
+      expect(api.saveGame).toHaveBeenCalledTimes(1);
+    });
+    const savePayload = (api.saveGame as ReturnType<typeof vi.fn>).mock
+      .calls[0][0] as GameCreateRequest;
+    expect(savePayload.gameId).toBe(SAMPLE_GAME.gameId);
+    expect(savePayload.selfReview).toEqual({
+      unassistedNotes: 'Controlled the center early and spotted tactical pressure on e5.',
+      turningPoints: ['4. Nxe5'],
+      move12Imbalances: ['pawn_structure'],
+      wordCount: 10,
+      variationCount: 3,
+      completedBeforeEngine: true,
+    });
+
+    // Badge unlock toast for ACH-PR-02 + Engine Debrief unlocked immediately
+    expect(screen.getByRole('status')).toHaveTextContent(/honest mirror/i);
+    expect(screen.getByTestId('self-review-engine-gate')).toHaveAttribute(
+      'data-engine-locked',
+      'false',
+    );
+    expect(screen.getByText('4. Nxe5 (+5)')).toBeInTheDocument();
+  });
+
+  it('sets completedBeforeEngine=false when learner reveals Engine Debrief early and supports UK parity', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    const onNotify = vi.fn();
+
+    render(
+      <ScorecardViewShell
+        t={COPY.uk}
+        lang="uk"
+        gameId={SAMPLE_GAME.gameId}
+        tab="review"
+        api={api}
+        onToggleLang={vi.fn()}
+        onPlayAgain={vi.fn()}
+        onMissingGame={vi.fn()}
+        onPulseSaved={vi.fn()}
+        onNotify={onNotify}
+      />,
+    );
+
+    const panel = await screen.findByRole('tabpanel', {
+      name: /щоденник самостійного післяматчевого аналізу/i,
+    });
+    expect(panel).toHaveAttribute('data-engine-locked', 'true');
+
+    // Reveal engine debrief BEFORE saving notes
+    await user.click(screen.getByRole('button', { name: /відкрити розбір рушія зараз/i }));
+    expect(screen.getByTestId('self-review-engine-gate')).toHaveAttribute(
+      'data-engine-locked',
+      'false',
+    );
+    expect(screen.getByText('4. Nxe5 (+5)')).toBeInTheDocument();
+    expect(onNotify).toHaveBeenCalledWith(COPY.uk.toasts.engineDebriefUnlockedEarly, 'warning');
+
+    // Now type 205 words and save -> completedBeforeEngine MUST be false
+    const longNotes = Array.from({ length: 205 }, (_, i) => `хід${i}`).join(' ');
+    const notesBox = screen.getByLabelText(/самостійні нотатки до партії/i);
+    await user.click(notesBox);
+    await user.paste(longNotes);
+    expect(screen.getByTestId('self-review-word-counter')).toHaveTextContent('205/200 слів');
+
+    await user.click(screen.getByRole('button', { name: /зберегти самоаналіз/i }));
+
+    await waitFor(() => {
+      expect(api.saveGame).toHaveBeenCalledTimes(1);
+    });
+    const savePayload = (api.saveGame as ReturnType<typeof vi.fn>).mock
+      .calls[0][0] as GameCreateRequest;
+    expect(savePayload.selfReview?.completedBeforeEngine).toBe(false);
+    expect(savePayload.selfReview?.wordCount).toBe(205);
   });
 });

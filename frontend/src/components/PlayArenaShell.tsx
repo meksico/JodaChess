@@ -39,6 +39,7 @@ import {
   type EtudeId,
   type RapidLevel,
   type RapidTimeControl,
+  type ScorecardTab,
   type SparringLevel,
 } from '../shared/routes';
 import type {
@@ -82,6 +83,7 @@ interface PlayArenaShellProps {
     scores5d: Scores5D,
     debriefNotes: readonly DebriefNote[],
     customToast?: { message: string; tone?: ToastTone },
+    initialTab?: ScorecardTab,
   ) => void;
   onNavigate: (next: AppRoute) => void;
   onToggleLang: () => void;
@@ -1258,10 +1260,20 @@ export function PlayArenaShell({
         : undefined;
 
       if (onGameSaved) {
-        onGameSaved(saved.gameId, computed.scores5d, debriefNotes, customToast);
+        onGameSaved(
+          saved.gameId,
+          computed.scores5d,
+          debriefNotes,
+          customToast,
+          isRapid ? 'review' : undefined,
+        );
       } else {
         onNotify(customToast?.message ?? t.toasts.gameSaved, customToast?.tone ?? 'success');
-        onNavigate({ name: 'scorecard', gameId: saved.gameId });
+        onNavigate(
+          isRapid
+            ? { name: 'scorecard', gameId: saved.gameId, tab: 'review' }
+            : { name: 'scorecard', gameId: saved.gameId },
+        );
       }
     } catch {
       if (mountedRef.current) {

@@ -28,6 +28,21 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
       canonicalUrl: '/scorecard/game-42',
     });
 
+    expect(parseRoute('/scorecard/game-42', '?tab=review')).toEqual({
+      route: { name: 'scorecard', gameId: 'game-42', tab: 'review' },
+      canonicalUrl: '/scorecard/game-42?tab=review',
+    });
+
+    expect(parseRoute('/scorecard/game-42', '?tab=radar')).toEqual({
+      route: { name: 'scorecard', gameId: 'game-42', tab: 'radar' },
+      canonicalUrl: '/scorecard/game-42?tab=radar',
+    });
+
+    expect(parseRoute('/scorecard/game-42', '?tab=invalid&mode=etude&phase=phase_2')).toEqual({
+      route: { name: 'scorecard', gameId: 'game-42' },
+      canonicalUrl: '/scorecard/game-42',
+    });
+
     expect(parseRoute('/admin/feedback', '?filter=confusing')).toEqual({
       route: { name: 'admin', filter: 'confusing' },
       canonicalUrl: '/admin/feedback?filter=confusing',

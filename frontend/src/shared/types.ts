@@ -152,6 +152,15 @@ export interface GameSessionResponse {
   issuedAt: string;
 }
 
+export interface SelfReviewPayload {
+  unassistedNotes: string;
+  turningPoints: string[];
+  move12Imbalances: string[];
+  wordCount: number;
+  variationCount: number;
+  completedBeforeEngine: boolean;
+}
+
 export interface GameCreateRequest {
   gameId?: string | null;
   mode: GameMode;
@@ -166,6 +175,7 @@ export interface GameCreateRequest {
   voidDisconnect?: boolean;
   pgn: string;
   scores5d: Scores5D;
+  selfReview?: SelfReviewPayload | null;
   highlightMove: string;
   turningPoint: string;
   durationSec?: number | null;
@@ -189,8 +199,10 @@ export interface GameSummary {
   movesCount?: number;
   resignedAtMove?: number | null;
   minClockRemainingSec?: number | null;
+  voidDisconnect?: boolean;
   pgn?: string;
   scores5d: Scores5D;
+  selfReview?: SelfReviewPayload | null;
   highlightMove: string;
   turningPoint: string;
   savedAt?: string;

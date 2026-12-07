@@ -1,6 +1,7 @@
 import type { BlunderReason } from '../domain/calibrator';
 import type { TradeOutcome } from '../domain/chessTypes';
 import { CURATED_ETUDES, type EtudeFeedbackKey } from '../domain/etudes';
+import type { PresetTurningPointKey, SilmanImbalanceKey } from '../domain/selfReview';
 import type {
   BadgeFamilyFilter,
   BadgeRankFilter,
@@ -157,6 +158,52 @@ export interface CopyDictionary {
   scorecardFocusLbl: string;
   scorecardDebriefTitle: string;
   scorecardSparringBadge: (level: number) => string;
+  selfReview: {
+    tablistAria: string;
+    tabRadar: string;
+    tabReview: string;
+    panelAria: string;
+    heading: string;
+    subtitle: string;
+    lockActiveBadge: string;
+    lockActiveHint: string;
+    lockBypassedBadge: string;
+    lockBypassedHint: string;
+    savedVerifiedBadge: string;
+    savedAfterEngineBadge: string;
+    savedDraftBadge: string;
+    wordCounter: (count: number, target: number) => string;
+    variationCounter: (count: number, target: number) => string;
+    strk08ReadyPill: string;
+    strk08NeededPill: string;
+    notesLabel: string;
+    notesPlaceholder: string;
+    variationsLabel: string;
+    variationsPlaceholder: string;
+    turningPointsLabel: string;
+    turningPointsPresetsAria: string;
+    turningPointsPlaceholder: string;
+    addTurningPointBtn: string;
+    removeTurningPointAria: (tag: string) => string;
+    presetTurningPoints: Record<PresetTurningPointKey, string>;
+    imbalancesLabel: string;
+    imbalanceLabels: Record<SilmanImbalanceKey, string>;
+    saveBtn: string;
+    savingBtn: string;
+    editBtn: string;
+    cancelEditBtn: string;
+    revealEngineBeforeSaveBtn: string;
+    openRadarBtn: string;
+    openReviewCtaBtn: string;
+    viewSavedReviewCtaBtn: string;
+    engineDebriefTitle: string;
+    engineLockedTitle: string;
+    engineLockedHint: string;
+    engineUnlockedTitle: string;
+    savedSummaryMeta: (words: number, variations: number) => string;
+    savedNotesEmpty: string;
+    noDebriefNotes: string;
+  };
   viewScorecardBtn: string;
   playAgainBtn: string;
   bestMoveLbl: string;
@@ -545,6 +592,11 @@ export interface CopyDictionary {
     rapidSavedQualified: (tc: RapidTimeControl, moves: number) => string;
     rapidSavedUnqualified: (tc: RapidTimeControl, moves: number) => string;
     rapidRewindDisabled: string;
+    selfReviewSavedQualified: string;
+    selfReviewSavedDraft: string;
+    selfReviewSavedAfterEngine: string;
+    selfReviewSaveError: string;
+    engineDebriefUnlockedEarly: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -751,6 +803,72 @@ export const COPY: Record<Lang, CopyDictionary> = {
     scorecardFocusLbl: 'Next focus',
     scorecardDebriefTitle: 'Debrief Coach Recap',
     scorecardSparringBadge: (level) => `Street Sparring · Lv${level}`,
+    selfReview: {
+      tablistAria: 'Scorecard views',
+      tabRadar: '5D Radar',
+      tabReview: 'Self-Review',
+      panelAria: 'Unassisted post-game self-review journal',
+      heading: 'Unassisted Self-Review Journal',
+      subtitle:
+        'Record your own turning points and candidate lines before checking the engine (STRK-08).',
+      lockActiveBadge: 'Engine Locked · Unassisted',
+      lockActiveHint:
+        'Write >=200 words OR >=3 variation lines before engine reveal to qualify for STRK-08 & ACH-PR-02.',
+      lockBypassedBadge: 'Engine Revealed Early',
+      lockBypassedHint:
+        'Notes saved after revealing engine lines still save to your journal, but do not credit STRK-08 or ACH-PR-02.',
+      savedVerifiedBadge: 'STRK-08 Verified',
+      savedAfterEngineBadge: 'Saved After Engine',
+      savedDraftBadge: 'Draft Saved',
+      wordCounter: (count, target) => `${count}/${target} words`,
+      variationCounter: (count, target) => `${count}/${target} lines`,
+      strk08ReadyPill: 'STRK-08 Ready · ACH-PR-02',
+      strk08NeededPill: 'Need 200+ words OR 3+ lines',
+      notesLabel: 'Unassisted game notes',
+      notesPlaceholder:
+        'Where did your plan succeed or drift? What threats did you miss without engine help?',
+      variationsLabel: 'Candidate variation lines (1 per line)',
+      variationsPlaceholder:
+        '12. Nd5 Nxd5 13. exd5\n15. Bxf6 gxf6 16. Qh5\n19. Re1+ Kf8 20. Qh6+',
+      turningPointsLabel: 'Turning-point tags',
+      turningPointsPresetsAria: 'Quick turning-point presets',
+      turningPointsPlaceholder: 'e.g. 14. Nxd5 or missed fork',
+      addTurningPointBtn: 'Add',
+      removeTurningPointAria: (tag) => `Remove turning-point tag ${tag}`,
+      presetTurningPoints: {
+        opening_deviation: 'Opening deviation',
+        missed_tactic: 'Missed tactic',
+        critical_blunder: 'Critical blunder',
+        endgame_transition: 'Endgame transition',
+        time_trouble: 'Time trouble',
+      },
+      imbalancesLabel: 'Move-12 imbalances (optional)',
+      imbalanceLabels: {
+        minor_pieces: 'Minor pieces',
+        pawn_structure: 'Pawn structure',
+        space: 'Space',
+        material: 'Material',
+        files_squares: 'Files & squares',
+        development: 'Development',
+        initiative: 'Initiative',
+      },
+      saveBtn: 'Save Self-Review & Unlock Engine',
+      savingBtn: 'Saving self-review…',
+      editBtn: 'Edit Notes',
+      cancelEditBtn: 'Cancel',
+      revealEngineBeforeSaveBtn: 'Reveal Engine Debrief First',
+      openRadarBtn: 'Open 5D Radar',
+      openReviewCtaBtn: 'Write Self-Review →',
+      viewSavedReviewCtaBtn: 'View Self-Review →',
+      engineDebriefTitle: 'Engine Debrief Comparison',
+      engineLockedTitle: 'Engine Debrief Locked',
+      engineLockedHint:
+        'Save your unassisted notes first to earn STRK-08 & ACH-PR-02, then compare against Stockfish.',
+      engineUnlockedTitle: 'Engine Debrief Unlocked',
+      savedSummaryMeta: (words, variations) => `${words} words · ${variations} variation lines`,
+      savedNotesEmpty: 'No free-form prose recorded (variation lines & tags saved).',
+      noDebriefNotes: 'No move-by-move debrief notes recorded for this game.',
+    },
     viewScorecardBtn: '5D Scorecard →',
     playAgainBtn: 'Play Again',
     bestMoveLbl: 'Best Move',
@@ -1423,6 +1541,15 @@ export const COPY: Record<Lang, CopyDictionary> = {
       rapidSavedUnqualified: (tc, moves) =>
         `Rapid ${tc} saved (${moves} moves · <30 moves or early resign for STRK-07).`,
       rapidRewindDisabled: 'Rewind is disabled in live Rapid Training mode.',
+      selfReviewSavedQualified:
+        'Unassisted self-review saved (STRK-08 qualified)! Engine Debrief unlocked.',
+      selfReviewSavedDraft:
+        'Self-review saved! Add >=200 words or >=3 variation lines before engine for STRK-08.',
+      selfReviewSavedAfterEngine:
+        'Journal notes saved (post-engine reveal — does not count for STRK-08).',
+      selfReviewSaveError: 'Could not save self-review — please retry.',
+      engineDebriefUnlockedEarly:
+        'Engine Debrief unlocked early — notes saved now will not count for STRK-08.',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -1632,6 +1759,72 @@ export const COPY: Record<Lang, CopyDictionary> = {
     scorecardFocusLbl: 'Фокус росту',
     scorecardDebriefTitle: 'Післяматчевий розбір тренера',
     scorecardSparringBadge: (level) => `Вуличний спаринг · Lv${level}`,
+    selfReview: {
+      tablistAria: 'Вкладки 5D-картки',
+      tabRadar: '5D-радар',
+      tabReview: 'Самоаналіз',
+      panelAria: 'Щоденник самостійного післяматчевого аналізу',
+      heading: 'Самостійний післяматчевий аналіз',
+      subtitle:
+        'Запишіть власні ключові моменти та варіанти до відкриття рушія (STRK-08).',
+      lockActiveBadge: 'Рушій заблоковано · Без підказок',
+      lockActiveHint:
+        'Напишіть >=200 слів АБО >=3 варіанти до відкриття рушія для зарахування STRK-08 і ACH-PR-02.',
+      lockBypassedBadge: 'Рушій відкрито заздалегідь',
+      lockBypassedHint:
+        'Нотатки після відкриття рушія збережуться в щоденнику, але не зарахуються для STRK-08 та ACH-PR-02.',
+      savedVerifiedBadge: 'STRK-08 підтверджено',
+      savedAfterEngineBadge: 'Збережено після рушія',
+      savedDraftBadge: 'Чернетку збережено',
+      wordCounter: (count, target) => `${count}/${target} слів`,
+      variationCounter: (count, target) => `${count}/${target} варіантів`,
+      strk08ReadyPill: 'STRK-08 готово · ACH-PR-02',
+      strk08NeededPill: 'Потрібно 200+ слів АБО 3+ варіанти',
+      notesLabel: 'Самостійні нотатки до партії',
+      notesPlaceholder:
+        'Де ваш план спрацював або збився? Які загрози ви помітили без допомоги рушія?',
+      variationsLabel: 'Варіанти-кандидати (по 1 в рядку)',
+      variationsPlaceholder:
+        '12. Nd5 Nxd5 13. exd5\n15. Bxf6 gxf6 16. Qh5\n19. Re1+ Kf8 20. Qh6+',
+      turningPointsLabel: 'Теги ключових моментів',
+      turningPointsPresetsAria: 'Швидкі шаблони ключових моментів',
+      turningPointsPlaceholder: 'напр. 14. Nxd5 або пропущена вилка',
+      addTurningPointBtn: 'Додати',
+      removeTurningPointAria: (tag) => `Видалити тег ключового моменту ${tag}`,
+      presetTurningPoints: {
+        opening_deviation: 'Відхилення в дебюті',
+        missed_tactic: 'Пропущена тактика',
+        critical_blunder: 'Критичний позіх',
+        endgame_transition: 'Перехід в ендшпіль',
+        time_trouble: 'Цейтнот',
+      },
+      imbalancesLabel: 'Дисбаланси на 12-му ході (необовʼязково)',
+      imbalanceLabels: {
+        minor_pieces: 'Легкі фігури',
+        pawn_structure: 'Пішакова структура',
+        space: 'Простір',
+        material: 'Матеріал',
+        files_squares: 'Лінії та поля',
+        development: 'Розвиток',
+        initiative: 'Ініціатива',
+      },
+      saveBtn: 'Зберегти самоаналіз і відкрити рушій',
+      savingBtn: 'Збереження самоаналізу…',
+      editBtn: 'Редагувати нотатки',
+      cancelEditBtn: 'Скасувати',
+      revealEngineBeforeSaveBtn: 'Відкрити розбір рушія зараз',
+      openRadarBtn: 'Відкрити 5D-радар',
+      openReviewCtaBtn: 'Написати самоаналіз →',
+      viewSavedReviewCtaBtn: 'Переглянути самоаналіз →',
+      engineDebriefTitle: 'Порівняння з розбором рушія',
+      engineLockedTitle: 'Розбір рушія заблоковано',
+      engineLockedHint:
+        'Спочатку збережіть самостійний аналіз для STRK-08 та ACH-PR-02, а потім порівняйте зі Stockfish.',
+      engineUnlockedTitle: 'Розбір рушія розблоковано',
+      savedSummaryMeta: (words, variations) => `${words} слів · ${variations} варіантів`,
+      savedNotesEmpty: 'Текстових нотаток немає (збережено варіанти та теги).',
+      noDebriefNotes: 'Покрокових коментарів розбору для цієї партії немає.',
+    },
     viewScorecardBtn: '5D-картка →',
     playAgainBtn: 'Зіграти ще',
     bestMoveLbl: 'Найкращий хід',
@@ -2305,6 +2498,15 @@ export const COPY: Record<Lang, CopyDictionary> = {
       rapidSavedUnqualified: (tc, moves) =>
         `Рапід ${tc} збережено (${moves} ходів · <30 ходів або рання здача для STRK-07).`,
       rapidRewindDisabled: 'Скасування ходу вимкнено в живому Рапід-тренуванні.',
+      selfReviewSavedQualified:
+        'Самостійний аналіз збережено (STRK-08 зараховано)! Розбір рушія відкрито.',
+      selfReviewSavedDraft:
+        'Самоаналіз збережено! Додайте >=200 слів або >=3 варіанти до рушія для STRK-08.',
+      selfReviewSavedAfterEngine:
+        'Нотатки збережено (після відкриття рушія — без заліку STRK-08).',
+      selfReviewSaveError: 'Не вдалося зберегти самоаналіз — спробуйте ще раз.',
+      engineDebriefUnlockedEarly:
+        'Розбір рушія відкрито заздалегідь — нотатки тепер не зарахуються для STRK-08.',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

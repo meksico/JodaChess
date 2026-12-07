@@ -31,6 +31,7 @@ import {
   type AppRoute,
   type EtudeId,
   type RouteNoticeKey,
+  type ScorecardTab,
 } from './shared/routes';
 import {
   DEFAULT_VISUAL_AIDS,
@@ -452,6 +453,7 @@ export function App({
       scores5d: Scores5D,
       debriefNotes: readonly DebriefNote[],
       customToast?: { message: string; tone?: ToastTone },
+      initialTab?: ScorecardTab,
     ) => {
       setLastSavedGameId(gameId);
       setUser((prev) => ({ ...prev, latestScores5d: scores5d }));
@@ -459,7 +461,11 @@ export function App({
         setDebriefNotesByGameId((prev) => ({ ...prev, [gameId]: debriefNotes }));
       }
       showToast(customToast?.message ?? COPY[lang].toasts.gameSaved, customToast?.tone ?? 'success');
-      navigate({ name: 'scorecard', gameId });
+      navigate(
+        initialTab
+          ? { name: 'scorecard', gameId, tab: initialTab }
+          : { name: 'scorecard', gameId },
+      );
     },
     [lang, navigate, showToast],
   );
@@ -520,13 +526,20 @@ export function App({
           t={t}
           lang={lang}
           gameId={route.gameId}
+          tab={route.tab}
           api={api}
           debriefNotes={debriefNotesByGameId[route.gameId] ?? []}
+          onChangeTab={(nextTab) =>
+            navigate({ name: 'scorecard', gameId: route.gameId, tab: nextTab })
+          }
           onToggleLang={handleToggleLang}
           onPlayAgain={() => navigate(DEFAULT_PLAY_ROUTE)}
           onMissingGame={handleMissingGame}
           onPulseSaved={handlePulseSaved}
           onPulseError={handlePulseError}
+          onBadgesUnlocked={handleBadgesUnlocked}
+          onRefreshGamification={() => void refreshGamificationSummary()}
+          onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
         />
       ) : route.name === 'roadmap' ? (
         <RoadmapView

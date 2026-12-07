@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.3] - 2026-12-07
+
+### Added
+- Added view-scoped `?tab=review|radar` deep-link routing on `/scorecard/:gameId` in `frontend/src/shared/routes.ts` and registered `scorecard-view__self-review` (plus accessible form field anchors) in `frontend/src/shared/anchors.ts` (`#53`, `REQ-UX-009`).
+- Implemented pure self-review domain helpers (`frontend/src/domain/selfReview.ts`) enforcing `STRK-08` (`completedBeforeEngine` AND `>= 200` words OR `>= 3` candidate variation lines) with deduplicated turning-point tags and Silman Move-12 imbalance keys (`#53`, `REQ-REVIEW-001`).
+- Built bilingual (`EN`/`UK`) `SelfReviewPanel.tsx` and tabbed `ScorecardViewShell.tsx` locked prior to Engine Debrief reveal (`completedBeforeEngine=true`), featuring live word & variation line counters, preset + custom turning-point tag chips, optional Move-12 imbalance pills, early-reveal anti-gaming downgrade (`completedBeforeEngine=false`), in-place `POST /api/games` attachment without duplicating the game record, `ACH-PR-02` badge unlock toast, automatic Engine Debrief unlock after save, and direct `?tab=review` entry from finished Rapid Training games (`#53`, `REQ-REVIEW-001`, `REQ-UX-009`).
+- Added backend zero-duplication post-game attachment regression test (`backend/tests/test_api_endpoints.py`), Vitest suites (`selfReview.test.ts`, expanded `ScorecardViewShell.test.tsx`, `routes.test.ts`, `anchors.test.ts`), and full-stack + 9-viewport Playwright E2E audit (`frontend/e2e/scorecard-pulse.spec.ts`), completing Feature `#51` (`13/13 SP`) and Epic `#47` (`21/21 SP`) (`#53`).
+
 ## [0.3.2] - 2026-12-06
 
 ### Added

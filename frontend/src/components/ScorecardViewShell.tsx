@@ -4,41 +4,72 @@ import {
   findStrongestAndFocusDimensions,
   type ScorecardDimensionKey,
 } from '../domain/scorecard5d';
+import { isPersistedSelfReviewQualified } from '../domain/selfReview';
 import type { ApiPort } from '../ports/apiPort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
-import type { DebriefNote, GameSummary, Lang, PulseRating } from '../shared/types';
+import type { ScorecardTab } from '../shared/routes';
+import type {
+  DebriefNote,
+  GameSummary,
+  Lang,
+  NewlyUnlockedBadge,
+  PulseRating,
+  SelfReviewPayload,
+  ToastTone,
+} from '../shared/types';
 import { RadarChart5D } from './RadarChart5D';
+import { SelfReviewPanel } from './SelfReviewPanel';
 
 interface ScorecardViewShellProps {
   t: CopyDictionary;
   lang: Lang;
   gameId: string;
+  tab?: ScorecardTab;
   api: ApiPort;
   debriefNotes?: readonly DebriefNote[];
+  onChangeTab?: (tab: ScorecardTab) => void;
   onToggleLang: () => void;
   onPlayAgain: () => void;
   onMissingGame: () => void;
   onPulseSaved: () => void;
   onPulseError?: () => void;
+  onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
+  onRefreshGamification?: () => void;
+  onNotify?: (message: string, tone?: ToastTone) => void;
 }
 
 export function ScorecardViewShell({
   t,
   lang,
   gameId,
+  tab,
   api,
   debriefNotes = [],
+  onChangeTab,
   onToggleLang,
   onPlayAgain,
   onMissingGame,
   onPulseSaved,
   onPulseError,
+  onBadgesUnlocked,
+  onRefreshGamification,
+  onNotify,
 }: ScorecardViewShellProps) {
   const [summary, setSummary] = useState<GameSummary | null>(null);
+  const [localTab, setLocalTab] = useState<ScorecardTab>(tab ?? 'radar');
   const [pulseRating, setPulseRating] = useState<PulseRating>('just_right');
   const [pulseNote, setPulseNote] = useState('');
   const [isSubmittingPulse, setIsSubmittingPulse] = useState(false);
+  const [isSavingSelfReview, setIsSavingSelfReview] = useState(false);
+
+  const activeTab: ScorecardTab = onChangeTab ? (tab ?? 'radar') : localTab;
+
+  useEffect(() => {
+    if (tab !== undefined) {
+      setLocalTab(tab);
+    }
+  }, [tab]);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +89,14 @@ export function ScorecardViewShell({
     };
   }, [api, gameId, onMissingGame]);
 
+  const handleSelectTab = (nextTab: ScorecardTab) => {
+    if (onChangeTab) {
+      onChangeTab(nextTab);
+    } else {
+      setLocalTab(nextTab);
+    }
+  };
+
   const dims: Array<{ key: ScorecardDimensionKey; label: string; value: number }> = summary
     ? [
         { key: 'material', label: t.dimLabels.material, value: summary.scores5d.material },
@@ -74,6 +113,7 @@ export function ScorecardViewShell({
 
   const overallScore = summary ? computeOverallScore(summary.scores5d) : null;
   const highlights = summary ? findStrongestAndFocusDimensions(summary.scores5d) : null;
+  const selfReviewQualified = isPersistedSelfReviewQualified(summary?.selfReview);
 
   const scenarioBadge = summary
     ? summary.mode === 'etude' && summary.etudeId
@@ -82,6 +122,64 @@ export function ScorecardViewShell({
         ? t.rapid.scorecardRapidBadge(summary.timeControl ?? '15+10', summary.level)
         : t.scorecardSparringBadge(summary.level)
     : null;
+
+  const handleSaveSelfReview = async (payload: SelfReviewPayload): Promise<boolean> => {
+    if (!summary || isSavingSelfReview) {
+      return false;
+    }
+    setIsSavingSelfReview(true);
+    try {
+      const saved = await api.saveGame({
+        gameId: summary.gameId,
+        mode: summary.mode,
+        moduleId: summary.moduleId ?? null,
+        etudeId: summary.etudeId,
+        level: summary.level,
+        timeControl: summary.timeControl ?? null,
+        result: summary.result ?? null,
+        movesCount: summary.movesCount ?? 0,
+        resignedAtMove: summary.resignedAtMove ?? null,
+        minClockRemainingSec: summary.minClockRemainingSec ?? null,
+        voidDisconnect: summary.voidDisconnect ?? false,
+        pgn: summary.pgn ?? '',
+        scores5d: summary.scores5d,
+        selfReview: payload,
+        highlightMove: summary.highlightMove,
+        turningPoint: summary.turningPoint,
+      });
+
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              selfReview: payload,
+              savedAt: saved.savedAt,
+            }
+          : prev,
+      );
+
+      if (saved.newlyUnlockedBadges && saved.newlyUnlockedBadges.length > 0) {
+        onBadgesUnlocked?.(saved.newlyUnlockedBadges);
+      } else {
+        onRefreshGamification?.();
+        const serverQualified =
+          saved.streakDelta?.selfReviewValid ?? isPersistedSelfReviewQualified(payload);
+        if (serverQualified) {
+          onNotify?.(t.toasts.selfReviewSavedQualified, 'success');
+        } else if (!payload.completedBeforeEngine) {
+          onNotify?.(t.toasts.selfReviewSavedAfterEngine, 'info');
+        } else {
+          onNotify?.(t.toasts.selfReviewSavedDraft, 'info');
+        }
+      }
+      return true;
+    } catch {
+      onNotify?.(t.toasts.selfReviewSaveError, 'error');
+      return false;
+    } finally {
+      setIsSavingSelfReview(false);
+    }
+  };
 
   const handleSubmitPulse = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -110,11 +208,7 @@ export function ScorecardViewShell({
       className="h-dvh w-full overflow-hidden bg-slate-900 p-2 sm:p-3"
     >
       <div className="mx-auto grid h-full min-h-0 max-w-5xl grid-cols-1 gap-2 min-[520px]:grid-cols-[1.32fr_0.68fr] sm:gap-3">
-        <section
-          id={ANCHORS.scorecardViewRadar}
-          aria-label={t.scorecardTitle}
-          className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-xl border border-slate-700/70 bg-slate-800 p-2.5 sm:p-3"
-        >
+        <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto rounded-xl border border-slate-700/70 bg-slate-800 p-2.5 sm:p-3">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <h1 className="m-0 text-xs font-bold text-slate-50 sm:text-sm">
@@ -154,12 +248,71 @@ export function ScorecardViewShell({
             </div>
           </div>
 
+          {/* View-scoped Scorecard Tablist (?tab=radar | ?tab=review) */}
+          <div
+            role="tablist"
+            aria-label={t.selfReview.tablistAria}
+            className="flex flex-wrap items-center gap-1.5 border-b border-slate-700/70 pb-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'radar'}
+              aria-controls={ANCHORS.scorecardViewRadar}
+              onClick={() => handleSelectTab('radar')}
+              className={`min-h-8 rounded-lg border px-2.5 text-[11px] font-bold ${
+                activeTab === 'radar'
+                  ? 'border-sky-400 bg-sky-600 text-white'
+                  : 'border-slate-600 bg-slate-900/70 text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              {t.selfReview.tabRadar}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'review'}
+              aria-controls={ANCHORS.scorecardViewSelfReview}
+              onClick={() => handleSelectTab('review')}
+              className={`flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold ${
+                activeTab === 'review'
+                  ? 'border-emerald-400 bg-emerald-600 text-white'
+                  : 'border-slate-600 bg-slate-900/70 text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              <span>{t.selfReview.tabReview}</span>
+              {selfReviewQualified && (
+                <span
+                  aria-hidden="true"
+                  className="rounded bg-emerald-400/25 px-1 text-[9px] font-extrabold text-emerald-100"
+                >
+                  ✓
+                </span>
+              )}
+            </button>
+          </div>
+
           {!summary ? (
             <div className="flex flex-1 items-center justify-center text-xs text-slate-400">
               {t.scorecardLoading}
             </div>
+          ) : activeTab === 'review' ? (
+            <SelfReviewPanel
+              t={t}
+              summary={summary}
+              debriefNotes={debriefNotes}
+              isSaving={isSavingSelfReview}
+              onSaveReview={handleSaveSelfReview}
+              onOpenRadar={() => handleSelectTab('radar')}
+              onNotify={onNotify}
+            />
           ) : (
-            <>
+            <section
+              id={ANCHORS.scorecardViewRadar}
+              role="tabpanel"
+              aria-label={t.scorecardTitle}
+              className="flex min-w-0 flex-col gap-2"
+            >
               <div className="grid grid-cols-[112px_1fr] items-center gap-2 sm:grid-cols-[132px_1fr] sm:gap-3">
                 <RadarChart5D scores={summary.scores5d} t={t} />
 
@@ -242,9 +395,29 @@ export function ScorecardViewShell({
                   </ul>
                 </div>
               )}
-            </>
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2.5 py-1.5 text-[11px]">
+                <span className="min-w-0 flex-1 text-slate-300">
+                  {summary.selfReview
+                    ? t.selfReview.savedSummaryMeta(
+                        summary.selfReview.wordCount,
+                        summary.selfReview.variationCount,
+                      )
+                    : t.selfReview.subtitle}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('review')}
+                  className="min-h-8 shrink-0 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2.5 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25"
+                >
+                  {summary.selfReview
+                    ? t.selfReview.viewSavedReviewCtaBtn
+                    : t.selfReview.openReviewCtaBtn}
+                </button>
+              </div>
+            </section>
           )}
-        </section>
+        </div>
 
         <section
           id={ANCHORS.scorecardViewPulse}

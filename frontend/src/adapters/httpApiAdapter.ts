@@ -501,34 +501,38 @@ export class HttpApiAdapter implements ApiPort {
   }
 
   async saveGame(payload: GameCreateRequest): Promise<GameCreateResponse> {
-    try {
-      const response = await this.authorizedFetch('/api/games', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      if (response.ok) {
-        const created = (await response.json()) as GameCreateResponse;
-        this.localGames.set(created.gameId, {
-          gameId: created.gameId,
-          mode: payload.mode,
-          moduleId: payload.moduleId ?? null,
-          etudeId: payload.etudeId,
-          level: payload.level,
-          timeControl: payload.timeControl ?? null,
-          result: payload.result ?? null,
-          movesCount: payload.movesCount ?? 0,
-          resignedAtMove: payload.resignedAtMove ?? null,
-          minClockRemainingSec: payload.minClockRemainingSec ?? null,
-          pgn: payload.pgn,
-          scores5d: payload.scores5d,
-          highlightMove: payload.highlightMove,
-          turningPoint: payload.turningPoint,
-          savedAt: created.savedAt,
+    if (payload.gameId !== 'demo-game') {
+      try {
+        const response = await this.authorizedFetch('/api/games', {
+          method: 'POST',
+          body: JSON.stringify(payload),
         });
-        return created;
+        if (response.ok) {
+          const created = (await response.json()) as GameCreateResponse;
+          this.localGames.set(created.gameId, {
+            gameId: created.gameId,
+            mode: payload.mode,
+            moduleId: payload.moduleId ?? null,
+            etudeId: payload.etudeId,
+            level: payload.level,
+            timeControl: payload.timeControl ?? null,
+            result: payload.result ?? null,
+            movesCount: payload.movesCount ?? 0,
+            resignedAtMove: payload.resignedAtMove ?? null,
+            minClockRemainingSec: payload.minClockRemainingSec ?? null,
+            voidDisconnect: payload.voidDisconnect ?? false,
+            pgn: payload.pgn,
+            scores5d: payload.scores5d,
+            selfReview: payload.selfReview ?? null,
+            highlightMove: payload.highlightMove,
+            turningPoint: payload.turningPoint,
+            savedAt: created.savedAt,
+          });
+          return created;
+        }
+      } catch {
+        // Offline preview fallback below
       }
-    } catch {
-      // Offline preview fallback below
     }
 
     const fallbackHex = Array.from({ length: 12 }, () =>
@@ -547,8 +551,10 @@ export class HttpApiAdapter implements ApiPort {
       movesCount: payload.movesCount ?? 0,
       resignedAtMove: payload.resignedAtMove ?? null,
       minClockRemainingSec: payload.minClockRemainingSec ?? null,
+      voidDisconnect: payload.voidDisconnect ?? false,
       pgn: payload.pgn,
       scores5d: payload.scores5d,
+      selfReview: payload.selfReview ?? null,
       highlightMove: payload.highlightMove,
       turningPoint: payload.turningPoint,
       savedAt,
@@ -558,7 +564,7 @@ export class HttpApiAdapter implements ApiPort {
 
   async getGame(gameId: string): Promise<GameSummary | null> {
     if (gameId === 'demo-game') {
-      return DEMO_GAME;
+      return this.localGames.get('demo-game') ?? DEMO_GAME;
     }
     try {
       const response = await this.authorizedFetch(`/api/games/${encodeURIComponent(gameId)}`);

@@ -6,6 +6,7 @@ export type EtudeId = 'etude-1' | 'etude-2' | 'etude-3' | 'etude-4' | 'etude-5';
 export type AdminFilter = 'all' | 'confusing' | 'pulse';
 export type PhaseId = 'phase_1' | 'phase_2' | 'phase_3' | 'phase_4' | 'phase_5' | 'phase_6';
 export type LearnTab = 'lesson' | 'practice';
+export type ScorecardTab = 'radar' | 'review';
 export type BadgeFamilyFilter =
   | 'ALL'
   | 'PHASE_GATE'
@@ -25,7 +26,7 @@ export type AppRoute =
       settings?: 'open';
     }
   | { name: 'play'; mode: 'etude'; id: EtudeId; settings?: 'open' }
-  | { name: 'scorecard'; gameId: string }
+  | { name: 'scorecard'; gameId: string; tab?: ScorecardTab }
   | { name: 'admin'; filter: AdminFilter; fromDate?: string; limit?: number }
   | { name: 'roadmap'; phase: PhaseId; settings?: 'open' }
   | { name: 'learn'; moduleId: string; tab: LearnTab }
@@ -106,6 +107,7 @@ export const DEFAULT_ROADMAP_ROUTE: AppRoute = {
 
 const VALID_ADMIN_FILTERS: readonly AdminFilter[] = ['all', 'confusing', 'pulse'] as const;
 const VALID_LEARN_TABS: readonly LearnTab[] = ['lesson', 'practice'] as const;
+const VALID_SCORECARD_TABS: readonly ScorecardTab[] = ['radar', 'review'] as const;
 export const BADGE_FAMILY_FILTERS: readonly BadgeFamilyFilter[] = [
   'ALL',
   'PHASE_GATE',
@@ -193,6 +195,13 @@ function parseLearnTab(value: string | null): LearnTab {
   return 'lesson';
 }
 
+function parseScorecardTab(value: string | null): ScorecardTab | undefined {
+  if (value !== null && (VALID_SCORECARD_TABS as readonly string[]).includes(value)) {
+    return value as ScorecardTab;
+  }
+  return undefined;
+}
+
 function parseBadgeFamilyFilter(value: string | null): BadgeFamilyFilter {
   if (value !== null && (BADGE_FAMILY_FILTERS as readonly string[]).includes(value)) {
     return value as BadgeFamilyFilter;
@@ -265,8 +274,15 @@ export function buildRouteUrl(route: AppRoute): string {
       }
       return `${ROUTE_PATHS.play}?${params.toString()}`;
     }
-    case 'scorecard':
-      return `${ROUTE_PATHS.scorecardBase}/${encodeURIComponent(route.gameId)}`;
+    case 'scorecard': {
+      const base = `${ROUTE_PATHS.scorecardBase}/${encodeURIComponent(route.gameId)}`;
+      if (route.tab === 'review' || route.tab === 'radar') {
+        const params = new URLSearchParams();
+        params.set(QUERY_KEYS.tab, route.tab);
+        return `${base}?${params.toString()}`;
+      }
+      return base;
+    }
     case 'admin': {
       const params = new URLSearchParams();
       params.set(QUERY_KEYS.filter, route.filter);
@@ -404,7 +420,12 @@ export function parseRoute(
         canonicalUrl: buildRouteUrl(DEFAULT_PLAY_ROUTE),
       };
     }
-    const route: AppRoute = { name: 'scorecard', gameId: decodedSegment };
+    const parsedTab = parseScorecardTab(params.get(QUERY_KEYS.tab));
+    const route: AppRoute = {
+      name: 'scorecard',
+      gameId: decodedSegment,
+      ...(parsedTab ? { tab: parsedTab } : {}),
+    };
     return { route, canonicalUrl: buildRouteUrl(route) };
   }
 

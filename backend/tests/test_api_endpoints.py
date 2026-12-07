@@ -641,3 +641,92 @@ def test_admin_feedback_http_pagination_date_bounds_validation_and_rbac() -> Non
         headers=admin,
     )
     assert mismatch.status_code == 422
+
+
+def test_post_game_self_review_attachment_avoids_duplication_and_unlocks_ach_pr_02() -> None:
+    """Attaching selfReview to an existing game updates in-place and unlocks ACH-PR-02."""
+    client = _build_client(admin_emails=frozenset({"admin@jodachess.local"}))
+    player = {"Authorization": "Bearer dev:reviewer@jodachess.local"}
+    admin = {"Authorization": "Bearer dev:admin@jodachess.local"}
+
+    # 1. Save initial Rapid game without selfReview
+    session_res = client.post(
+        "/api/games/session",
+        headers=player,
+        json={"mode": "rapid_training", "timeControl": "15+10", "level": 4},
+    )
+    assert session_res.status_code == 201
+    game_id = session_res.json()["gameId"]
+
+    base_payload: dict[str, object] = {
+        "gameId": game_id,
+        "mode": "rapid_training",
+        "level": 4,
+        "timeControl": "15+10",
+        "result": "win",
+        "movesCount": 32,
+        "minClockRemainingSec": 240,
+        "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6",
+        "scores5d": {
+            "material": 88,
+            "tactics": 82,
+            "calculation": 76,
+            "kingSafety": 85,
+            "tempo": 78,
+        },
+        "highlightMove": "12. Nd5 (+3)",
+        "turningPoint": "18. Qh5 (+180 cp)",
+    }
+
+    first_res = client.post("/api/games", headers=player, json=base_payload)
+    assert first_res.status_code == 201
+    assert "ACH-PR-02" not in {
+        b["badgeId"] for b in first_res.json()["newlyUnlockedBadges"]
+    }
+    assert len(client.get("/api/games", headers=player).json()) == 1
+    assert client.get("/api/admin/feedback", headers=admin).json()["kpis"]["totalGames"] == 1
+
+    # 2. Attach unassisted self-review (3 variations, completedBeforeEngine=True)
+    attach_payload = {
+        **base_payload,
+        "selfReview": {
+            "unassistedNotes": "Analyzed the d5 outpost and queenside tension before engine.",
+            "turningPoints": ["12. Nd5", "18. Qh5"],
+            "move12Imbalances": ["pawn_structure", "minor_pieces"],
+            "wordCount": 9,
+            "variationCount": 3,
+            "completedBeforeEngine": True,
+        },
+    }
+    attach_res = client.post("/api/games", headers=player, json=attach_payload)
+    assert attach_res.status_code == 201
+    attach_body = attach_res.json()
+    assert attach_body["gameId"] == game_id
+    assert attach_body["streakDelta"]["selfReviewValid"] is True
+    assert "ACH-PR-02" in {b["badgeId"] for b in attach_body["newlyUnlockedBadges"]}
+
+    # Verify zero game duplication in list_games and admin counters
+    games_list = client.get("/api/games", headers=player).json()
+    assert len(games_list) == 1
+    assert games_list[0]["gameId"] == game_id
+    assert client.get("/api/admin/feedback", headers=admin).json()["kpis"]["totalGames"] == 1
+
+    # Verify GET /api/games/{gameId} persists selfReview across reload
+    reloaded = client.get(f"/api/games/{game_id}", headers=player)
+    assert reloaded.status_code == 200
+    assert reloaded.json()["selfReview"] == {
+        "unassistedNotes": "Analyzed the d5 outpost and queenside tension before engine.",
+        "turningPoints": ["12. Nd5", "18. Qh5"],
+        "move12Imbalances": ["pawn_structure", "minor_pieces"],
+        "wordCount": 9,
+        "variationCount": 3,
+        "completedBeforeEngine": True,
+    }
+
+    # 3. Editing saved selfReview does NOT double-credit validSelfReviewsCount or re-unlock
+    edit_res = client.post("/api/games", headers=player, json=attach_payload)
+    assert edit_res.status_code == 201
+    assert edit_res.json()["newlyUnlockedBadges"] == []
+    summary_res = client.get("/api/gamification/summary", headers=player)
+    assert summary_res.status_code == 200
+    assert summary_res.json()["streak"]["validSelfReviewsCount"] == 1
