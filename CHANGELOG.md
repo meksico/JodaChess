@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.6] - 2026-12-07
+
+### Added
+- Upgraded `backend/src/jodachess/domain/progression_gate.py` (`evaluate_exit_gate`) to evaluate multi-round `consecutive_clears` trials across ordered session attempts with instant reset-on-failure while preserving `best_streak` and single-attempt `mg_1_4_6` parity (`#59`, `REQ-ENDG-003`).
+- Implemented the `EG-3.3.6` 6-round zero-hint Lucena & Philidor Streak HUD (`Streak X/6 · 0 hints`, `Lucena X/3 · Philidor Y/3`), strict zero-hint/zero-rewind/zero-visual-aid enforcement, instant reset-on-failure banner + Mistake Vault recording + `Restart Trial (0/6)` flow, `EG-3.4.6` 15-minute mixed clock + `Boss Mix` (`8 Diag · 4 Spar`) HUD, Phase 4 unlock celebration, and Roadmap streak/hybrid badges across `HybridPracticeRunner.tsx`, `MiniGameArena.tsx`, `RoadmapView.tsx`, `endgameJudge.ts`, and `i18n.ts` (`#59`, `REQ-ENDG-003`, `REQ-UX-009`).
+- Added full-stack backend gate & badge tests in `backend/tests/test_curriculum_api.py` verifying `EG-3.2.6` -> `ACH-PH-03`, `EG-3.3.6` 6-round streak -> `ACH-PH-05`, and `EG-3.4.6` -> `phase_4` + `im_4_1_1` unlock, plus expanded Vitest coverage (`endgameJudge.test.ts`, `HybridPracticeRunner.test.tsx`) (`#59`, `REQ-ENDG-003`, `REQ-GAM-003`).
+- Added 9-viewport Playwright E2E suite `frontend/e2e/phase3-endgames.spec.ts` verifying Lesson -> Practice -> Draw-Hold -> Streak Gate -> Mistake Vault & Back/Forward history with zero overflow across all 9 viewports (`#59`, `REQ-UX-009`).
+
 ## [0.3.5] - 2026-12-07
 
 ### Added

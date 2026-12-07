@@ -1000,16 +1000,19 @@ export function MiniGameArena({
           </button>
 
           <div className="flex shrink-0 items-center gap-1">
-            {isPlaying && undoStack.length > 0 && (
-              <button
-                type="button"
-                onClick={handleRewind}
-                className="min-h-[26px] rounded-md border border-amber-400/60 bg-amber-500/15 px-2 text-[10px] font-bold text-amber-100 hover:bg-amber-500/25"
-              >
-                {c.sandboxRewindBtn}
-              </button>
-            )}
-            {isPlaying && mod.hintsEnabled && (
+            {isPlaying &&
+              undoStack.length > 0 &&
+              !mod.isDiagnosticMix &&
+              mod.exitGate.maxHintsAllowed !== 0 && (
+                <button
+                  type="button"
+                  onClick={handleRewind}
+                  className="min-h-[26px] rounded-md border border-amber-400/60 bg-amber-500/15 px-2 text-[10px] font-bold text-amber-100 hover:bg-amber-500/25"
+                >
+                  {c.sandboxRewindBtn}
+                </button>
+              )}
+            {isPlaying && mod.hintsEnabled && mod.exitGate.maxHintsAllowed !== 0 && (
               <button
                 type="button"
                 disabled={botThinking}

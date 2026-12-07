@@ -472,11 +472,28 @@ export function RoadmapView({
                     <span className="rounded bg-slate-800 px-1.5 py-0.5 font-semibold text-slate-200">
                       {c.modeLabels[inspectedModule.module.primaryMode]}
                     </span>
+                    {(inspectedModule.module.secondaryModes ?? []).map((secMode) => (
+                      <span
+                        key={secMode}
+                        className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-semibold text-emerald-200"
+                      >
+                        {c.modeLabels[secMode]}
+                      </span>
+                    ))}
                     {inspectedModule.module.isDiagnosticMix && (
                       <span className="rounded bg-rose-500/20 px-1.5 py-0.5 font-bold text-rose-200">
                         {c.diagnosticNoHintsBadge}
                       </span>
                     )}
+                    {inspectedModule.module.exitGate.ruleType === 'consecutive_clears' &&
+                      inspectedModule.module.exitGate.consecutiveClears && (
+                        <span className="rounded bg-indigo-500/25 px-1.5 py-0.5 font-bold text-indigo-100">
+                          {c.sandboxStreakBadge(
+                            inspectedModule.progress.currentStreak,
+                            inspectedModule.module.exitGate.consecutiveClears,
+                          )}
+                        </span>
+                      )}
                     <span>{c.formatGateRule(inspectedModule.module.exitGate)}</span>
                     <span>
                       {c.rubricSummary(

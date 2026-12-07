@@ -392,6 +392,23 @@ export interface CopyDictionary {
     endgameHybridResultTitleRetry: string;
     endgameHybridSummaryLine: (solved: number, total: number, accuracyPct: number) => string;
     endgameHybridSessionSavedToast: (score: number, stars: number, passed: boolean) => string;
+    endgameStreakHudBadge: (current: number, required: number) => string;
+    endgameStreakBreakdown: (
+      lucenaCleared: number,
+      lucenaTotal: number,
+      philidorCleared: number,
+      philidorTotal: number,
+    ) => string;
+    endgameStreakZeroHintBanner: string;
+    endgameStreakBrokenBanner: (brokenAt: number, required: number) => string;
+    endgameStreakRestartBtn: (required: number) => string;
+    endgameBossMixBadge: (
+      puzzleDone: number,
+      puzzleTotal: number,
+      sparringDone: number,
+      sparringTotal: number,
+    ) => string;
+    endgamePhase4UnlockedBanner: string;
     puzzleBoardAria: string;
     puzzleArenaAria: string;
     puzzleProgressBadge: (current: number, total: number) => string;
@@ -587,6 +604,8 @@ export interface CopyDictionary {
     puzzleSessionLockedPreview: string;
     puzzleSessionError: string;
     puzzleRestarted: string;
+    endgameStreakReset: (brokenAt: number, required: number) => string;
+    endgamePhase4Unlocked: (score: number, stars: number) => string;
     vaultGraduated: string;
     vaultProgressSaved: (streak: number, target: number) => string;
     vaultRetryNeeded: string;
@@ -1296,6 +1315,17 @@ export const COPY: Record<Lang, CopyDictionary> = {
         passed
           ? `Endgame session mastered: ${score}/100 (${stars}★)!`
           : `Endgame session recorded: ${score}/100 (${stars}★).`,
+      endgameStreakHudBadge: (current, required) => `Streak ${current}/${required} · 0 hints`,
+      endgameStreakBreakdown: (lucenaCleared, lucenaTotal, philidorCleared, philidorTotal) =>
+        `Lucena ${lucenaCleared}/${lucenaTotal} · Philidor ${philidorCleared}/${philidorTotal}`,
+      endgameStreakZeroHintBanner:
+        'Zero-hint streak trial: win 3 Lucena + draw 3 Philidor consecutively. Any miss resets streak to 0.',
+      endgameStreakBrokenBanner: (brokenAt, required) =>
+        `Streak broken at ${brokenAt}/${required} — reset to 0/${required}! Restart from Round 1.`,
+      endgameStreakRestartBtn: (required) => `Restart Trial (0/${required})`,
+      endgameBossMixBadge: (puzzleDone, puzzleTotal, sparringDone, sparringTotal) =>
+        `Boss Mix: ${puzzleDone}/${puzzleTotal} Diag · ${sparringDone}/${sparringTotal} Spar`,
+      endgamePhase4UnlockedBanner: 'Phase 4 (Imbalances) Unlocked!',
       puzzleBoardAria: 'Phase 2 tactical puzzle chessboard',
       puzzleArenaAria: 'Phase 2 Steps Method puzzle runner',
       puzzleProgressBadge: (current, total) => `Puzzle ${current}/${total}`,
@@ -1557,6 +1587,10 @@ export const COPY: Record<Lang, CopyDictionary> = {
         'Preview set scored locally — unlock prior roadmap modules to record official mastery.',
       puzzleSessionError: 'Could not submit puzzle session — retry to save progress.',
       puzzleRestarted: 'Puzzle set restarted from item 1.',
+      endgameStreakReset: (brokenAt, required) =>
+        `Streak reset to 0/${required} after missing round ${brokenAt + 1}.`,
+      endgamePhase4Unlocked: (score, stars) =>
+        `Phase 3 Boss mastered (${score}/100, ${stars}★) — Phase 4 (Imbalances) unlocked!`,
       vaultGraduated: 'Graduated from Mistake Vault (2/2 clean solves)!',
       vaultProgressSaved: (streak, target) =>
         `Clean solve recorded! Graduation streak ${streak}/${target}.`,
@@ -2281,6 +2315,17 @@ export const COPY: Record<Lang, CopyDictionary> = {
         passed
           ? `Ендшпільний модуль опановано: ${score}/100 (${stars}★)!`
           : `Ендшпільну сесію збережено: ${score}/100 (${stars}★).`,
+      endgameStreakHudBadge: (current, required) => `Серія ${current}/${required} · 0 підказок`,
+      endgameStreakBreakdown: (lucenaCleared, lucenaTotal, philidorCleared, philidorTotal) =>
+        `Луцена ${lucenaCleared}/${lucenaTotal} · Філідор ${philidorCleared}/${philidorTotal}`,
+      endgameStreakZeroHintBanner:
+        'Серійний іспит без підказок: 3 перемоги Луцени + 3 нічиї Філідора поспіль. Помилка скидає серію на 0.',
+      endgameStreakBrokenBanner: (brokenAt, required) =>
+        `Серію перервано на ${brokenAt}/${required} — скинуто до 0/${required}! Почніть з Раунду 1.`,
+      endgameStreakRestartBtn: (required) => `Почати серію заново (0/${required})`,
+      endgameBossMixBadge: (puzzleDone, puzzleTotal, sparringDone, sparringTotal) =>
+        `Іспит: ${puzzleDone}/${puzzleTotal} діaгн. · ${sparringDone}/${sparringTotal} спар.`,
+      endgamePhase4UnlockedBanner: 'Етап 4 (Дисбаланси) відкрито!',
       puzzleBoardAria: 'Шахова дошка тактичної задачі Етапу 2',
       puzzleArenaAria: 'Тренажер задач Методу Кроків (Етап 2)',
       puzzleProgressBadge: (current, total) => `Задача ${current}/${total}`,
@@ -2543,6 +2588,10 @@ export const COPY: Record<Lang, CopyDictionary> = {
         'Перегляд оцінено локально — відкрийте попередні модулі для офіційного заліку.',
       puzzleSessionError: 'Не вдалося зберегти сесію задач — спробуйте ще раз.',
       puzzleRestarted: 'Набір задач розпочато спочатку.',
+      endgameStreakReset: (brokenAt, required) =>
+        `Серію скинуто до 0/${required} після помилки в раунді ${brokenAt + 1}.`,
+      endgamePhase4Unlocked: (score, stars) =>
+        `Боса Етапу 3 пройдено (${score}/100, ${stars}★) — Етап 4 (Дисбаланси) відкрито!`,
       vaultGraduated: 'Задачу випущено зі Сховища помилок (2/2 чистих розвʼязання)!',
       vaultProgressSaved: (streak, target) =>
         `Чистий розвʼязок збережено! Серія закріплення ${streak}/${target}.`,

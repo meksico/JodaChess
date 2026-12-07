@@ -13,6 +13,8 @@ import {
   estimateEndgameMaterialEvalCp,
   extractPlayerEvalCp,
   formatEvalPawns,
+  isBossMixedModule,
+  isStrictStreakTrialModule,
   summarizeHybridSession,
   type RandomizedEndgameSetup,
 } from '../domain/endgameJudge';
@@ -220,6 +222,20 @@ export function HybridPracticeRunner({
   const [sessionResult, setSessionResult] = useState<CurriculumSessionResponse | null>(null);
   const [lockedPreview, setLockedPreview] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<boolean>(false);
+  const [streakBrokenAt, setStreakBrokenAt] = useState<number | null>(null);
+
+  const isStrictStreakTrial = useMemo(() => isStrictStreakTrialModule(mod), [mod]);
+  const requiredStreak =
+    mod.exitGate.ruleType === 'consecutive_clears'
+      ? (mod.exitGate.consecutiveClears ?? null)
+      : null;
+  const isBossMixed = useMemo(() => isBossMixedModule(mod, exercises), [mod, exercises]);
+  const isZeroHintGate =
+    !mod.hintsEnabled ||
+    mod.exitGate.maxHintsAllowed === 0 ||
+    isStrictStreakTrial ||
+    mod.isDiagnosticMix;
+  const allowSandboxRewind = !isStrictStreakTrial && !mod.isDiagnosticMix;
 
   const sessionStartedAtRef = useRef<number>(Date.now());
   const itemStartedAtRef = useRef<number>(Date.now());
@@ -251,6 +267,8 @@ export function HybridPracticeRunner({
   exercisesRef.current = exercises;
   const modRef = useRef(mod);
   modRef.current = mod;
+  const recordsRef = useRef(records);
+  recordsRef.current = records;
   const lastInitKeyRef = useRef<string>(`${mod.moduleId}::${exerciseSignature}`);
 
   const playSound = useCallback((effect: 'move' | 'capture' | 'blunder' | 'win') => {
@@ -321,6 +339,7 @@ export function HybridPracticeRunner({
     setSessionResult(null);
     setLockedPreview(false);
     setSubmitError(false);
+    setStreakBrokenAt(null);
   }, [mod.moduleId, exerciseSignature, randomizationSeed]);
 
   const activeExercise = exercises[currentIndex] ?? null;
@@ -348,6 +367,77 @@ export function HybridPracticeRunner({
     [mistakeVaultExerciseIds],
   );
 
+  const submitFinishedSession = useCallback(
+    async (
+      attemptsToSend: readonly CurriculumExerciseAttempt[],
+      options?: { silentNonBadgeToast?: boolean },
+    ) => {
+      const sessionId = activeSessionIdRef.current;
+      const durationSec = Math.max(
+        1,
+        Math.round((Date.now() - sessionStartedAtRef.current) / 1000),
+      );
+      const totalHints = attemptsToSend.reduce((sum, item) => sum + item.hintsUsed, 0);
+      const payload: CurriculumSessionCreateRequest = {
+        sessionId,
+        moduleId: mod.moduleId,
+        durationSec,
+        hintsUsed: totalHints,
+        completedLesson: true,
+        attempts: [...attemptsToSend],
+      };
+
+      setSubmitting(true);
+      setSubmitError(false);
+      setLockedPreview(false);
+
+      try {
+        const res = await api.submitCurriculumSession(payload);
+        setSessionResult(res);
+        onProgressUpdatedRef.current(res.progress);
+        if (
+          res.newlyUnlockedBadges &&
+          res.newlyUnlockedBadges.length > 0 &&
+          onBadgesUnlockedRef.current
+        ) {
+          onBadgesUnlockedRef.current(res.newlyUnlockedBadges);
+        } else {
+          onRefreshGamificationRef.current?.();
+          if (!options?.silentNonBadgeToast) {
+            if (res.unlockedPhaseIds.includes('phase_4')) {
+              onNotifyRef.current(
+                tRef.current.toasts.endgamePhase4Unlocked(res.score100, res.stars),
+                'success',
+              );
+            } else {
+              onNotifyRef.current(
+                tRef.current.curriculum.endgameHybridSessionSavedToast(
+                  res.score100,
+                  res.stars,
+                  res.passedGate,
+                ),
+                res.passedGate ? 'success' : 'warning',
+              );
+            }
+          }
+        }
+      } catch (err: unknown) {
+        if (err instanceof CurriculumGateLockedError) {
+          setLockedPreview(true);
+          if (!options?.silentNonBadgeToast) {
+            onNotifyRef.current(tRef.current.toasts.puzzleSessionLockedPreview, 'warning');
+          }
+        } else {
+          setSubmitError(true);
+          onNotifyRef.current(tRef.current.toasts.puzzleSessionError, 'error');
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [api, mod.moduleId],
+  );
+
   // Record finished sandbox drill attempt once per index
   useEffect(() => {
     if (!isSandboxStep || !activeSandbox || activeSandbox.outcome.status === 'playing') {
@@ -373,18 +463,48 @@ export function HybridPracticeRunner({
     };
 
     playSound(won ? 'win' : 'blunder');
-    setRecords((prev) =>
-      prev.map((rec, idx) =>
-        idx === currentIndex
-          ? {
-              ...rec,
-              status: timedOut ? 'timed_out' : won ? 'solved' : 'failed',
-              attempt,
-            }
-          : rec,
-      ),
+    const priorRecords = recordsRef.current;
+    const nextRecords = priorRecords.map((rec, idx) =>
+      idx === currentIndex
+        ? {
+            ...rec,
+            status: (timedOut ? 'timed_out' : won ? 'solved' : 'failed') as HybridItemStatus,
+            attempt,
+          }
+        : rec,
     );
-  }, [activeSandbox, currentIndex, isSandboxStep, playSound]);
+    setRecords(nextRecords);
+
+    // Strict zero-hint streak trial (e.g., EG-3.3.6): immediately reset streak to 0 on any failed round
+    // and submit the partial run so backend resets currentStreak=0 and records the miss in Mistake Vault.
+    if (isStrictStreakTrial && !won) {
+      const brokenAt = priorRecords
+        .slice(0, currentIndex)
+        .filter((rec) => rec.status === 'solved').length;
+      setStreakBrokenAt(brokenAt);
+      const target = requiredStreak ?? exercisesRef.current.length;
+      onNotifyRef.current(tRef.current.toasts.endgameStreakReset(brokenAt, target), 'warning');
+      const sessionId = activeSessionIdRef.current;
+      if (submittedSessionIdRef.current !== sessionId) {
+        submittedSessionIdRef.current = sessionId;
+        const partialAttempts = nextRecords
+          .slice(0, currentIndex + 1)
+          .map((rec) => rec.attempt)
+          .filter((item): item is CurriculumExerciseAttempt => item !== null);
+        if (partialAttempts.length > 0) {
+          void submitFinishedSession(partialAttempts, { silentNonBadgeToast: true });
+        }
+      }
+    }
+  }, [
+    activeSandbox,
+    currentIndex,
+    isSandboxStep,
+    isStrictStreakTrial,
+    playSound,
+    requiredStreak,
+    submitFinishedSession,
+  ]);
 
   // Shared module countdown + per-item puzzle timer
   useEffect(() => {
@@ -444,6 +564,10 @@ export function HybridPracticeRunner({
           }),
         );
         setCompleted(true);
+        if (isStrictStreakTrial) {
+          const solvedBefore = recordsRef.current.filter((rec) => rec.status === 'solved').length;
+          setStreakBrokenAt(solvedBefore);
+        }
         onNotifyRef.current(tRef.current.toasts.puzzleModuleTimedOut, 'warning');
         return;
       }
@@ -480,7 +604,16 @@ export function HybridPracticeRunner({
     return () => {
       window.clearInterval(timer);
     };
-  }, [completed, currentIndex, isCurrentResolved, isPuzzleStep, itemTimeLimitSec, moduleTimeLimitSec, playSound]);
+  }, [
+    completed,
+    currentIndex,
+    isCurrentResolved,
+    isPuzzleStep,
+    isStrictStreakTrial,
+    itemTimeLimitSec,
+    moduleTimeLimitSec,
+    playSound,
+  ]);
 
   // Execute opponent reply during live sparring steps (Stockfish Lv 6-8 + hold_draw eval)
   useEffect(() => {
@@ -610,63 +743,6 @@ export function HybridPracticeRunner({
     [finalizedAttempts, mod, moduleElapsedSec, moduleTimedOut],
   );
 
-  const submitFinishedSession = useCallback(
-    async (attemptsToSend: readonly CurriculumExerciseAttempt[]) => {
-      const sessionId = activeSessionIdRef.current;
-      const durationSec = Math.max(
-        1,
-        Math.round((Date.now() - sessionStartedAtRef.current) / 1000),
-      );
-      const totalHints = attemptsToSend.reduce((sum, item) => sum + item.hintsUsed, 0);
-      const payload: CurriculumSessionCreateRequest = {
-        sessionId,
-        moduleId: mod.moduleId,
-        durationSec,
-        hintsUsed: totalHints,
-        completedLesson: true,
-        attempts: [...attemptsToSend],
-      };
-
-      setSubmitting(true);
-      setSubmitError(false);
-      setLockedPreview(false);
-
-      try {
-        const res = await api.submitCurriculumSession(payload);
-        setSessionResult(res);
-        onProgressUpdatedRef.current(res.progress);
-        if (
-          res.newlyUnlockedBadges &&
-          res.newlyUnlockedBadges.length > 0 &&
-          onBadgesUnlockedRef.current
-        ) {
-          onBadgesUnlockedRef.current(res.newlyUnlockedBadges);
-        } else {
-          onRefreshGamificationRef.current?.();
-          onNotifyRef.current(
-            tRef.current.curriculum.endgameHybridSessionSavedToast(
-              res.score100,
-              res.stars,
-              res.passedGate,
-            ),
-            res.passedGate ? 'success' : 'warning',
-          );
-        }
-      } catch (err: unknown) {
-        if (err instanceof CurriculumGateLockedError) {
-          setLockedPreview(true);
-          onNotifyRef.current(tRef.current.toasts.puzzleSessionLockedPreview, 'warning');
-        } else {
-          setSubmitError(true);
-          onNotifyRef.current(tRef.current.toasts.puzzleSessionError, 'error');
-        }
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [api, mod.moduleId],
-  );
-
   // Auto-submit once per completed hybrid run (idempotent via sessionId)
   useEffect(() => {
     if (!completed || records.length === 0) {
@@ -761,7 +837,7 @@ export function HybridPracticeRunner({
   }, [activePuzzleItem, activeSandbox, isPuzzleStep, isSandboxStep, sandboxHintArrows]);
 
   const boardVisualAids: VisualAidsState = useMemo(() => {
-    if (isPuzzleStep && slot.puzzleSession?.isDiagnosticMix) {
+    if (mod.isDiagnosticMix || isStrictStreakTrial || (isPuzzleStep && slot.puzzleSession?.isDiagnosticMix)) {
       return {
         ...visualAids,
         halos: false,
@@ -773,7 +849,7 @@ export function HybridPracticeRunner({
       ...visualAids,
       arrows: true,
     };
-  }, [isPuzzleStep, slot.puzzleSession?.isDiagnosticMix, visualAids]);
+  }, [isPuzzleStep, isStrictStreakTrial, mod.isDiagnosticMix, slot.puzzleSession?.isDiagnosticMix, visualAids]);
 
   const handleTapSquare = (square: SquareCoord) => {
     if (completed || isCurrentResolved) {
@@ -1064,6 +1140,7 @@ export function HybridPracticeRunner({
     setSessionResult(null);
     setLockedPreview(false);
     setSubmitError(false);
+    setStreakBrokenAt(null);
     onNotify(t.toasts.puzzleRestarted, 'info');
   };
 
@@ -1123,6 +1200,73 @@ export function HybridPracticeRunner({
     : isSandboxStep
       ? c.endgameItemKindSparring
       : c.endgameItemKindPuzzle;
+
+  const {
+    liveStreakCount,
+    lucenaTotal,
+    lucenaCleared,
+    philidorTotal,
+    philidorCleared,
+    puzzleTotal,
+    puzzleDone,
+    sparringTotal,
+    sparringDone,
+  } = useMemo(() => {
+    let trailingStreak = 0;
+    let lTotal = 0;
+    let lCleared = 0;
+    let pTotal = 0;
+    let pCleared = 0;
+    let pzTotal = 0;
+    let pzDone = 0;
+    let spTotal = 0;
+    let spDone = 0;
+
+    for (const rec of records) {
+      if (rec.kind === 'puzzle') {
+        pzTotal += 1;
+        if (rec.status === 'solved' || rec.status === 'failed' || rec.status === 'timed_out') {
+          pzDone += 1;
+        }
+      } else {
+        spTotal += 1;
+        if (rec.status === 'solved' || rec.status === 'failed' || rec.status === 'timed_out') {
+          spDone += 1;
+        }
+        if (rec.isHoldDraw) {
+          pTotal += 1;
+          if (rec.status === 'solved') {
+            pCleared += 1;
+          }
+        } else {
+          lTotal += 1;
+          if (rec.status === 'solved') {
+            lCleared += 1;
+          }
+        }
+      }
+
+      if (rec.status === 'solved') {
+        trailingStreak += 1;
+      } else if (rec.status === 'failed' || rec.status === 'timed_out') {
+        trailingStreak = 0;
+      }
+    }
+
+    return {
+      liveStreakCount: streakBrokenAt !== null ? 0 : trailingStreak,
+      lucenaTotal: lTotal,
+      lucenaCleared: streakBrokenAt !== null ? 0 : lCleared,
+      philidorTotal: pTotal,
+      philidorCleared: streakBrokenAt !== null ? 0 : pCleared,
+      puzzleTotal: pzTotal,
+      puzzleDone: pzDone,
+      sparringTotal: spTotal,
+      sparringDone: spDone,
+    };
+  }, [records, streakBrokenAt]);
+
+  const phase4Unlocked = sessionResult?.unlockedPhaseIds.includes('phase_4') ?? false;
 
   return (
     <main
@@ -1303,6 +1447,54 @@ export function HybridPracticeRunner({
             aria-label={c.endgameArenaAria}
             className="flex flex-col gap-2"
           >
+            {/* EG-3.3.6 Multi-round Streak HUD & EG-3.4.6 Boss Mix HUD (#59) */}
+            {(requiredStreak !== null || isBossMixed) && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                {requiredStreak !== null && (
+                  <span
+                    data-streak-current={liveStreakCount}
+                    data-streak-target={requiredStreak}
+                    data-streak-broken={streakBrokenAt !== null ? 'true' : 'false'}
+                    className={`rounded border px-1.5 py-0.5 ${
+                      streakBrokenAt !== null
+                        ? 'border-rose-400/70 bg-rose-500/20 text-rose-100'
+                        : liveStreakCount >= requiredStreak
+                          ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-100'
+                          : 'border-indigo-400/60 bg-indigo-500/20 text-indigo-100'
+                    }`}
+                  >
+                    {isStrictStreakTrial
+                      ? c.endgameStreakHudBadge(liveStreakCount, requiredStreak)
+                      : c.sandboxStreakBadge(liveStreakCount, requiredStreak)}
+                  </span>
+                )}
+                {isStrictStreakTrial && lucenaTotal > 0 && philidorTotal > 0 && (
+                  <span className="rounded border border-slate-600 bg-slate-800 px-1.5 py-0.5 text-slate-200">
+                    {c.endgameStreakBreakdown(
+                      lucenaCleared,
+                      lucenaTotal,
+                      philidorCleared,
+                      philidorTotal,
+                    )}
+                  </span>
+                )}
+                {isBossMixed && (
+                  <span
+                    data-boss-mix="true"
+                    className="rounded border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 text-amber-100"
+                  >
+                    {c.endgameBossMixBadge(puzzleDone, puzzleTotal, sparringDone, sparringTotal)}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {isStrictStreakTrial && streakBrokenAt === null && !completed && (
+              <p className="rounded-md border border-indigo-400/40 bg-indigo-500/10 px-2 py-1 text-[10px] font-semibold text-indigo-100">
+                {c.endgameStreakZeroHintBanner}
+              </p>
+            )}
+
             {/* Unified hybrid sequence pill strip */}
             <div className="flex flex-wrap items-center gap-1">
               {records.map((rec, idx) => {
@@ -1528,13 +1720,15 @@ export function HybridPracticeRunner({
                       className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-rose-400/70 bg-rose-500/15 px-2 py-1 text-[10px] font-bold text-rose-100"
                     >
                       <span>{c.sandboxBlunderWarning(activeSandbox.lastMove.san)}</span>
-                      <button
-                        type="button"
-                        onClick={handleSandboxRewind}
-                        className="shrink-0 rounded border border-rose-300 bg-rose-500/30 px-2 py-0.5 text-[10px] font-extrabold text-rose-50 hover:bg-rose-500/45"
-                      >
-                        {c.sandboxRewindBtn}
-                      </button>
+                      {allowSandboxRewind && (
+                        <button
+                          type="button"
+                          onClick={handleSandboxRewind}
+                          className="shrink-0 rounded border border-rose-300 bg-rose-500/30 px-2 py-0.5 text-[10px] font-extrabold text-rose-50 hover:bg-rose-500/45"
+                        >
+                          {c.sandboxRewindBtn}
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -1548,22 +1742,37 @@ export function HybridPracticeRunner({
                     }`}
                   >
                     <span>
-                      {c.sandboxOutcomeReasons[activeSandbox.outcome.reason]}{' '}
-                      {activeSandbox.outcome.status === 'won'
-                        ? c.endgameItemClearedBanner
-                        : c.endgameItemMissedBanner}
+                      {isStrictStreakTrial &&
+                      activeSandbox.outcome.status !== 'won' &&
+                      streakBrokenAt !== null
+                        ? `${c.sandboxOutcomeReasons[activeSandbox.outcome.reason]} ${c.endgameStreakBrokenBanner(streakBrokenAt, requiredStreak ?? totalItems)}`
+                        : `${c.sandboxOutcomeReasons[activeSandbox.outcome.reason]} ${
+                            activeSandbox.outcome.status === 'won'
+                              ? c.endgameItemClearedBanner
+                              : c.endgameItemMissedBanner
+                          }`}
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleNextOrFinish}
-                      className={`min-h-[26px] shrink-0 rounded-md border px-2.5 py-0.5 text-[10px] font-extrabold ${
-                        activeSandbox.outcome.status === 'won'
-                          ? 'border-emerald-400 bg-emerald-500/25 text-emerald-50 hover:bg-emerald-500/40'
-                          : 'border-rose-300 bg-rose-500/25 text-rose-50 hover:bg-rose-500/40'
-                      }`}
-                    >
-                      {isLastItem ? c.endgameFinishSetBtn : c.endgameNextItemBtn}
-                    </button>
+                    {isStrictStreakTrial && activeSandbox.outcome.status !== 'won' ? (
+                      <button
+                        type="button"
+                        onClick={handleRestartSet}
+                        className="min-h-[26px] shrink-0 rounded-md border border-rose-300 bg-rose-500/25 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-50 hover:bg-rose-500/40"
+                      >
+                        {c.endgameStreakRestartBtn(requiredStreak ?? totalItems)}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleNextOrFinish}
+                        className={`min-h-[26px] shrink-0 rounded-md border px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          activeSandbox.outcome.status === 'won'
+                            ? 'border-emerald-400 bg-emerald-500/25 text-emerald-50 hover:bg-emerald-500/40'
+                            : 'border-rose-300 bg-rose-500/25 text-rose-50 hover:bg-rose-500/40'
+                        }`}
+                      >
+                        {isLastItem ? c.endgameFinishSetBtn : c.endgameNextItemBtn}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1611,6 +1820,16 @@ export function HybridPracticeRunner({
                 {sessionResult && (
                   <p className="mt-1 text-[10px] font-semibold text-emerald-200">
                     {sessionResult.gateReason}
+                  </p>
+                )}
+
+                {phase4Unlocked && (
+                  <p
+                    role="status"
+                    data-phase-unlocked="phase_4"
+                    className="mt-1 inline-block rounded-md border border-emerald-400/70 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-100"
+                  >
+                    {c.endgamePhase4UnlockedBanner}
                   </p>
                 )}
 
@@ -1721,7 +1940,7 @@ export function HybridPracticeRunner({
 
             {!completed && isSandboxStep && activeSandbox && activeSandbox.outcome.status === 'playing' && (
               <>
-                {undoStack.length > 0 && (
+                {allowSandboxRewind && undoStack.length > 0 && (
                   <button
                     type="button"
                     onClick={handleSandboxRewind}
@@ -1730,7 +1949,7 @@ export function HybridPracticeRunner({
                     {c.sandboxRewindBtn}
                   </button>
                 )}
-                {mod.hintsEnabled && (
+                {!isZeroHintGate && (
                   <button
                     type="button"
                     disabled={botThinking}

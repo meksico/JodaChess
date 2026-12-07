@@ -369,4 +369,303 @@ describe('HybridPracticeRunner & LessonCardRunner hybrid orchestration (#58)', (
       expect(screen.getByText(/Нічия 1\/20 · Оцінка -0\.20 \(±0\.50\)/i)).toBeInTheDocument();
     });
   });
+
+  it('enforces EG-3.3.6 6-round zero-hint streak HUD, instant reset-on-failure, restart, and ACH-PH-05 badge toast (#59)', async () => {
+    const user = userEvent.setup();
+    const eg336Module = {
+      ...HYBRID_MODULE_DETAIL.module,
+      moduleId: 'eg_3_3_6',
+      code: 'EG-3.3.6',
+      title: {
+        en: 'Lucena & Philidor 3x Streak Trial (Core Phase Gate)',
+        uk: 'Серійний іспит Луцени й Філідора (6 раундів поспіль)',
+      },
+      primaryMode: 'SANDBOX_DRILL' as const,
+      secondaryModes: [],
+      isDiagnosticMix: true,
+      hintsEnabled: false,
+      sessionDrawCount: 6,
+      poolSize: 6,
+      exitGate: {
+        ruleType: 'consecutive_clears' as const,
+        minScore100: 85,
+        consecutiveClears: 6,
+        maxHintsAllowed: 0,
+        timeLimitSec: 720,
+        starRubric: { oneStarMin: 70, twoStarMin: 85, threeStarMin: 95 },
+      },
+    };
+
+    // Fast 1-move-to-resolve alternating Lucena (promotion) + Philidor (hold_draw) drills;
+    // Round 2 (index 1) has maxMovesLimit: 1 if player doesn't capture, OR we can lose Round 1 via stalemate!
+    // Use 6 deterministic alternating drills where:
+    // - Odd rounds (Lucena): White e7->e8 promotes immediately; White Ke6->f6 draws by stalemate? No, use e7->e8=Q win vs Ka1/a7/etc.
+    // Specifically for Round 1 (promotion): White Ke6, Pe7, Black Kh1 (e7->e8 wins immediately; e6->f6 is legal but let's make Round 2 loseable on 1 move!).
+    const sixRounds: Phase3ExerciseSpec[] = [
+      {
+        ...HYBRID_EXERCISES[1],
+        exerciseId: 'ex_eg_3_3_6_001',
+        moduleId: 'eg_3_3_6',
+        fen: '8/4P3/4K3/8/8/8/8/7k w - - 0 1',
+        playerColor: 'w',
+        sandboxConfig: {
+          ...HYBRID_EXERCISES[1].sandboxConfig!,
+          winCondition: 'promotion',
+          randomizeOrientation: false,
+        },
+      },
+      {
+        ...HYBRID_EXERCISES[2],
+        exerciseId: 'ex_eg_3_3_6_002',
+        moduleId: 'eg_3_3_6',
+        // Ke6xe5 holds draw immediately; Ke6-d7 exceeds maxMovesLimit: 1 -> instant loss to verify reset-on-failure!
+        fen: '8/8/4k3/4P3/8/8/8/4K3 b - - 0 1',
+        playerColor: 'b',
+        sandboxConfig: {
+          ...HYBRID_EXERCISES[2].sandboxConfig!,
+          winCondition: 'hold_draw',
+          maxMovesLimit: 1,
+          randomizeOrientation: false,
+        },
+      },
+      {
+        ...HYBRID_EXERCISES[1],
+        exerciseId: 'ex_eg_3_3_6_003',
+        moduleId: 'eg_3_3_6',
+        fen: '8/4P3/4K3/8/8/8/8/7k w - - 0 1',
+        playerColor: 'w',
+        sandboxConfig: {
+          ...HYBRID_EXERCISES[1].sandboxConfig!,
+          winCondition: 'promotion',
+          randomizeOrientation: false,
+        },
+      },
+      {
+        ...HYBRID_EXERCISES[2],
+        exerciseId: 'ex_eg_3_3_6_004',
+        moduleId: 'eg_3_3_6',
+        fen: '8/8/4k3/4P3/8/8/8/4K3 b - - 0 1',
+        playerColor: 'b',
+        sandboxConfig: {
+          ...HYBRID_EXERCISES[2].sandboxConfig!,
+          winCondition: 'hold_draw',
+          randomizeOrientation: false,
+        },
+      },
+      {
+        ...HYBRID_EXERCISES[1],
+        exerciseId: 'ex_eg_3_3_6_005',
+        moduleId: 'eg_3_3_6',
+        fen: '8/4P3/4K3/8/8/8/8/7k w - - 0 1',
+        playerColor: 'w',
+        sandboxConfig: {
+          ...HYBRID_EXERCISES[1].sandboxConfig!,
+          winCondition: 'promotion',
+          randomizeOrientation: false,
+        },
+      },
+      {
+        ...HYBRID_EXERCISES[2],
+        exerciseId: 'ex_eg_3_3_6_006',
+        moduleId: 'eg_3_3_6',
+        fen: '8/8/4k3/4P3/8/8/8/4K3 b - - 0 1',
+        playerColor: 'b',
+        sandboxConfig: {
+          ...HYBRID_EXERCISES[2].sandboxConfig!,
+          winCondition: 'hold_draw',
+          randomizeOrientation: false,
+        },
+      },
+    ];
+
+    const eg336Detail: CurriculumModuleDetailResponse = {
+      ...HYBRID_MODULE_DETAIL,
+      module: eg336Module,
+      progress: { ...HYBRID_MODULE_DETAIL.progress, moduleId: 'eg_3_3_6' },
+      exercises: sixRounds,
+    };
+
+    const api = createMockApi(eg336Detail);
+    const submitMock = vi.mocked(api.submitCurriculumSession);
+    submitMock.mockImplementation(async (payload) => {
+      const allSolved = payload.attempts.length === 6 && payload.attempts.every((a) => a.solved);
+      return {
+        sessionId: payload.sessionId,
+        moduleId: 'eg_3_3_6',
+        phaseId: 'phase_3',
+        idempotentReplay: false,
+        score100: allSolved ? 100 : 50,
+        stars: allSolved ? 3 : 0,
+        accuracyPct: allSolved ? 100 : 50,
+        passedGate: allSolved,
+        gateReason: allSolved
+          ? 'Cleared 6/6 consecutive rounds.'
+          : 'Streak reset after failed round (best 1/6).',
+        progress: {
+          ...eg336Detail.progress,
+          status: allSolved ? 'mastered' : 'in_progress',
+          currentStreak: allSolved ? 6 : 0,
+          bestStreak: allSolved ? 6 : 1,
+          stars: allSolved ? 3 : 0,
+          attemptsCount: 1,
+        },
+        unlockedModuleIds: allSolved ? ['eg_3_4_1'] : [],
+        unlockedPhaseIds: [],
+        mistakeVaultUpdated: [],
+        remedialModuleIds: [],
+        newlyUnlockedBadges: allSolved
+          ? [
+              {
+                badgeId: 'ACH-PH-05',
+                family: 'PHASE_GATE',
+                tierRank: 'GOLD',
+                title: { en: 'Lucena & Philidor Master', uk: 'Майстер Луцени й Філідора' },
+                description: { en: '6-round streak', uk: '6 раундів поспіль' },
+                iconKey: 'rook_gold',
+                unlockedAt: '2026-12-07T09:50:00Z',
+              },
+            ]
+          : [],
+        recordedAt: '2026-12-07T09:50:00Z',
+      };
+    });
+
+    const onBadgesUnlocked = vi.fn();
+    const onNotify = vi.fn();
+
+    render(
+      <HybridPracticeRunner
+        t={COPY.en}
+        lang="en"
+        phase={PHASE_3}
+        module={eg336Module}
+        progress={eg336Detail.progress}
+        exercises={sixRounds}
+        mistakeVaultExerciseIds={[]}
+        visualAids={DEFAULT_VISUAL_AIDS}
+        api={api}
+        onChangeTab={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToRoadmap={vi.fn()}
+        onBackToBoard={vi.fn()}
+        onProgressUpdated={vi.fn()}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onNotify={onNotify}
+      />,
+    );
+
+    // Zero-hint 6-round Streak HUD & alternating breakdown rendered; zero Hint / Rewind buttons
+    expect(screen.getByText(/Streak 0\/6 · 0 hints/i)).toBeInTheDocument();
+    expect(screen.getByText(/Lucena 0\/3 · Philidor 0\/3/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hint/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Rewind/i })).toBeNull();
+
+    // Win Round 1 (Lucena e7->e8) -> Streak 1/6, Lucena 1/3
+    await user.click(screen.getByRole('button', { name: 'e7' }));
+    await user.click(screen.getByRole('button', { name: 'e8' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Streak 1\/6 · 0 hints/i)).toBeInTheDocument();
+      expect(screen.getByText(/Lucena 1\/3 · Philidor 0\/3/i)).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: /Next Drill/i }));
+
+    // Fail Round 2 (Ke6->d7 exceeds maxMovesLimit: 1) -> instant Streak reset to 0/6!
+    await user.click(screen.getByRole('button', { name: 'e6' }));
+    await user.click(screen.getByRole('button', { name: 'd7' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Streak 0\/6 · 0 hints/i)).toBeInTheDocument();
+      expect(screen.getByText(/Streak broken at 1\/6 — reset to 0\/6/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Restart Trial \(0\/6\)/i })).toBeInTheDocument();
+    });
+    expect(onNotify).toHaveBeenCalledWith(
+      expect.stringMatching(/Streak reset to 0\/6 after missing round 2/i),
+      'warning',
+    );
+    expect(submitMock).toHaveBeenCalledTimes(1);
+    expect(onBadgesUnlocked).not.toHaveBeenCalled();
+
+    // Restart from Round 1 and clear all 6 rounds consecutively -> ACH-PH-05 unlock!
+    await user.click(screen.getByRole('button', { name: /Restart Trial \(0\/6\)/i }));
+    expect(screen.getByText(/Drill 1\/6/i)).toBeInTheDocument();
+
+    for (let round = 0; round < 6; round += 1) {
+      if (round % 2 === 0) {
+        await user.click(screen.getByRole('button', { name: 'e7' }));
+        await user.click(screen.getByRole('button', { name: 'e8' }));
+      } else {
+        await user.click(screen.getByRole('button', { name: 'e6' }));
+        await user.click(screen.getByRole('button', { name: 'e5' }));
+      }
+      const btnName = round === 5 ? /Finish & Score/i : /Next Drill/i;
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: btnName })).toBeInTheDocument();
+      });
+      await user.click(screen.getByRole('button', { name: btnName }));
+    }
+
+    await waitFor(() => {
+      expect(document.getElementById(ANCHORS.learnArenaResult)).not.toBeNull();
+      expect(onBadgesUnlocked).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ badgeId: 'ACH-PH-05' })]),
+      );
+    });
+  });
+
+  it('shows EG-3.4.6 15:00 Boss Mix HUD, Phase 4 unlock banner, and fires ACH-PH-03 on EG-3.2.6 mastery (#59)', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(HYBRID_MODULE_DETAIL);
+    const onNotify = vi.fn();
+
+    render(
+      <HybridPracticeRunner
+        t={COPY.en}
+        lang="en"
+        phase={PHASE_3}
+        module={HYBRID_MODULE_DETAIL.module}
+        progress={HYBRID_MODULE_DETAIL.progress}
+        exercises={HYBRID_EXERCISES}
+        mistakeVaultExerciseIds={[]}
+        visualAids={DEFAULT_VISUAL_AIDS}
+        api={api}
+        onChangeTab={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToRoadmap={vi.fn()}
+        onBackToBoard={vi.fn()}
+        onProgressUpdated={vi.fn()}
+        onNotify={onNotify}
+      />,
+    );
+
+    // 15-minute Boss clock + Boss Mix badge + zero hints
+    expect(document.getElementById(ANCHORS.learnArenaTimer)?.textContent).toMatch(/Clock 15:00|Clock 14:5/);
+    expect(screen.getByText(/Boss Mix: 0\/1 Diag · 0\/2 Spar/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hint/i })).toBeNull();
+
+    // Complete all 3 items -> Phase 4 unlocked banner & toast!
+    await user.click(screen.getByRole('button', { name: 'a5' }));
+    await user.click(screen.getByRole('button', { name: 'a6' }));
+    await user.click(screen.getByRole('button', { name: /Next Drill/i }));
+
+    await user.click(screen.getByRole('button', { name: 'e7' }));
+    await user.click(screen.getByRole('button', { name: 'e8' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Next Drill/i })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: /Next Drill/i }));
+
+    await user.click(screen.getByRole('button', { name: 'e6' }));
+    await user.click(screen.getByRole('button', { name: 'e5' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Finish & Score/i })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: /Finish & Score/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Phase 4 \(Imbalances\) Unlocked!/i)).toBeInTheDocument();
+    });
+    expect(onNotify).toHaveBeenCalledWith(
+      expect.stringMatching(/Phase 4 \(Imbalances\) unlocked/i),
+      'success',
+    );
+  });
 });

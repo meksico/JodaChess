@@ -94,7 +94,16 @@ export type HybridGateReasonKey =
   | 'hints_exceeded'
   | 'time_exceeded'
   | 'accuracy_below_min'
-  | 'score_below_min';
+  | 'score_below_min'
+  | 'streak_incomplete';
+
+export interface StreakProgressSnapshot {
+  currentStreak: number;
+  bestStreak: number;
+  requiredStreak: number;
+  streakBroken: boolean;
+  reachedTarget: boolean;
+}
 
 export interface HybridSessionSummary {
   score100: number;
@@ -104,6 +113,9 @@ export interface HybridSessionSummary {
   totalCount: number;
   totalHintsUsed: number;
   totalMistakes: number;
+  currentStreak: number;
+  bestStreak: number;
+  requiredStreak: number | null;
   passedGate: boolean;
   gateReasonKey: HybridGateReasonKey;
   gateDetailValue?: number;
@@ -834,6 +846,64 @@ export function requiresHybridEndgameRunner(
   return exercises.some(isSandboxExercise);
 }
 
+/**
+ * Returns true for strict zero-hint multi-round streak trials such as `EG-3.3.6`
+ * (6 consecutive alternating Lucena wins + Philidor draws with instant reset-on-failure, #59).
+ */
+export function isStrictStreakTrialModule(module: ModuleSpec): boolean {
+  return (
+    module.exitGate.ruleType === 'consecutive_clears' &&
+    (module.exitGate.consecutiveClears ?? 0) >= 2 &&
+    (module.exitGate.maxHintsAllowed === 0 || !module.hintsEnabled)
+  );
+}
+
+/**
+ * Returns true for mixed diagnostic + live sparring boss gauntlets such as `EG-3.4.6`
+ * (8 unlabeled diagnostic puzzles + 4 live sparring drills under a 15-minute clock, #59).
+ */
+export function isBossMixedModule(
+  module: ModuleSpec,
+  exercises: readonly CurriculumExerciseItem[],
+): boolean {
+  return module.exitGate.ruleType === 'diagnostic_accuracy' && isHybridModuleExercises(exercises);
+}
+
+/**
+ * Computes consecutive clean-solve streak progress across ordered attempts,
+ * resetting `currentStreak` to `0` on any failed or timed-out round.
+ */
+export function computeStreakProgress(
+  attempts: readonly CurriculumExerciseAttempt[],
+  requiredStreak: number,
+  initialStreak = 0,
+): StreakProgressSnapshot {
+  const cleanTarget = Math.max(1, Math.round(requiredStreak));
+  let current = Math.max(0, Math.round(initialStreak));
+  let best = current;
+  let streakBroken = false;
+
+  for (const item of attempts) {
+    if (item.solved && !item.timedOut) {
+      current += 1;
+      if (current > best) {
+        best = current;
+      }
+    } else {
+      streakBroken = true;
+      current = 0;
+    }
+  }
+
+  return {
+    currentStreak: current,
+    bestStreak: best,
+    requiredStreak: cleanTarget,
+    streakBroken,
+    reachedTarget: current >= cleanTarget,
+  };
+}
+
 function scoreHybridAttempt(attempt: CurriculumExerciseAttempt): number {
   if (!attempt.solved || attempt.timedOut) {
     return 0;
@@ -902,6 +972,12 @@ export function summarizeHybridSession(
 
   const gate = module.exitGate;
   const maxHints = gate.maxHintsAllowed ?? (module.isDiagnosticMix ? 0 : null);
+  const requiredStreak =
+    gate.ruleType === 'consecutive_clears' ? (gate.consecutiveClears ?? 1) : null;
+  const streakSnapshot =
+    requiredStreak !== null
+      ? computeStreakProgress(attempts, requiredStreak, 0)
+      : { currentStreak: 0, bestStreak: 0, requiredStreak: 1, streakBroken: false, reachedTarget: false };
 
   let passedGate = true;
   let gateReasonKey: HybridGateReasonKey = 'passed';
@@ -922,6 +998,19 @@ export function summarizeHybridSession(
     gateReasonKey = 'time_exceeded';
     gateDetailValue = durationSec;
     gateRequiredValue = gate.timeLimitSec;
+  } else if (gate.ruleType === 'consecutive_clears' && requiredStreak !== null) {
+    const minScore = gate.minScore100 ?? gate.starRubric.oneStarMin;
+    if (!streakSnapshot.reachedTarget) {
+      passedGate = false;
+      gateReasonKey = 'streak_incomplete';
+      gateDetailValue = streakSnapshot.currentStreak;
+      gateRequiredValue = requiredStreak;
+    } else if (score100 < minScore) {
+      passedGate = false;
+      gateReasonKey = 'score_below_min';
+      gateDetailValue = score100;
+      gateRequiredValue = minScore;
+    }
   } else if (gate.ruleType === 'diagnostic_accuracy') {
     const minAcc = gate.minAccuracyPct ?? HYBRID_DEFAULT_MIN_ACCURACY_PCT;
     if (accuracyPct < minAcc) {
@@ -957,6 +1046,9 @@ export function summarizeHybridSession(
     totalCount,
     totalHintsUsed,
     totalMistakes,
+    currentStreak: requiredStreak !== null ? streakSnapshot.currentStreak : 0,
+    bestStreak: requiredStreak !== null ? streakSnapshot.bestStreak : 0,
+    requiredStreak,
     passedGate,
     gateReasonKey,
     gateDetailValue,

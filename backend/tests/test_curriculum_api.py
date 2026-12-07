@@ -796,3 +796,272 @@ def test_phase3_seeded_modules_endpoint_serves_bilingual_lessons_and_hybrid_exer
     assert len(boss_body["exercises"]) == 12
     assert sum(1 for ex in boss_body["exercises"] if ex["mode"] == "PUZZLE_DIAGNOSTIC") == 8
     assert sum(1 for ex in boss_body["exercises"] if ex["mode"] == "SANDBOX_DRILL") == 4
+
+
+def test_phase3_endgame_gates_ach_ph03_ach_ph05_and_phase4_unlock() -> None:
+    """Verify Story #59: EG-3.2.6 -> ACH-PH-03, EG-3.3.6 6-streak -> ACH-PH-05, EG-3.4.6 -> P4."""
+    storage = InMemoryStorageAdapter()
+    client = _make_app_client(storage, catalog_dir=None)
+    headers = {"Authorization": "Bearer dev:endgame-master@jodachess.org"}
+
+    # Seed user and unlock Phase 3 up to EG-3.2.6 (master st_2_4_6 + eg_3_1_1..eg_3_2_5)
+    uid = storage.upsert_user(
+        DevAuthAdapter().verify_token("dev:endgame-master@jodachess.org")
+    ).uid
+    storage.upsert_module_progress(
+        UserModuleProgress(
+            uid=uid,
+            module_id="st_2_4_6",
+            phase_id="phase_2",
+            status="mastered",
+            best_score_100=92,
+            stars=3,
+        )
+    )
+    catalog = StaticJsonCatalogAdapter().get_catalog()
+    p3_modules = catalog.modules_by_phase["phase_3"]
+    for mod in p3_modules:
+        if mod.module_id == "eg_3_2_6":
+            break
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mod.module_id,
+                phase_id="phase_3",
+                status="mastered",
+                best_score_100=95,
+                stars=3,
+            )
+        )
+
+    # 1. EG-3.2.6: Failing (< 80% accuracy) does NOT unlock ACH-PH-03 and records misses to Vault
+    eg_326_ids = [ex.exercise_id for ex in catalog.exercises_by_module["eg_3_2_6"]]
+    assert len(eg_326_ids) == 10
+    res_326_fail = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg326-fail",
+            "moduleId": "eg_3_2_6",
+            "durationSec": 300,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 7, "solveTimeMs": 12000}
+                for idx, eid in enumerate(eg_326_ids)
+            ],
+        },
+        headers=headers,
+    )
+    assert res_326_fail.status_code == 200
+    body_326_fail = res_326_fail.json()
+    assert body_326_fail["passedGate"] is False
+    assert body_326_fail["accuracyPct"] == 70.0
+    assert not any(b["badgeId"] == "ACH-PH-03" for b in body_326_fail["newlyUnlockedBadges"])
+    assert len(body_326_fail["mistakeVaultUpdated"]) == 3
+
+    # 2. EG-3.2.6: Passing (>= 80% accuracy, 0 hints, <= 1200s) masters module & unlocks ACH-PH-03
+    res_326_pass = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg326-pass",
+            "moduleId": "eg_3_2_6",
+            "durationSec": 420,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 9, "solveTimeMs": 14000}
+                for idx, eid in enumerate(eg_326_ids)
+            ],
+        },
+        headers=headers,
+    )
+    assert res_326_pass.status_code == 200
+    body_326_pass = res_326_pass.json()
+    assert body_326_pass["passedGate"] is True
+    assert body_326_pass["progress"]["status"] == "mastered"
+    assert "eg_3_3_1" in body_326_pass["unlockedModuleIds"]
+    assert any(b["badgeId"] == "ACH-PH-03" for b in body_326_pass["newlyUnlockedBadges"])
+
+    # Unlock prerequisites up to EG-3.3.6 (eg_3_3_1..eg_3_3_5)
+    for mid in ("eg_3_3_1", "eg_3_3_2", "eg_3_3_3", "eg_3_3_4", "eg_3_3_5"):
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mid,
+                phase_id="phase_3",
+                status="mastered",
+                best_score_100=95,
+                stars=3,
+            )
+        )
+
+    # 3. EG-3.3.6: Failing round 4 resets currentStreak to 0, keeps bestStreak=3, adds Vault entry
+    eg_336_ids = [ex.exercise_id for ex in catalog.exercises_by_module["eg_3_3_6"]]
+    assert len(eg_336_ids) == 6
+    res_336_broken = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg336-broken",
+            "moduleId": "eg_3_3_6",
+            "durationSec": 260,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eg_336_ids[0], "solved": True, "solveTimeMs": 15000},
+                {"exerciseId": eg_336_ids[1], "solved": True, "solveTimeMs": 16000},
+                {"exerciseId": eg_336_ids[2], "solved": True, "solveTimeMs": 14000},
+                {"exerciseId": eg_336_ids[3], "solved": False, "solveTimeMs": 19000},
+            ],
+        },
+        headers=headers,
+    )
+    assert res_336_broken.status_code == 200
+    body_336_broken = res_336_broken.json()
+    assert body_336_broken["passedGate"] is False
+    assert body_336_broken["progress"]["currentStreak"] == 0
+    assert body_336_broken["progress"]["bestStreak"] == 3
+    assert "reset" in body_336_broken["gateReason"].lower()
+    assert [v["exerciseId"] for v in body_336_broken["mistakeVaultUpdated"]] == [eg_336_ids[3]]
+    assert not any(b["badgeId"] == "ACH-PH-05" for b in body_336_broken["newlyUnlockedBadges"])
+
+    # 4. EG-3.3.6: Hint violation & timeout fail the gate and keep currentStreak=0
+    res_336_hint = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg336-hint",
+            "moduleId": "eg_3_3_6",
+            "durationSec": 240,
+            "hintsUsed": 1,
+            "attempts": [
+                {"exerciseId": eid, "solved": True, "solveTimeMs": 12000}
+                for eid in eg_336_ids
+            ],
+        },
+        headers=headers,
+    )
+    assert res_336_hint.status_code == 200
+    assert res_336_hint.json()["passedGate"] is False
+    assert res_336_hint.json()["progress"]["currentStreak"] == 0
+
+    res_336_timeout = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg336-timeout",
+            "moduleId": "eg_3_3_6",
+            "durationSec": 721,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": True, "solveTimeMs": 12000}
+                for eid in eg_336_ids
+            ],
+        },
+        headers=headers,
+    )
+    assert res_336_timeout.status_code == 200
+    assert res_336_timeout.json()["passedGate"] is False
+    assert res_336_timeout.json()["progress"]["currentStreak"] == 0
+
+    # 5. EG-3.3.6: 6 consecutive clean zero-hint rounds -> mastered + ACH-PH-05 unlock!
+    res_336_pass = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg336-pass",
+            "moduleId": "eg_3_3_6",
+            "durationSec": 480,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": True, "solveTimeMs": 14000}
+                for eid in eg_336_ids
+            ],
+        },
+        headers=headers,
+    )
+    assert res_336_pass.status_code == 200
+    body_336_pass = res_336_pass.json()
+    assert body_336_pass["passedGate"] is True
+    assert body_336_pass["progress"]["status"] == "mastered"
+    assert body_336_pass["progress"]["currentStreak"] == 6
+    assert body_336_pass["progress"]["bestStreak"] == 6
+    assert "eg_3_4_1" in body_336_pass["unlockedModuleIds"]
+    assert any(b["badgeId"] == "ACH-PH-05" for b in body_336_pass["newlyUnlockedBadges"])
+
+    # Unlock prerequisites up to EG-3.4.6 (eg_3_4_1..eg_3_4_5)
+    for mid in ("eg_3_4_1", "eg_3_4_2", "eg_3_4_3", "eg_3_4_4", "eg_3_4_5"):
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mid,
+                phase_id="phase_3",
+                status="mastered",
+                best_score_100=95,
+                stars=3,
+            )
+        )
+
+    # Confirm Phase 4 is still locked prior to EG-3.4.6 mastery
+    p4_before = client.get("/api/curriculum/phases?phaseId=phase_4", headers=headers).json()
+    assert p4_before["phases"][0]["unlocked"] is False
+
+    # 6. EG-3.4.6: 15-minute clock violation (>900s) and <80% accuracy keep Phase 4 locked
+    eg_346_ids = [ex.exercise_id for ex in catalog.exercises_by_module["eg_3_4_6"]]
+    assert len(eg_346_ids) == 12
+    res_346_slow = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg346-timeout",
+            "moduleId": "eg_3_4_6",
+            "durationSec": 901,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": True, "solveTimeMs": 12000}
+                for eid in eg_346_ids
+            ],
+        },
+        headers=headers,
+    )
+    assert res_346_slow.status_code == 200
+    assert res_346_slow.json()["passedGate"] is False
+    assert res_346_slow.json()["unlockedPhaseIds"] == []
+
+    res_346_low = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg346-low",
+            "moduleId": "eg_3_4_6",
+            "durationSec": 600,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 9, "solveTimeMs": 11000}
+                for idx, eid in enumerate(eg_346_ids)
+            ],
+        },
+        headers=headers,
+    )
+    assert res_346_low.status_code == 200
+    assert res_346_low.json()["passedGate"] is False
+    assert res_346_low.json()["accuracyPct"] == 75.0
+    assert res_346_low.json()["unlockedPhaseIds"] == []
+
+    # 7. EG-3.4.6: 10/12 (83.33% >= 80%, 0 hints, <= 900s) unlocks Phase 4 & im_4_1_1!
+    res_346_pass = client.post(
+        "/api/curriculum/sessions",
+        json={
+            "sessionId": "sess-eg346-pass",
+            "moduleId": "eg_3_4_6",
+            "durationSec": 780,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 10, "solveTimeMs": 12000}
+                for idx, eid in enumerate(eg_346_ids)
+            ],
+        },
+        headers=headers,
+    )
+    assert res_346_pass.status_code == 200
+    body_346_pass = res_346_pass.json()
+    assert body_346_pass["passedGate"] is True
+    assert body_346_pass["progress"]["status"] == "mastered"
+    assert body_346_pass["unlockedPhaseIds"] == ["phase_4"]
+    assert body_346_pass["unlockedModuleIds"] == ["im_4_1_1"]
+
+    p4_after = client.get("/api/curriculum/phases?phaseId=phase_4", headers=headers).json()
+    assert p4_after["phases"][0]["unlocked"] is True
+    assert p4_after["phases"][0]["modules"][0]["module"]["moduleId"] == "im_4_1_1"
+    assert p4_after["phases"][0]["modules"][0]["progress"]["status"] == "unlocked"

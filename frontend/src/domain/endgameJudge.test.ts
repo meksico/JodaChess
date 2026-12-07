@@ -8,12 +8,15 @@ import {
   adjudicateEndgamePosition,
   applyEndgameRandomizationToExercise,
   computeSafeFileShifts,
+  computeStreakProgress,
   DEFAULT_DRAW_EVAL_BAND_CP,
   DEFAULT_DRAW_SURVIVE_MOVES,
   extractPlayerEvalCp,
   formatEvalPawns,
   invertFenColors,
+  isBossMixedModule,
   isHybridModuleExercises,
+  isStrictStreakTrialModule,
   isWithinDrawEvalBand,
   mirrorFenFiles,
   normalizePositionKey,
@@ -430,5 +433,81 @@ describe('Phase 3 Endgame Judge & Randomization Engine (#58 / REQ-ENDG-002)', ()
     expect(summaryFail.accuracyPct).toBe(50);
     expect(summaryFail.passedGate).toBe(false);
     expect(summaryFail.gateReasonKey).toBe('accuracy_below_min');
+  });
+
+  it('evaluates EG-3.3.6 strict 6-round consecutive_clears streak trial and EG-3.4.6 Boss detection (#59)', () => {
+    const eg336Module: ModuleSpec = {
+      ...SAMPLE_HYBRID_MODULE,
+      moduleId: 'eg_3_3_6',
+      code: 'EG-3.3.6',
+      primaryMode: 'SANDBOX_DRILL',
+      secondaryModes: [],
+      isDiagnosticMix: true,
+      hintsEnabled: false,
+      sessionDrawCount: 6,
+      poolSize: 6,
+      exitGate: {
+        ruleType: 'consecutive_clears',
+        minScore100: 85,
+        consecutiveClears: 6,
+        maxHintsAllowed: 0,
+        timeLimitSec: 720,
+        starRubric: { oneStarMin: 70, twoStarMin: 85, threeStarMin: 95 },
+      },
+    };
+
+    expect(isStrictStreakTrialModule(eg336Module)).toBe(true);
+    expect(isStrictStreakTrialModule(SAMPLE_HYBRID_MODULE)).toBe(false);
+
+    // 3 wins then 1 failure resets currentStreak to 0 while keeping bestStreak=3
+    const broken = computeStreakProgress(
+      [
+        { exerciseId: 'r1', solved: true, mistakesCount: 0, hintsUsed: 0, solveTimeMs: 5000, timedOut: false, blundered: false },
+        { exerciseId: 'r2', solved: true, mistakesCount: 0, hintsUsed: 0, solveTimeMs: 5000, timedOut: false, blundered: false },
+        { exerciseId: 'r3', solved: true, mistakesCount: 0, hintsUsed: 0, solveTimeMs: 5000, timedOut: false, blundered: false },
+        { exerciseId: 'r4', solved: false, mistakesCount: 1, hintsUsed: 0, solveTimeMs: 8000, timedOut: false, blundered: true },
+      ],
+      6,
+    );
+    expect(broken.currentStreak).toBe(0);
+    expect(broken.bestStreak).toBe(3);
+    expect(broken.streakBroken).toBe(true);
+    expect(broken.reachedTarget).toBe(false);
+
+    // 6 consecutive clean rounds -> passedGate=true, currentStreak=6
+    const sixClean = Array.from({ length: 6 }, (_, idx) => ({
+      exerciseId: `ex_eg_3_3_6_00${idx + 1}`,
+      solved: true,
+      mistakesCount: 0,
+      hintsUsed: 0,
+      solveTimeMs: 12000,
+      timedOut: false,
+      blundered: false,
+    }));
+    const passSummary = summarizeHybridSession(sixClean, eg336Module, 360, false);
+    expect(passSummary.passedGate).toBe(true);
+    expect(passSummary.currentStreak).toBe(6);
+    expect(passSummary.bestStreak).toBe(6);
+    expect(passSummary.requiredStreak).toBe(6);
+
+    // 5/6 with 1 miss fails streak gate even with 83% accuracy
+    const fiveOfSix = sixClean.map((item, idx) => (idx === 3 ? { ...item, solved: false } : item));
+    const failSummary = summarizeHybridSession(fiveOfSix, eg336Module, 360, false);
+    expect(failSummary.passedGate).toBe(false);
+    expect(failSummary.gateReasonKey).toBe('streak_incomplete');
+    expect(failSummary.currentStreak).toBe(2);
+    expect(failSummary.bestStreak).toBe(3);
+
+    // Verify isBossMixedModule on real EG-3.4.6 catalog slice
+    const raw = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), '../backend/src/jodachess/catalog/v1/exercises_p3.json'),
+        'utf-8',
+      ),
+    ) as { exercises: CurriculumExerciseItem[] };
+    const eg346Exercises = raw.exercises.filter((ex) => ex.moduleId === 'eg_3_4_6');
+    const eg336Exercises = raw.exercises.filter((ex) => ex.moduleId === 'eg_3_3_6');
+    expect(isBossMixedModule(SAMPLE_HYBRID_MODULE, eg346Exercises)).toBe(true);
+    expect(isBossMixedModule(eg336Module, eg336Exercises)).toBe(false);
   });
 });

@@ -219,6 +219,7 @@ def evaluate_exit_gate(
     previous: UserModuleProgress | None,
     duration_sec: int,
     now_iso: str,
+    attempts: Sequence[CurriculumExerciseAttempt] | None = None,
 ) -> GateDecision:
     """Evaluate a module's exit gate and compute streak, status, and cooldown transitions."""
     gate = module.exit_gate
@@ -266,6 +267,90 @@ def evaluate_exit_gate(
     )
     session_cleared = True
     reason = "Exit gate mastered."
+
+    if (
+        gate.rule_type == "consecutive_clears"
+        and attempts is not None
+        and len(attempts) > 1
+    ):
+        # Multi-round streak gates (e.g., EG-3.3.6 6-round Lucena & Philidor trial, #59):
+        # Track consecutive solved rounds in order and reset to 0 on any failed round.
+        required_clears = gate.consecutive_clears if gate.consecutive_clears is not None else 1
+        running_streak = prev_streak
+        peak_streak = prev_best_streak
+        for item in attempts:
+            if item.solved and not item.timed_out:
+                running_streak += 1
+                peak_streak = max(peak_streak, running_streak)
+            else:
+                running_streak = 0
+
+        score_ok = metrics.score_100 >= min_score
+        acc_ok = (
+            gate.min_accuracy_pct is None
+            or metrics.accuracy_pct >= gate.min_accuracy_pct
+        )
+        if running_streak >= required_clears and score_ok and acc_ok:
+            return GateDecision(
+                passed_gate=True,
+                session_cleared=True,
+                next_status="mastered",
+                next_streak=running_streak,
+                best_streak=peak_streak,
+                cooldown_until=None,
+                gate_reason=(
+                    f"Cleared {running_streak}/{required_clears} consecutive rounds."
+                ),
+            )
+        next_status = "mastered" if already_mastered else "in_progress"
+        if running_streak == 0:
+            return GateDecision(
+                passed_gate=False,
+                session_cleared=False,
+                next_status=next_status,
+                next_streak=0,
+                best_streak=peak_streak,
+                cooldown_until=None,
+                gate_reason=(
+                    f"Streak reset after failed round (best {peak_streak}/{required_clears})."
+                ),
+            )
+        if not score_ok:
+            return GateDecision(
+                passed_gate=False,
+                session_cleared=False,
+                next_status=next_status,
+                next_streak=0,
+                best_streak=peak_streak,
+                cooldown_until=None,
+                gate_reason=(
+                    f"Score {metrics.score_100} below clear threshold ({min_score})."
+                ),
+            )
+        if not acc_ok and gate.min_accuracy_pct is not None:
+            return GateDecision(
+                passed_gate=False,
+                session_cleared=False,
+                next_status=next_status,
+                next_streak=0,
+                best_streak=peak_streak,
+                cooldown_until=None,
+                gate_reason=(
+                    f"Accuracy {metrics.accuracy_pct:.1f}% below required "
+                    f"{gate.min_accuracy_pct:.1f}%."
+                ),
+            )
+        return GateDecision(
+            passed_gate=False,
+            session_cleared=True,
+            next_status=next_status,
+            next_streak=running_streak,
+            best_streak=peak_streak,
+            cooldown_until=None,
+            gate_reason=(
+                f"Clear streak {running_streak}/{required_clears} toward mastery gate."
+            ),
+        )
 
     if gate.rule_type == "none":
         session_cleared = metrics.score_100 >= rubric.one_star_min
@@ -792,6 +877,7 @@ def plan_curriculum_session(
         stored_current,
         request.duration_sec,
         now_iso,
+        attempts=request.attempts,
     )
 
     prev_best_score = stored_current.best_score_100 if stored_current is not None else 0
