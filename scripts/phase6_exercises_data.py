@@ -1,4 +1,4 @@
-"""Deterministic Phase 6 Yusupov Orange & Blue exam pools (36 modules, 504 items, #78)."""
+"""Deterministic Phase 6 Yusupov Orange, Blue & Green exam pools (54 modules, 756 items)."""
 
 from __future__ import annotations
 
@@ -66,6 +66,52 @@ _BLUE_CHAPTER_IDS: tuple[str, ...] = (
     "yu_6_2_17",
 )
 
+_GREEN_CHAPTER_IDS: tuple[str, ...] = (
+    "yu_6_3_1",
+    "yu_6_3_2",
+    "yu_6_3_3",
+    "yu_6_3_4",
+    "yu_6_3_5",
+    "yu_6_3_7",
+    "yu_6_3_8",
+    "yu_6_3_9",
+    "yu_6_3_10",
+    "yu_6_3_11",
+    "yu_6_3_13",
+    "yu_6_3_14",
+    "yu_6_3_15",
+    "yu_6_3_16",
+    "yu_6_3_17",
+)
+
+# 24-slot capstone remedial map spanning all 9 books & Orange/Blue/Green color tiers (#79).
+_GRAND_GRADUATION_REMEDIAL_IDS: tuple[str, ...] = (
+    "yu_6_1_1",
+    "yu_6_1_5",
+    "yu_6_1_7",
+    "yu_6_1_11",
+    "yu_6_1_13",
+    "yu_6_1_17",
+    "yu_6_2_1",
+    "yu_6_2_3",
+    "yu_6_2_5",
+    "yu_6_2_7",
+    "yu_6_2_9",
+    "yu_6_2_11",
+    "yu_6_2_13",
+    "yu_6_2_15",
+    "yu_6_2_17",
+    "yu_6_3_1",
+    "yu_6_3_3",
+    "yu_6_3_5",
+    "yu_6_3_7",
+    "yu_6_3_9",
+    "yu_6_3_11",
+    "yu_6_3_13",
+    "yu_6_3_15",
+    "yu_6_3_17",
+)
+
 _PILLAR_PROMPTS: dict[str, tuple[str, str]] = {
     "calculation": (
         "Calculate the concrete forcing line cleanly (0/1/2 exam scoring).",
@@ -94,6 +140,10 @@ _PILLAR_PROMPTS: dict[str, tuple[str, str]] = {
     "grand_final": (
         "Tier Grand Final: solve this unlabeled master position (0/1 pt).",
         "Великий фінал рівня: розв'яжіть позицію без міток (0/1 бал).",
+    ),
+    "grand_graduation": (
+        "Grand Graduation Exam: solve this unlabeled 2000+ master position (0/1 pt).",
+        "Великий випускний іспит: розв'яжіть позицію рівня 2000+ без міток (0/1 бал).",
     ),
 }
 
@@ -824,14 +874,322 @@ def _gen_endgame_promotion_and_conversion_exams(
     return pool
 
 
+def _gen_green_queen_sac_and_deep_calc_exams(
+    seen_fens: set[str],
+    seen_placements: set[str],
+) -> list[_ExamSeed]:
+    """Generate 5-ply Queen-sacrifice & doubled-rook back-rank calculation exams (2000+)."""
+    pool: list[_ExamSeed] = []
+    # 5-ply forcing sacrifice: Qd3-d8+ Rc8xd8, Rd2xd8+ Ra8xd8, Rd1xd8#
+    for w_king_sq in ("g1", "h1"):
+        for atk_file, def_files in (("d", ("a", "c")), ("e", ("a", "c")), ("e", ("b", "d"))):
+            r_far, r_near = def_files
+            for w_pawns in (
+                {"a2": "P", "b3": "P", "f2": "P", "g2": "P", "h3": "P"},
+                {"a3": "P", "b2": "P", "f2": "P", "g3": "P", "h2": "P"},
+                {"a2": "P", "b2": "P", "c3": "P", "f2": "P", "g2": "P", "h3": "P"},
+                {"b2": "P", "c3": "P", "f3": "P", "g2": "P", "h2": "P"},
+            ):
+                for b_pawns in (
+                    {"a6": "p", "b7": "p"},
+                    {"a7": "p", "b6": "p"},
+                    {"b6": "p", "c7": "p"},
+                    {"a5": "p", "b7": "p"},
+                ):
+                    pieces: dict[str, str] = {
+                        "g8": "k",
+                        "f7": "p",
+                        "g7": "p",
+                        "h7": "p",
+                        f"{r_far}8": "r",
+                        f"{r_near}8": "r",
+                        w_king_sq: "K",
+                        f"{atk_file}3": "Q",
+                        f"{atk_file}2": "R",
+                        f"{atk_file}1": "R",
+                        **w_pawns,
+                        **b_pawns,
+                    }
+                    if pieces.get(f"{atk_file}3") != "Q" or pieces.get(f"{atk_file}2") != "R":
+                        continue
+                    fen = _grid_to_fen(_build_grid(pieces), "w", fullmove=34)
+                    moves = (
+                        f"{atk_file}3{atk_file}8",
+                        f"{r_near}8{atk_file}8",
+                        f"{atk_file}2{atk_file}8",
+                        f"{r_far}8{atk_file}8",
+                        f"{atk_file}1{atk_file}8",
+                    )
+                    _add_exam_candidate(
+                        pool,
+                        seen_fens,
+                        seen_placements,
+                        fen=fen,
+                        uci_moves=moves,
+                        theme_tags=("queenSacrifice", "deepCalculation", "backRankMate"),
+                        pillar="calculation",
+                        rating=2120,
+                        expect_mate=True,
+                    )
+                    if len(pool) >= 120:
+                        return pool
+    return pool
+
+
+def _gen_green_battery_and_tactical_exams(
+    seen_fens: set[str],
+    seen_placements: set[str],
+) -> list[_ExamSeed]:
+    """Generate Queen+Bishop long-diagonal battery & tactical mating exams (2000+)."""
+    pool: list[_ExamSeed] = []
+    # Long-diagonal battery: Bb2 + Qd4/Qc3/Qe5 delivering Qxg7# against f8-rook box
+    for q_sq in ("c3", "d4", "e5", "f6"):
+        for b_sq in ("b2", "a1"):
+            for w_king_sq in ("g1", "h1", "g2"):
+                for w_pawns in (
+                    {"a2": "P", "c2": "P", "f2": "P", "g3": "P", "h2": "P"},
+                    {"a3": "P", "d2": "P", "f2": "P", "g2": "P", "h3": "P"},
+                    {"a2": "P", "d3": "P", "f3": "P", "g2": "P", "h2": "P"},
+                    {"b3": "P", "c2": "P", "f2": "P", "g3": "P", "h3": "P"},
+                ):
+                    for b_pawns in (
+                        {"a7": "p", "b6": "p", "d7": "p", "g7": "p"},
+                        {"a6": "p", "b7": "p", "c6": "p", "g7": "p"},
+                        {"a7": "p", "c7": "p", "d6": "p", "g7": "p"},
+                        {"b6": "p", "c5": "p", "d7": "p", "g7": "p"},
+                    ):
+                        pieces: dict[str, str] = {
+                            "g8": "k",
+                            "f8": "r",
+                            "f7": "p",
+                            "h7": "p",
+                            "a8": "r",
+                            w_king_sq: "K",
+                            q_sq: "Q",
+                            b_sq: "B",
+                            **w_pawns,
+                            **b_pawns,
+                        }
+                        if pieces.get(q_sq) != "Q" or pieces.get(b_sq) != "B":
+                            continue
+                        fen = _grid_to_fen(_build_grid(pieces), "w", fullmove=32)
+                        _add_exam_candidate(
+                            pool,
+                            seen_fens,
+                            seen_placements,
+                            fen=fen,
+                            uci_moves=(f"{q_sq}g7",),
+                            theme_tags=("batteryMate", "diagonalAttack", "tactics"),
+                            pillar="tactics",
+                            rating=2090,
+                            expect_mate=True,
+                        )
+                        if len(pool) >= 120:
+                            return pool
+    return pool
+
+
+def _gen_green_xray_and_positional_exams(
+    seen_fens: set[str],
+    seen_placements: set[str],
+) -> list[_ExamSeed]:
+    """Generate Knight-unmasked discovered-check & X-ray tactical-positional exams (2000+)."""
+    pool: list[_ExamSeed] = []
+    # Rook on e1/d1 behind Knight on e5/d5; Knight captures undefended q/r with discovered check
+    setups = (
+        ("e1", "e5", "e8", "c6", "q", "e5c6"),
+        ("e1", "e5", "e8", "g6", "q", "e5g6"),
+        ("e1", "e5", "e8", "d7", "r", "e5d7"),
+        ("e1", "e5", "e8", "f7", "r", "e5f7"),
+        ("d1", "d5", "d8", "b6", "q", "d5b6"),
+        ("d1", "d5", "d8", "f6", "q", "d5f6"),
+        ("d1", "d5", "d8", "c7", "r", "d5c7"),
+        ("d1", "d5", "d8", "e7", "r", "d5e7"),
+    )
+    for r_sq, n_sq, bk_sq, tgt_sq, tgt_ch, n_move in setups:
+        for w_king_sq in ("g1", "h1"):
+            for w_pawns in (
+                {"a2": "P", "b2": "P", "f2": "P", "g2": "P", "h3": "P"},
+                {"a3": "P", "b2": "P", "f2": "P", "g3": "P", "h2": "P"},
+                {"a2": "P", "b3": "P", "f3": "P", "g2": "P", "h2": "P"},
+                {"b2": "P", "c3": "P", "f2": "P", "g3": "P", "h3": "P"},
+            ):
+                for b_pawns in (
+                    {"a7": "p", "h7": "p"},
+                    {"a6": "p", "h6": "p"},
+                    {"a7": "p", "g7": "p", "h6": "p"},
+                    {"a5": "p", "h7": "p"},
+                ):
+                    pieces: dict[str, str] = {
+                        bk_sq: "k",
+                        tgt_sq: tgt_ch,
+                        w_king_sq: "K",
+                        r_sq: "R",
+                        n_sq: "N",
+                        **w_pawns,
+                        **b_pawns,
+                    }
+                    if (
+                        pieces.get(n_sq) != "N"
+                        or pieces.get(r_sq) != "R"
+                        or pieces.get(tgt_sq) != tgt_ch
+                        or pieces.get(bk_sq) != "k"
+                    ):
+                        continue
+                    fen = _grid_to_fen(_build_grid(pieces), "w", fullmove=30)
+                    _add_exam_candidate(
+                        pool,
+                        seen_fens,
+                        seen_placements,
+                        fen=fen,
+                        uci_moves=(n_move,),
+                        theme_tags=("discoveredCheck", "xray", "positional"),
+                        pillar="positional",
+                        rating=2110,
+                        min_gain_cp=420,
+                    )
+                    if len(pool) >= 120:
+                        return pool
+    return pool
+
+
+def _gen_green_rook_invasion_attack_exams(
+    seen_fens: set[str],
+    seen_placements: set[str],
+) -> list[_ExamSeed]:
+    """Generate Queen back-rank skewer & open-file king-hunt attack exams (2000+)."""
+    pool: list[_ExamSeed] = []
+    # Queen checks on 8th rank skewering King on g8/h8 and undefended Rook on a8/b8
+    for atk_file in ("d", "e", "f"):
+        for target_file in ("a", "b"):
+            bk_file = "g" if atk_file in {"d", "e"} else "h"
+            bk_escape = f"{bk_file}7"
+            for q_from_rank in ("1", "2", "3", "4"):
+                for w_pawns in (
+                    {"a2": "P", "b3": "P", "g2": "P", "h3": "P"},
+                    {"a3": "P", "b2": "P", "f2": "P", "g3": "P"},
+                    {"b2": "P", "c3": "P", "g2": "P", "h2": "P"},
+                    {"a2": "P", "c2": "P", "f3": "P", "h2": "P"},
+                ):
+                    for b_pawns in (
+                        {"b6": "p", "c7": "p", "h6": "p"},
+                        {"a6": "p", "c6": "p", "h7": "p"},
+                        {"b5": "p", "c7": "p", "f7": "p"},
+                    ):
+                        q_from = f"{atk_file}{q_from_rank}"
+                        q_check = f"{atk_file}8"
+                        target_sq = f"{target_file}8"
+                        bk_sq = f"{bk_file}8"
+                        pieces: dict[str, str] = {
+                            bk_sq: "k",
+                            target_sq: "r",
+                            "g1": "K",
+                            q_from: "Q",
+                            **w_pawns,
+                            **b_pawns,
+                        }
+                        if (
+                            q_check in pieces
+                            or bk_escape in pieces
+                            or pieces.get(q_from) != "Q"
+                        ):
+                            continue
+                        fen = _grid_to_fen(_build_grid(pieces), "w", fullmove=36)
+                        _add_exam_candidate(
+                            pool,
+                            seen_fens,
+                            seen_placements,
+                            fen=fen,
+                            uci_moves=(
+                                f"{q_from}{q_check}",
+                                f"{bk_sq}{bk_escape}",
+                                f"{q_check}{target_sq}",
+                            ),
+                            theme_tags=("skewer", "queenInvasion", "attack"),
+                            pillar="attack",
+                            rating=2140,
+                            min_gain_cp=420,
+                        )
+                        if len(pool) >= 120:
+                            return pool
+    return pool
+
+
+def _gen_green_endgame_breakthrough_exams(
+    seen_fens: set[str],
+    seen_placements: set[str],
+) -> list[_ExamSeed]:
+    """Generate 3-ply Rook-deflection promotion checkmate endgame exams (2000+)."""
+    pool: list[_ExamSeed] = []
+    # Re1-e8+! Rd8xe8 d7xe8=Q# (forced promotion checkmate via rook deflection)
+    lanes = (
+        ("d", "e"),
+        ("c", "d"),
+        ("b", "c"),
+        ("e", "d"),
+        ("d", "c"),
+    )
+    for p_file, r_file in lanes:
+        for r_rank in ("1", "2", "3"):
+            for w_king_sq in ("g1", "h1", "f1"):
+                for extra_pawns in (
+                    {"a2": "P", "a6": "p"},
+                    {"a3": "P", "a7": "p"},
+                    {"b2": "P", "a6": "p"},
+                    {"a2": "P", "b6": "p"},
+                    {"a4": "P", "a5": "p"},
+                ):
+                    pieces: dict[str, str] = {
+                        "g8": "k",
+                        "f7": "p",
+                        "g7": "p",
+                        "h7": "p",
+                        f"{p_file}8": "r",
+                        f"{p_file}7": "P",
+                        f"{r_file}{r_rank}": "R",
+                        w_king_sq: "K",
+                        "g2": "P",
+                        "h2": "P",
+                        **extra_pawns,
+                    }
+                    if (
+                        pieces.get(f"{p_file}7") != "P"
+                        or pieces.get(f"{p_file}8") != "r"
+                        or pieces.get(f"{r_file}{r_rank}") != "R"
+                        or f"{r_file}8" in pieces
+                    ):
+                        continue
+                    fen = _grid_to_fen(_build_grid(pieces), "w", fullmove=44)
+                    moves = (
+                        f"{r_file}{r_rank}{r_file}8",
+                        f"{p_file}8{r_file}8",
+                        f"{p_file}7{r_file}8q",
+                    )
+                    _add_exam_candidate(
+                        pool,
+                        seen_fens,
+                        seen_placements,
+                        fen=fen,
+                        uci_moves=moves,
+                        theme_tags=("promotion", "deflection", "rookEndgame"),
+                        pillar="endgame",
+                        rating=2170,
+                        expect_mate=True,
+                    )
+                    if len(pool) >= 120:
+                        return pool
+    return pool
+
+
 def _parse_lichess_cc0_phase6_rows(
     csv_path: Path,
     *,
     excluded_fens: set[str],
-) -> tuple[list[_ExamSeed], list[_ExamSeed]]:
-    """Optionally ingest CC0 Lichess CSV rows into Orange (1500..1700) & Blue (1800..1950)."""
+) -> tuple[list[_ExamSeed], list[_ExamSeed], list[_ExamSeed]]:
+    """Optionally ingest CC0 Lichess CSV rows into Orange, Blue & Green (1951..2350)."""
     orange_csv: list[_ExamSeed] = []
     blue_csv: list[_ExamSeed] = []
+    green_csv: list[_ExamSeed] = []
     local_seen = set(excluded_fens)
     with csv_path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -844,6 +1202,8 @@ def _parse_lichess_cc0_phase6_rows(
                 target_bucket = orange_csv
             elif 1800 <= rating <= 1950:
                 target_bucket = blue_csv
+            elif 1951 <= rating <= 2350:
+                target_bucket = green_csv
             else:
                 continue
             moves_raw = [m.strip() for m in row.get("Moves", "").split() if m.strip()]
@@ -890,7 +1250,7 @@ def _parse_lichess_cc0_phase6_rows(
                     source_puzzle_id=row.get("PuzzleId", "").strip() or None,
                 )
             )
-    return orange_csv, blue_csv
+    return orange_csv, blue_csv, green_csv
 
 
 def _interleave(buckets: list[list[_ExamSeed]]) -> list[_ExamSeed]:
@@ -928,6 +1288,7 @@ def _assemble_tier_bundle(
     csv_seeds: list[_ExamSeed],
     pillar_pools: dict[str, list[_ExamSeed]],
     assigned_fens: set[str],
+    grand_final_remedial_ids: tuple[str, ...] | None = None,
 ) -> ExercisesPhase6CatalogFile:
     """Assemble 18 modules (15x12 chapter 2-pt + 3x24 synthesis 1-pt = 252 items) for a tier."""
     pillar_order = ("calculation", "tactics", "positional", "attack", "endgame")
@@ -1007,10 +1368,36 @@ def _assemble_tier_bundle(
         synth_idx = base_mod_idx + 6
         synth_mod_id = f"yu_6_{tier_index}_{synth_idx}"
         is_grand_final = synth_idx == 18
-        remedial_targets = chapter_ids if is_grand_final else tuple(book_chapter_ids)
-        en_sp, uk_sp = _PILLAR_PROMPTS["grand_final" if is_grand_final else "synthesis"]
-        synth_time = (300 if tier_index == 1 else 375) if is_grand_final else 225
-        synth_seeds = _take(pillar_order[book_pos % len(pillar_order)], 24)
+        is_grand_graduation = is_grand_final and tier_index == 3
+        if is_grand_final:
+            remedial_targets = grand_final_remedial_ids or chapter_ids
+        else:
+            remedial_targets = tuple(book_chapter_ids)
+        prompt_key = (
+            "grand_graduation"
+            if is_grand_graduation
+            else ("grand_final" if is_grand_final else "synthesis")
+        )
+        en_sp, uk_sp = _PILLAR_PROMPTS[prompt_key]
+        if is_grand_graduation:
+            synth_time = 450  # 24 * 450s = 10,800s (180 min)
+        elif is_grand_final:
+            synth_time = 300 if tier_index == 1 else 375
+        else:
+            synth_time = 250 if tier_index == 3 else 225
+
+        if is_grand_graduation:
+            # Capstone 24-puzzle exam draws evenly across all 5 Yusupov pillars (#79)
+            pillar_slices = [
+                _take("calculation", 5),
+                _take("tactics", 5),
+                _take("positional", 5),
+                _take("attack", 5),
+                _take("endgame", 4),
+            ]
+            synth_seeds = _interleave(pillar_slices)
+        else:
+            synth_seeds = _take(pillar_order[book_pos % len(pillar_order)], 24)
         for slot, seed in enumerate(synth_seeds, start=1):
             turn = "w" if seed.fen.split()[1] == "w" else "b"
             remedial_id = remedial_targets[(slot - 1) % len(remedial_targets)]
@@ -1049,24 +1436,29 @@ def _assemble_tier_bundle(
     )
 
 
-def build_phase6_orange_and_blue_exercises(
+def build_phase6_exercises(
     catalog_revision: str,
     *,
     lichess_csv: Path | None = None,
     excluded_fens: set[str] | None = None,
-) -> tuple[ExercisesPhase6CatalogFile, ExercisesPhase6CatalogFile]:
-    """Build validated Orange (252) & Blue (252) Phase 6 exam bundles (504 items, #78)."""
+) -> tuple[
+    ExercisesPhase6CatalogFile,
+    ExercisesPhase6CatalogFile,
+    ExercisesPhase6CatalogFile,
+]:
+    """Build validated Orange, Blue & Green Phase 6 exam bundles (756 items, #78/#79)."""
     seen_fens: set[str] = set(excluded_fens or ())
     seen_placements: set[str] = {fen.split()[0] for fen in seen_fens}
 
     csv_orange: list[_ExamSeed] = []
     csv_blue: list[_ExamSeed] = []
+    csv_green: list[_ExamSeed] = []
     if lichess_csv is not None:
-        csv_orange, csv_blue = _parse_lichess_cc0_phase6_rows(
+        csv_orange, csv_blue, csv_green = _parse_lichess_cc0_phase6_rows(
             lichess_csv,
             excluded_fens=seen_fens,
         )
-        for group in (csv_orange, csv_blue):
+        for group in (csv_orange, csv_blue, csv_green):
             for item in group:
                 seen_fens.add(item.fen)
                 seen_placements.add(item.fen.split()[0])
@@ -1086,6 +1478,15 @@ def build_phase6_orange_and_blue_exercises(
         "attack": atk_pool,
         "endgame": endg_pool,
     }
+
+    green_pillar_pools: dict[str, list[_ExamSeed]] = {
+        "calculation": _gen_green_queen_sac_and_deep_calc_exams(seen_fens, seen_placements),
+        "tactics": _gen_green_battery_and_tactical_exams(seen_fens, seen_placements),
+        "positional": _gen_green_xray_and_positional_exams(seen_fens, seen_placements),
+        "attack": _gen_green_rook_invasion_attack_exams(seen_fens, seen_placements),
+        "endgame": _gen_green_endgame_breakthrough_exams(seen_fens, seen_placements),
+    }
+
     assigned_fens: set[str] = set(excluded_fens or ())
 
     orange_file = _assemble_tier_bundle(
@@ -1109,5 +1510,37 @@ def build_phase6_orange_and_blue_exercises(
         csv_seeds=csv_blue,
         pillar_pools=pillar_pools,
         assigned_fens=assigned_fens,
+    )
+
+    # Prioritize dedicated 2000+ Candidate Master pools for Green Tier, with shared tail fallback
+    for key in ("calculation", "tactics", "positional", "attack", "endgame"):
+        green_pillar_pools[key].extend(pillar_pools[key])
+
+    green_file = _assemble_tier_bundle(
+        catalog_revision=catalog_revision,
+        color_tier="Green",
+        tier_index=3,
+        book_numbers=(7, 8, 9),
+        book_rating_bands=((2000, 2080), (2060, 2160), (2130, 2260)),
+        chapter_ids=_GREEN_CHAPTER_IDS,
+        csv_seeds=csv_green,
+        pillar_pools=green_pillar_pools,
+        assigned_fens=assigned_fens,
+        grand_final_remedial_ids=_GRAND_GRADUATION_REMEDIAL_IDS,
+    )
+    return orange_file, blue_file, green_file
+
+
+def build_phase6_orange_and_blue_exercises(
+    catalog_revision: str,
+    *,
+    lichess_csv: Path | None = None,
+    excluded_fens: set[str] | None = None,
+) -> tuple[ExercisesPhase6CatalogFile, ExercisesPhase6CatalogFile]:
+    """Backwards-compatible helper returning only Orange & Blue Phase 6 bundles (#78)."""
+    orange_file, blue_file, _ = build_phase6_exercises(
+        catalog_revision,
+        lichess_csv=lichess_csv,
+        excluded_fens=excluded_fens,
     )
     return orange_file, blue_file

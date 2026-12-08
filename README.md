@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.4.5` (v0.4.0 MVP 3 GA Active — Story `#78` Phase 6 Bilingual 54-Card Lessons + Orange/Blue Exam Catalog + Feature `#75` Yusupov 24-Pt Exam Engine & Epic `#67` Phase 5 Woodpecker Complete · v0.3.0 MVP 2 Deployed)  
+> **Version:** `0.4.6` (v0.4.0 MVP 3 GA Active — Feature `#77` Complete 54-Module Yusupov Catalog [Orange/Blue/Green + Grand Graduation + `<250ms` Load] + Feature `#75` Yusupov 24-Pt Exam Engine & Epic `#67` Phase 5 Woodpecker Complete · v0.3.0 MVP 2 Deployed)  
 > **Target Audience:** Beginners through intermediate club players (`Unrated → 1550+ Rapid` live in `v0.3.0`; `2100+` in `v0.4.0`).  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 

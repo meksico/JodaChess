@@ -2,6 +2,13 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.6] - 2026-12-08
+
+### Added
+- Generated validated Phase 6 Green-Tier exam catalog `backend/src/jodachess/catalog/v1/exercises_p6_green.json` (`11.5 KB` gzip, `252` globally distinct Candidate-Master `2000–2260` Elo positions across all `18` Green-Tier modules `YU-6.3.1..6.3.18` / Books 7–9) via 5 dedicated high-level generators in `scripts/phase6_exercises_data.py` (5-ply Queen-sacrifice calculation, Queen+Bishop diagonal batteries, Knight-unmasked X-ray discovered checks, Queen 8th-rank skewers, and 3-ply Rook-deflection promotion checkmates) plus Green-Tier CC0 Lichess CSV ingestion (`1951–2350` Elo): `15 × 12`-puzzle `2`-pt chapter exams with FIDE-verified `1`-pt `partialCreditLines`, `2 × 24`-puzzle Book 7/8 synthesis exams, and the `24`-puzzle `YU-6.3.18` Grand Graduation Exam (`180 min` / `450s` per puzzle, balanced 5-pillar draw, and cross-tier Orange/Blue/Green remedial links spanning all 9 books) — completing Feature `#77` (`#79`, `REQ-YUS-002`, `REQ-NFR-004`).
+- Optimized static catalog cold-start loading and deterministic ETag computation in `backend/src/jodachess/domain/curriculum_catalog.py` using Pydantic v2 Rust-backed `model_validate_json` and streaming `model_dump_json(by_alias=True)` SHA-256 hashing, reducing full 16-bundle / 174-module / 2,313-exercise cold-start load to `~84–111ms` (over 2× faster than the `<250ms` CI budget) (`#79`, `REQ-UX-010`).
+- Enforced full 6-phase / 174-module / 756-exam catalog integrity and `yu_6_3_18` Grand Graduation capstone contracts across `backend/src/jodachess/domain/catalog_validator.py`, `scripts/seed_curriculum.py` (16-bundle writer + mandatory 756-item Phase 6 Node `chess.js` legality cross-check), `backend/tests/test_curriculum_catalog.py` (including `<250ms` cold-start benchmark, Green partial-credit & Grand Graduation scoring, ETag mutation, missing-bundle rejection, and CC0 Green CSV ingestion), and `backend/tests/test_container_and_deploy.py` (`110/110` pytest, `scripts/quality_check.py`, `353.5 KB` total gzip) (`#79`, `REQ-YUS-002`, `REQ-NFR-004`).
+
 ## [0.4.5] - 2026-12-08
 
 ### Added

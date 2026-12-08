@@ -513,8 +513,19 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
             errors.append(f"module:{mod.module_id}: skillWeights sum {w_sum:.4f} != 1.0")
         if mod.phase_id == "phase_6":
             mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
+            mod_exercises = catalog.exercises_by_module.get(mod.module_id, ())
             if not mod_lessons:
                 errors.append(f"module:{mod.module_id}: missing bilingual Phase 6 LessonBlock")
+            if len(mod_exercises) < mod.session_draw_count:
+                errors.append(
+                    f"module:{mod.module_id}: Phase 6 exercise count {len(mod_exercises)} "
+                    f"< sessionDrawCount {mod.session_draw_count}"
+                )
+            if len(mod_exercises) < mod.pool_size:
+                errors.append(
+                    f"module:{mod.module_id}: Phase 6 exercise count {len(mod_exercises)} "
+                    f"< poolSize {mod.pool_size}"
+                )
         if mod.playable_in_release in {"v0.2.0", "v0.3.0"} or mod.phase_id == "phase_5":
             mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
             mod_exercises = catalog.exercises_by_module.get(mod.module_id, ())
@@ -1028,20 +1039,13 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                 f"exercise:{ex_id}: Phase 6 FEN overlaps with an earlier Phase 2-5 puzzle"
             )
 
-    # Verify Phase 6 Orange & Blue (and Green when loaded) module exam contracts (#78)
-    for tier_name in ("Orange", "Blue"):
+    # Verify Phase 6 Orange, Blue & Green (all 54 modules, 756 exam items, #78/#79)
+    enforced_p6_tiers: tuple[str, ...] = ("Orange", "Blue", "Green")
+    for tier_name in enforced_p6_tiers:
         if p6_count_by_tier.get(tier_name, 0) != 252:
             errors.append(
                 f"Phase 6 {tier_name} tier: expected exactly 252 exam items, "
                 f"found {p6_count_by_tier.get(tier_name, 0)}"
-            )
-    enforced_p6_tiers: set[str] = {"Orange", "Blue"}
-    if p6_count_by_tier.get("Green", 0) > 0:
-        enforced_p6_tiers.add("Green")
-        if p6_count_by_tier["Green"] != 252:
-            errors.append(
-                f"Phase 6 Green tier: expected exactly 252 exam items, "
-                f"found {p6_count_by_tier['Green']}"
             )
     for mod in catalog.modules_by_phase.get("phase_6", ()):
         if mod.sub_tier not in enforced_p6_tiers:
@@ -1090,6 +1094,37 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                         f"exercise:{ex.exercise_id}: 12-puzzle chapter exam requires at "
                         "least one 1-pt partialCreditLines entry"
                     )
+
+    # Grand Graduation Exam contract (YU-6.3.18: 24 puzzles, 2000+ Elo, all 3 tiers remedial, #79)
+    grad_items = [
+        ex
+        for ex in catalog.exercises_by_module.get("yu_6_3_18", ())
+        if isinstance(ex, ExamExerciseSpec)
+    ]
+    if len(grad_items) == 24:
+        grad_remedial_tiers: set[str] = set()
+        for ex in grad_items:
+            if ex.book_number != 9 or ex.color_tier != "Green":
+                errors.append(
+                    f"exercise:{ex.exercise_id}: yu_6_3_18 requires Green tier bookNumber=9"
+                )
+            if not (2000 <= ex.rating_band <= 2350):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: yu_6_3_18 Grand Graduation ratingBand "
+                    f"{ex.rating_band} outside 2000..2350"
+                )
+            if ex.time_limit_sec != 450:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: yu_6_3_18 requires timeLimitSec=450 (180m/24)"
+                )
+            rem_id = ex.solution_tree.remedial_module_id
+            if rem_id is not None and rem_id in catalog.modules_by_id:
+                grad_remedial_tiers.add(catalog.modules_by_id[rem_id].sub_tier)
+        if grad_remedial_tiers != {"Orange", "Blue", "Green"}:
+            errors.append(
+                "module:yu_6_3_18: Grand Graduation remedialModuleId targets must span "
+                f"Orange/Blue/Green tiers (got {sorted(grad_remedial_tiers)})"
+            )
 
     if p1_count != 24:
         errors.append(f"Expected exactly 24 Phase 1 exercises, found {p1_count}")

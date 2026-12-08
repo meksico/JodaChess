@@ -7,6 +7,7 @@ import importlib.util
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -76,7 +77,8 @@ def test_committed_v1_catalog_passes_full_integrity_and_legality_validation() ->
     assert len(adapter.list_modules("phase_6")) == 54
     assert len(adapter.list_badges()) == 32
     assert len(catalog.lessons) == 174
-    assert len(catalog.exercises) == 2061
+    assert len(catalog.exercises) == 2313
+    assert len(adapter.loaded_bundles()) == 16
     assert "lessons_p3.json" in adapter.loaded_bundles()
     assert "exercises_p3.json" in adapter.loaded_bundles()
     assert "lessons_p4.json" in adapter.loaded_bundles()
@@ -86,6 +88,7 @@ def test_committed_v1_catalog_passes_full_integrity_and_legality_validation() ->
     assert "lessons_p6.json" in adapter.loaded_bundles()
     assert "exercises_p6_orange.json" in adapter.loaded_bundles()
     assert "exercises_p6_blue.json" in adapter.loaded_bundles()
+    assert "exercises_p6_green.json" in adapter.loaded_bundles()
 
 
 def test_phase1_dual_rule_routing_and_phase2_diagnostic_invariants() -> None:
@@ -699,18 +702,21 @@ def test_phase6_yusupov_lessons_and_orange_blue_exam_catalog(
         assert mod_lessons[0].micro_check is not None
         assert mod_lessons[0].board_state.arrows
 
-    # 2. Exact 252 Orange (Books 1-3) + 252 Blue (Books 4-6) = 504 globally distinct exams
+    # 2. Exact 252 Orange + 252 Blue + 252 Green = 756 globally distinct Phase 6 exams
     orange_exams = adapter.list_phase6_exams(color_tier="Orange")
     blue_exams = adapter.list_phase6_exams(color_tier="Blue")
+    green_exams = adapter.list_phase6_exams(color_tier="Green")
     all_p6_exams = adapter.list_phase6_exams()
     assert len(orange_exams) == 252
     assert len(blue_exams) == 252
-    assert len(all_p6_exams) == 504
+    assert len(green_exams) == 252
+    assert len(all_p6_exams) == 756
     assert len(adapter.list_phase6_exams(book_number=1)) == 84
     assert len(adapter.list_phase6_exams(book_number=6)) == 84
+    assert len(adapter.list_phase6_exams(book_number=9)) == 84
 
     p6_fens = {ex.fen for ex in all_p6_exams}
-    assert len(p6_fens) == 504
+    assert len(p6_fens) == 756
     prior_fens = {
         ex.fen
         for ex in catalog.exercises
@@ -897,3 +903,221 @@ def test_phase6_yusupov_lessons_and_orange_blue_exam_catalog(
     )
     cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
     assert cross_check_fn(seeded_dir) == []
+
+
+def test_phase6_green_tier_grand_graduation_and_full_174_module_ci_suite(
+    tmp_path: Path,
+) -> None:
+    """Verify Story #79: Green Tier (18 modules), Grand Graduation, <250ms load & 6-phase CI."""
+    # 1. Cold-start benchmark test (<250ms for all 16 bundles / 174 modules / 2,313 exercises)
+    load_times_ms: list[float] = []
+    adapter: StaticJsonCatalogAdapter | None = None
+    for _ in range(3):
+        t0 = time.perf_counter()
+        adapter = StaticJsonCatalogAdapter()
+        load_times_ms.append((time.perf_counter() - t0) * 1000.0)
+    assert adapter is not None
+    median_ms = sorted(load_times_ms)[1]
+    assert median_ms < 250.0, (
+        f"StaticJsonCatalogAdapter median load {median_ms:.1f}ms exceeds 250ms budget "
+        f"(runs={[round(v, 1) for v in load_times_ms]})"
+    )
+    catalog = adapter.get_catalog()
+
+    # 2. All 16 bundles loaded, deterministic ETag, and 174/174 module coverage
+    expected_bundles = (
+        "phases.json",
+        "modules.json",
+        "lessons_p1_p2.json",
+        "exercises_p1.json",
+        "exercises_p2.json",
+        "badges.json",
+        "lessons_p3.json",
+        "lessons_p4.json",
+        "lessons_p5.json",
+        "lessons_p6.json",
+        "exercises_p3.json",
+        "exercises_p4.json",
+        "exercises_p5.json",
+        "exercises_p6_orange.json",
+        "exercises_p6_blue.json",
+        "exercises_p6_green.json",
+    )
+    assert adapter.loaded_bundles() == expected_bundles
+    assert len(catalog.modules) == 174
+    assert len(catalog.lessons) == 174
+    virtual_wp = WOODPECKER_FULL_DECK_MODULE_IDS | WOODPECKER_BOTTLENECK_MODULE_IDS
+    for mod in catalog.modules:
+        assert adapter.get_lessons(mod.module_id), f"Missing lesson for {mod.module_id}"
+        if mod.module_id not in virtual_wp:
+            assert len(adapter.get_exercises(mod.module_id)) >= mod.session_draw_count, (
+                f"Module {mod.module_id} has fewer exercises than sessionDrawCount"
+            )
+
+    # 3. Verify all 18 Green-Tier modules (Books 7-9, 252 exams, 2000-2350 Elo)
+    green_modules = [
+        mod for mod in adapter.list_modules("phase_6") if mod.sub_tier == "Green"
+    ]
+    assert len(green_modules) == 18
+    green_exams = adapter.list_phase6_exams(color_tier="Green")
+    assert len(green_exams) == 252
+    for book_num in (7, 8, 9):
+        book_items = adapter.list_phase6_exams(color_tier="Green", book_number=book_num)
+        assert len(book_items) == 84
+    for ex in green_exams:
+        assert 2000 <= ex.rating_band <= 2350
+        assert ex.color_tier == "Green"
+
+    for mod in green_modules:
+        mod_exs = [
+            ex for ex in adapter.get_exercises(mod.module_id) if isinstance(ex, ExamExerciseSpec)
+        ]
+        mod_idx = int(mod.code.split(".")[-1])
+        if mod_idx in {6, 12, 18}:
+            assert len(mod_exs) == 24
+            assert [ex.exam_slot for ex in mod_exs] == list(range(1, 25))
+            expected_t = 450 if mod_idx == 18 else 250
+            for ex in mod_exs:
+                assert ex.max_points == 1
+                assert ex.time_limit_sec == expected_t
+                assert ex.partial_credit_lines == []
+                assert ex.solution_tree.remedial_module_id in catalog.modules_by_id
+        else:
+            assert len(mod_exs) == 12
+            assert [ex.exam_slot for ex in mod_exs] == list(range(1, 13))
+            for ex in mod_exs:
+                assert ex.max_points == 2
+                assert ex.time_limit_sec == 300
+                assert len(ex.partial_credit_lines) >= 1
+                assert ex.partial_credit_lines[0].awarded_points == 1
+
+    # 4. Grand Graduation Exam (YU-6.3.18): 24 puzzles, 2000+ Elo, 180m, all 3 tiers remedial
+    grad_mod = catalog.modules_by_id["yu_6_3_18"]
+    grad_exs = [
+        ex for ex in adapter.get_exercises("yu_6_3_18") if isinstance(ex, ExamExerciseSpec)
+    ]
+    assert len(grad_exs) == 24
+    grad_remedial_tiers = {
+        catalog.modules_by_id[ex.solution_tree.remedial_module_id].sub_tier
+        for ex in grad_exs
+        if ex.solution_tree.remedial_module_id is not None
+    }
+    assert grad_remedial_tiers == {"Orange", "Blue", "Green"}
+    assert sum(ex.time_limit_sec or 0 for ex in grad_exs) == 10_800
+    assert all(2000 <= ex.rating_band <= 2350 for ex in grad_exs)
+
+    # 5. Live scoring integration on Green chapter (yu_6_3_1) & Grand Graduation (yu_6_3_18)
+    yu_631 = catalog.modules_by_id["yu_6_3_1"]
+    yu_631_exs = [
+        ex for ex in adapter.get_exercises("yu_6_3_1") if isinstance(ex, ExamExerciseSpec)
+    ]
+    attempts_631 = [
+        CurriculumExerciseAttempt(
+            exercise_id=ex.exercise_id,
+            solved=(idx < 7),
+            mistakes_count=(0 if idx < 7 else 1),
+            solve_time_ms=18_000,
+            submitted_uci_moves=(
+                list(ex.solution_tree.uci_moves)
+                if idx < 7
+                else (
+                    list(ex.partial_credit_lines[0].uci_moves)
+                    if idx < 10
+                    else ["a1a1"]
+                )
+            ),
+        )
+        for idx, ex in enumerate(yu_631_exs)
+    ]
+    metrics_631 = compute_session_metrics(
+        yu_631,
+        CurriculumSessionCreateRequest(
+            session_id="sess-p6-green-partial",
+            module_id="yu_6_3_1",
+            duration_sec=2400,
+            attempts=attempts_631,
+        ),
+        catalog,
+    )
+    assert metrics_631.exam_points_earned == 17  # 7*2 + 3*1 = 17/24 pass
+    assert metrics_631.exam_points_max == 24
+
+    attempts_grad = [
+        CurriculumExerciseAttempt(
+            exercise_id=ex.exercise_id,
+            solved=(idx < 18),
+            mistakes_count=(0 if idx < 18 else 1),
+            solve_time_ms=25_000,
+            submitted_uci_moves=(
+                list(ex.solution_tree.uci_moves) if idx < 18 else ["a1a1"]
+            ),
+        )
+        for idx, ex in enumerate(grad_exs)
+    ]
+    metrics_grad = compute_session_metrics(
+        grad_mod,
+        CurriculumSessionCreateRequest(
+            session_id="sess-p6-grand-grad",
+            module_id="yu_6_3_18",
+            duration_sec=7200,
+            attempts=attempts_grad,
+        ),
+        catalog,
+    )
+    assert metrics_grad.exam_points_earned == 18
+    assert metrics_grad.score_100 == 75
+    assert len(metrics_grad.remedial_module_ids) >= 1
+
+    # 6. Compressed payload budget (<30 KB Green bundle, <400 KB full 16-bundle catalog)
+    green_gz = len(
+        gzip.compress(
+            (DEFAULT_STATIC_CATALOG_DIR / "exercises_p6_green.json").read_bytes(), 9
+        )
+    )
+    total_gz = sum(
+        len(gzip.compress(path.read_bytes(), 9))
+        for path in sorted(DEFAULT_STATIC_CATALOG_DIR.glob("*.json"))
+    )
+    assert green_gz < 30 * 1024
+    assert total_gz < 400 * 1024
+
+    # 7. Deterministic ETag reacts to edits in exercises_p6_green.json & missing Green fails
+    copy_dir = tmp_path / "p6_green_etag"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, copy_dir)
+    baseline = load_curriculum_catalog_from_dir(copy_dir)
+    assert baseline.etag == catalog.etag
+
+    green_path = copy_dir / "exercises_p6_green.json"
+    green_raw = json.loads(green_path.read_text(encoding="utf-8"))
+    green_raw["exercises"][0]["prompt"]["en"] = "Calculate the candidate master line cleanly."
+    green_path.write_text(json.dumps(green_raw), encoding="utf-8")
+    assert load_curriculum_catalog_from_dir(copy_dir).etag != baseline.etag
+
+    missing_green_dir = tmp_path / "p6_missing_green"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, missing_green_dir)
+    (missing_green_dir / "exercises_p6_green.json").unlink()
+    _, missing_errs = validate_catalog_directory(missing_green_dir)
+    assert any("Phase 6 Green tier: expected exactly 252" in err for err in missing_errs)
+
+    # 8. CC0 Lichess CSV ingestion populates Green Tier (2000+ Elo) & passes 6-phase chess.js
+    seed_mod = _load_seed_module()
+    p6_green_csv = tmp_path / "lichess_p6_green_sample.csv"
+    p6_green_csv.write_text(
+        "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl\n"
+        "P6GR0001,2r3k1/5ppp/p7/8/8/7P/3R1PP1/4R1K1 b - - 0 28,"
+        "a6a5 e1e8 c8e8 d2d8,2120,45,96,1100,deflection backRankMate,https://lichess.org/p6gr\n",
+        encoding="utf-8",
+    )
+    seeded_dir = tmp_path / "seeded_p6_green_v1"
+    write_fn = getattr(seed_mod, "write_catalog_bundles")
+    seeded = write_fn(seeded_dir, lichess_csv=p6_green_csv)
+    assert any(
+        isinstance(ex, ExamExerciseSpec)
+        and ex.source == "lichess_cc0"
+        and ex.source_puzzle_id == "P6GR0001"
+        and ex.color_tier == "Green"
+        for ex in seeded.exercises
+    )
+    cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
+    assert cross_check_fn(seeded_dir) == []
+    assert cross_check_fn(DEFAULT_STATIC_CATALOG_DIR) == []

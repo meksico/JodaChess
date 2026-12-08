@@ -25,7 +25,7 @@ from phase4_exercises_data import build_phase4_exercises  # noqa: E402
 from phase4_lessons_data import build_phase4_lessons  # noqa: E402
 from phase5_exercises_data import build_phase5_exercises  # noqa: E402
 from phase5_lessons_data import build_phase5_lessons  # noqa: E402
-from phase6_exercises_data import build_phase6_orange_and_blue_exercises  # noqa: E402
+from phase6_exercises_data import build_phase6_exercises  # noqa: E402
 from phase6_lessons_data import build_phase6_lessons  # noqa: E402
 
 from jodachess.domain.catalog_schemas import (  # noqa: E402
@@ -72,7 +72,7 @@ from jodachess.domain.curriculum_catalog import (  # noqa: E402
 )
 from jodachess.domain.models import ArrowHint  # noqa: E402
 
-CATALOG_REVISION: str = "2026-12-08.v2"
+CATALOG_REVISION: str = "2026-12-08.v3"
 DEFAULT_OUTPUT_DIR: Path = BACKEND_SRC / "jodachess" / "catalog" / "v1"
 
 # Curated Phase 1 specifications (24 Mini-Games, exact Dual-Rule routing from plan §4).
@@ -3427,9 +3427,10 @@ def generate_catalog(
     LessonsCatalogFile,
     ExercisesPhase6CatalogFile,
     ExercisesPhase6CatalogFile,
+    ExercisesPhase6CatalogFile,
     CurriculumCatalog,
 ]:
-    """Generate and validate all 15 static JSON catalog models in memory."""
+    """Generate and validate all 16 static JSON catalog models in memory."""
     p2_bank = _build_verified_phase2_puzzle_bank()
     _fix_tactical_edge_cases(p2_bank)
     if lichess_csv is not None:
@@ -3460,8 +3461,8 @@ def generate_catalog(
         ex.fen for ex in exercises_p5_file.exercises
     }
     lessons_p6_file = build_phase6_lessons(CATALOG_REVISION)
-    exercises_p6_orange_file, exercises_p6_blue_file = (
-        build_phase6_orange_and_blue_exercises(
+    exercises_p6_orange_file, exercises_p6_blue_file, exercises_p6_green_file = (
+        build_phase6_exercises(
             CATALOG_REVISION,
             lichess_csv=lichess_csv,
             excluded_fens=prior_p1_to_p5_fens,
@@ -3484,7 +3485,11 @@ def generate_catalog(
         exercises_p3_file=exercises_p3_file,
         exercises_p4_file=exercises_p4_file,
         exercises_p5_file=exercises_p5_file,
-        exercises_p6_files=(exercises_p6_orange_file, exercises_p6_blue_file),
+        exercises_p6_files=(
+            exercises_p6_orange_file,
+            exercises_p6_blue_file,
+            exercises_p6_green_file,
+        ),
         loaded_bundles=(
             "phases.json",
             "modules.json",
@@ -3501,6 +3506,7 @@ def generate_catalog(
             "lessons_p6.json",
             "exercises_p6_orange.json",
             "exercises_p6_blue.json",
+            "exercises_p6_green.json",
         ),
     )
     return (
@@ -3519,6 +3525,7 @@ def generate_catalog(
         lessons_p6_file,
         exercises_p6_orange_file,
         exercises_p6_blue_file,
+        exercises_p6_green_file,
         catalog,
     )
 
@@ -3528,7 +3535,7 @@ def write_catalog_bundles(
     *,
     lichess_csv: Path | None = None,
 ) -> CurriculumCatalog:
-    """Generate, validate, and write all 15 deterministic static JSON catalog bundles."""
+    """Generate, validate, and write all 16 deterministic static JSON catalog bundles."""
     (
         phases_file,
         modules_file,
@@ -3545,6 +3552,7 @@ def write_catalog_bundles(
         lessons_p6_file,
         exercises_p6_orange_file,
         exercises_p6_blue_file,
+        exercises_p6_green_file,
         catalog,
     ) = generate_catalog(lichess_csv=lichess_csv)
 
@@ -3570,6 +3578,7 @@ def write_catalog_bundles(
         "lessons_p6.json": lessons_p6_file.model_dump(by_alias=True),
         "exercises_p6_orange.json": exercises_p6_orange_file.model_dump(by_alias=True),
         "exercises_p6_blue.json": exercises_p6_blue_file.model_dump(by_alias=True),
+        "exercises_p6_green.json": exercises_p6_green_file.model_dump(by_alias=True),
     }
     for filename, payload in files.items():
         target = output_dir / filename
@@ -3823,7 +3832,10 @@ for (const p6Name of [
   'exercises_p6_green.json',
 ]) {
   const p6ExPath = path.join(dir, p6Name);
-  if (!fs.existsSync(p6ExPath)) continue;
+  if (!fs.existsSync(p6ExPath)) {
+    errors.push(`missing required Phase 6 bundle: ${p6Name}`);
+    continue;
+  }
   const p6 = JSON.parse(fs.readFileSync(p6ExPath, 'utf8'));
   for (const ex of p6.exercises) {
     checkedP6Exercises += 1;
@@ -3852,6 +3864,9 @@ for (const p6Name of [
       errors.push(`p6:${ex.exerciseId}: ${e.message}`);
     }
   }
+}
+if (checkedP6Exercises !== 756) {
+  errors.push(`expected 756 Phase 6 exam exercises, checked ${checkedP6Exercises}`);
 }
 
 if (errors.length) {

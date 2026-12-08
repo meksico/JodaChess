@@ -294,18 +294,24 @@ def _compute_catalog_etag(
     exercises: tuple[ExerciseItem, ...],
     badges: tuple[AchievementDefinition, ...],
 ) -> str:
-    """Compute a deterministic quoted ETag digest for immutable static catalog content."""
-    payload = {
-        "schemaVersion": schema_version,
-        "catalogRevision": catalog_revision,
-        "phases": [item.model_dump(by_alias=True) for item in phases],
-        "modules": [item.model_dump(by_alias=True) for item in modules],
-        "lessons": [item.model_dump(by_alias=True) for item in lessons],
-        "exercises": [item.model_dump(by_alias=True) for item in exercises],
-        "badges": [item.model_dump(by_alias=True) for item in badges],
-    }
-    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    """Compute a deterministic quoted ETag digest via Rust-backed JSON streaming (#79)."""
+    hasher = hashlib.sha256()
+    hasher.update(schema_version.encode("utf-8"))
+    hasher.update(b"\x1f")
+    hasher.update(catalog_revision.encode("utf-8"))
+    sections: tuple[tuple[bytes, tuple[BaseModel, ...]], ...] = (
+        (b"\x1ephases:", phases),
+        (b"\x1emodules:", modules),
+        (b"\x1elessons:", lessons),
+        (b"\x1eexercises:", exercises),
+        (b"\x1ebadges:", badges),
+    )
+    for marker, items in sections:
+        hasher.update(marker)
+        for item in items:
+            hasher.update(item.model_dump_json(by_alias=True).encode("utf-8"))
+            hasher.update(b"\n")
+    digest = hasher.hexdigest()[:16]
     return f'"{schema_version}-{digest}"'
 
 
@@ -498,17 +504,17 @@ def build_curriculum_catalog(
 
 
 def _load_json_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
-    """Read and Pydantic-validate a single static catalog JSON file."""
+    """Read and Pydantic-validate a single static catalog JSON file via Rust parser (#79)."""
     if not path.is_file():
         raise AdapterConfigurationError(f"Missing static catalog bundle: {path}")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        raw_bytes = path.read_bytes()
+    except OSError as exc:
         raise AdapterConfigurationError(
-            f"Failed to parse static catalog JSON '{path.name}': {exc}"
+            f"Failed to read static catalog JSON '{path.name}': {exc}"
         ) from exc
     try:
-        return model_cls.model_validate(raw)
+        return model_cls.model_validate_json(raw_bytes)
     except ValidationError as exc:
         raise AdapterConfigurationError(
             f"Schema validation failed for static catalog '{path.name}': {exc}"
