@@ -18,6 +18,7 @@ STORAGE_PROVIDER="${STORAGE_PROVIDER:-firestore}"
 COACH_PROVIDER="${COACH_PROVIDER:-gemini}"
 GEMINI_MODEL="${GEMINI_MODEL:-gemini-3.5-flash-lite}"
 GEMINI_SECRET_NAME="${GEMINI_SECRET_NAME:-jodachess-gemini-api-key}"
+ACTIVE_PLAYABLE_RELEASES="${ACTIVE_PLAYABLE_RELEASES:-v0.2.0,v0.3.0}"
 
 FIREBASE_WEB_API_KEY="${FIREBASE_WEB_API_KEY:-}"
 FIREBASE_AUTH_DOMAIN="${FIREBASE_AUTH_DOMAIN:-}"
@@ -66,6 +67,7 @@ Optional Environment Variables:
   AUTH_PROVIDER          firebase (default) | dev
   STORAGE_PROVIDER       firestore (default) | memory
   COACH_PROVIDER         gemini (default) | deterministic
+  ACTIVE_PLAYABLE_RELEASES Comma-separated playable releases (default: v0.2.0,v0.3.0)
 
 See docs/DEPLOY.md for Secret Manager, Firebase Authorized Domains, and $1/$5 budget alerts.
 EOF
@@ -162,6 +164,7 @@ ENV_PAIRS=(
   "FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}"
   "FIRESTORE_DATABASE=${FIRESTORE_DATABASE}"
   "GEMINI_MODEL=${GEMINI_MODEL}"
+  "ACTIVE_PLAYABLE_RELEASES=${ACTIVE_PLAYABLE_RELEASES}"
 )
 
 if [[ -n "${FIREBASE_WEB_API_KEY}" ]]; then
@@ -208,6 +211,7 @@ echo "    Project        : ${PROJECT_ID}"
 echo "    Service        : ${SERVICE_NAME}"
 echo "    Region         : ${REGION}"
 echo "    Adapters       : auth=${AUTH_PROVIDER}, storage=${STORAGE_PROVIDER}, coach=${COACH_PROVIDER}"
+echo "    Releases       : ${ACTIVE_PLAYABLE_RELEASES}"
 echo "    Scaling        : min=${MIN_INSTANCES}, max=${MAX_INSTANCES}, cpu=${CPU}, mem=${MEMORY}"
 if [[ "${COACH_PROVIDER}" == "gemini" ]]; then
   echo "    Gemini Secret  : ${GEMINI_SECRET_NAME}:latest -> GEMINI_API_KEY"

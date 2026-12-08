@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.3.10] - 2026-12-08
+
+### Added
+- Synchronized unified SemVer `0.3.10` across `pyproject.toml`, `backend/src/jodachess/__init__.py` (`models.APP_VERSION`), `.env.example`, `frontend/package.json`, `frontend/src/shared/version.ts`, `SRS.md`, `CHANGELOG.md`, and `README.md` (`#66`, `REQ-INFRA-001`, `REQ-QA-002`).
+- Wired explicit `ACTIVE_PLAYABLE_RELEASES=v0.2.0,v0.3.0` propagation in `scripts/deploy_cloud_run.sh` and added static catalog wheel-packaging verification (`10` `catalog/v1/*.json` bundles + `11` `catalog/schemas/*.schema.json`) in `backend/tests/test_container_and_deploy.py` (`#66`, `REQ-INFRA-001`).
+- Expanded `frontend/e2e/production-monolith.spec.ts` to verify `/api/health`, `/api/auth/config`, `/api/curriculum/phases` (`96/174` playable modules across Phases 1–4), Phase 3 (`eg_3_1_1`) & Phase 4 (`im_4_1_1`) module contracts, SPA deep-links, WASM/manifest headers, and zero bounding-box overflow across all 9 required viewports (`320×568`..`1280×800`) on Rapid Training, Roadmap, Phase 3 Endgame, Phase 4 Imbalance Tagger, and Badge Cabinet (`#66`, `REQ-QA-002`).
+- Executed full-stack regression verification (`pytest`, `scripts/quality_check.py`, Vitest, ESLint strict, production-monolith 9-viewport Playwright E2E) and deployed the verified `v0.3.10` monolith to Google Cloud Run (`jodachess-poc`, `europe-west1`), completing Feature `#63`, Epic `#60`, and the full `v0.3.0` MVP 2 Milestone (`65/65 SP`, `195/260 SP` cumulative) (`#66`, `REQ-INFRA-001`, `REQ-QA-002`).
+
 ## [0.3.9] - 2026-12-07
 
 ### Added

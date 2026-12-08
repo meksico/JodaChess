@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -189,3 +190,37 @@ def test_deploy_script_syntax_and_dry_run_europe_west1_guardrails() -> None:
     unescaped = out.replace("\\", "")
     assert "ADMIN_EMAILS=owner@example.com,admin2@example.com" in unescaped
     assert "--set-env-vars=^|^APP_ENV=production|AUTH_PROVIDER=firebase" in unescaped
+    assert "ACTIVE_PLAYABLE_RELEASES=v0.2.0,v0.3.0" in unescaped
+
+
+def test_pyproject_package_data_covers_v030_static_catalog_bundles() -> None:
+    """Wheel package-data globs cover all v0.3.0 static catalog JSONs and schemas (#66)."""
+    pyproject_data = tomllib.loads(
+        (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    pkg_data = pyproject_data["tool"]["setuptools"]["package-data"]["jodachess"]
+    assert "catalog/v1/*.json" in pkg_data
+    assert "catalog/schemas/*.json" in pkg_data
+
+    pkg_root = REPO_ROOT / "backend" / "src" / "jodachess"
+    bundled_files: set[str] = set()
+    for pattern in pkg_data:
+        for matched in pkg_root.glob(pattern):
+            bundled_files.add(matched.relative_to(pkg_root).as_posix())
+
+    expected_v030_bundles = {
+        "catalog/v1/phases.json",
+        "catalog/v1/modules.json",
+        "catalog/v1/badges.json",
+        "catalog/v1/lessons_p1_p2.json",
+        "catalog/v1/lessons_p3.json",
+        "catalog/v1/lessons_p4.json",
+        "catalog/v1/exercises_p1.json",
+        "catalog/v1/exercises_p2.json",
+        "catalog/v1/exercises_p3.json",
+        "catalog/v1/exercises_p4.json",
+    }
+    missing = expected_v030_bundles - bundled_files
+    assert not missing, f"Missing static catalog wheel assets: {sorted(missing)}"
+    schema_assets = [f for f in bundled_files if f.startswith("catalog/schemas/")]
+    assert len(schema_assets) >= 11

@@ -2,43 +2,44 @@
 
 **Repository:** [`meksico/JodaChess`](https://github.com/meksico/JodaChess)
 **GitHub Project (v2):** [JodaChess v0.1 POC](https://github.com/users/meksico/projects/7)
-**Milestones:** `v0.1.0` (`65 SP` · Done) + `v0.2.0` (`65 SP` · Done) + `v0.3.0` (`65 SP` · Active) + `v0.4.0` (`65 SP` · Planned) — **`260 SP` cumulative** (`193 SP` Done, `67 SP` Remaining)
+**Milestones:** `v0.1.0` (`65 SP` · Done) + `v0.2.0` (`65 SP` · Done) + `v0.3.0` (`65 SP` · Done) + `v0.4.0` (`65 SP` · Active) — **`260 SP` cumulative** (`195 SP` Done, `65 SP` Remaining)
 
 ---
 
 <!-- WBS-SUMMARY-CARD:START -->
 ## 0. Project Executive Summary Card
 
-> **Project:** `JodaChess` · **Archetype:** `fullstack-web` · **Status:** `ACTIVE` · **Milestone:** `v0.3.0`  
-> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-07 13:40 UTC`
+> **Project:** `JodaChess` · **Archetype:** `fullstack-web` · **Status:** `ACTIVE` · **Milestone:** `v0.4.0`  
+> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-08 08:37 UTC`
 
 | Delivery & Velocity | Value | PM / PO Health Score | Value | Band |
 | :--- | :--- | :--- | :---: | :---: |
-| **Progress (`SP`)** | `███████▌░░` `74.2%` (`193 / 260 SP` · `35/46` stories) | **Value Delivery Ratio (`VDR`)** | `79.6%` | `GREEN` |
-| **Active Speed** | `16.5 min/SP` (`3.63 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `9.9%` | `GREEN` |
-| **Unit Economics** | Pure `~$0.56/SP` · Loaded TCO `~$0.62/SP` | **Rework Ratio (`RWR`)** | `11.6%` | `GREEN` |
-| **Total Spend (TCO)** | `244.77M` tok (`11.27M/230.95M/2.54M`) · `~$111.12` · Cache `95.3%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
-| **Remaining Forecast** | ~18.4h · ~$41.37 | **Calibration Source** | `Local (32 stories)` | `RED` |
+| **Progress (`SP`)** | `███████▌░░` `75.0%` (`195 / 260 SP` · `36/46` stories) | **Value Delivery Ratio (`VDR`)** | `79.6%` | `GREEN` |
+| **Active Speed** | `16.5 min/SP` (`3.64 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `9.9%` | `GREEN` |
+| **Unit Economics** | Pure `~$0.56/SP` · Loaded TCO `~$0.62/SP` | **Rework Ratio (`RWR`)** | `11.7%` | `GREEN` |
+| **Total Spend (TCO)** | `248.35M` tok (`11.41M/234.37M/2.57M`) · `~$112.62` · Cache `95.4%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
+| **Remaining Forecast** | ~17.9h · ~$40.22 | **Calibration Source** | `Local (33 stories)` | `RED` |
 
 | Cost Decomposition Bucket | Absolute Tokens | API-Eq. USD | Share (`%`) | Distribution | Band |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `98.40M` | `~$42.48` | `38.2%` | `████░░░░░░` | `RED` |
-| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `87.12M` | `~$45.97` | `41.4%` | `████░░░░░░` | `GREEN` |
-| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `32.69M` | `~$11.64` | `10.5%` | `█░░░░░░░░░` | `GREEN` |
-| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `26.56M` | `~$11.03` | `9.9%` | `█░░░░░░░░░` | `GREEN` |
-| **Total Project TCO (`Direct + Overhead`)** | **`244.77M`** | **`~$111.12`** | `100.0%` | `██████████` | **`RED`** |
+| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `100.60M` | `~$43.34` | `38.5%` | `████░░░░░░` | `RED` |
+| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `87.67M` | `~$46.24` | `41.1%` | `████░░░░░░` | `GREEN` |
+| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `33.27M` | `~$11.86` | `10.5%` | `█░░░░░░░░░` | `GREEN` |
+| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `26.81M` | `~$11.18` | `9.9%` | `█░░░░░░░░░` | `GREEN` |
+| **Total Project TCO (`Direct + Overhead`)** | **`248.35M`** | **`~$112.62`** | `100.0%` | `██████████` | **`RED`** |
 <!-- WBS-SUMMARY-CARD:END -->
 
 ---
 
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
-1. **Active Target (`READY` — Final Story in `v0.3.0`):**
-   - [`#66`](https://github.com/meksico/JodaChess/issues/66) — **Run Full-Stack `v0.3.0` 9-Viewport Audit & Deploy `v0.3.0` Monolith to Cloud Run (`europe-west1`)** (`2 SP`, `P1`, Feature `#63`, Epic `#60`, `v0.3.0`)
-2. **Queued (`BACKLOG` — `v0.4.0`):**
-   - **`v0.4.0` (MVP 3 GA · `65 SP`):** `#67`–`#73` (Phase 5 Woodpecker Method + `woodpecker_cycles` + 700-puzzle bank), `#74`–`#81` (Phase 6 Soviet/Yusupov 54 modules / 24-pt exams / 21d–30d cooldowns), `#82`–`#85` (Annotated Diary + GA rollout).
-3. **Last Completed (`DONE`):**
-   - [`#65`](https://github.com/meksico/JodaChess/issues/65) — **Implement `IM-4.4.5` Move-12 Rapid Check-In Protocol, Self-Review Linkage & `ACH-PH-04` Dual Gate** (`5 SP`, `P1`, Feature `#63`, Epic `#60`, `v0.3.0`)
+1. **Active Target (`READY` — First Story in `v0.4.0`):**
+   - [`#69`](https://github.com/meksico/JodaChess/issues/69) — **Implement `woodpecker_cycles` Models, StoragePort Parity, Composite Index #7 & Batched Cycle API** (`5 SP`, `P1`, Feature `#68`, Epic `#67`, `v0.4.0`)
+2. **Queued (`BACKLOG` — `v0.4.0` MVP 3 GA · `60 SP` remaining after `#69`):**
+   - **Phase 5 Woodpecker:** `#70` (700-puzzle CC0 bank + `lessons_p5.json`), `#72` (`WoodpeckerArena` & `/woodpecker` Cycles 1–7), `#73` (Tier 5.4 Practical Transfer & `WP-5.4.6` Boss).
+   - **Phase 6 Soviet/Yusupov & GA:** `#74`–`#81` (`54` modules / `24`-pt exams / `21d`–`30d` cooldowns), `#82`–`#85` (Annotated Diary + GA rollout).
+3. **Last Completed (`DONE` — Completed `v0.3.0` MVP 2 Milestone · `65/65 SP`):**
+   - [`#66`](https://github.com/meksico/JodaChess/issues/66) — **Run Full-Stack `v0.3.0` 9-Viewport Audit & Deploy `v0.3.0` Monolith to Cloud Run (`europe-west1`)** (`2 SP`, `P1`, Feature `#63`, Epic `#60`, `v0.3.0` — shipped & deployed `v0.3.10` at `jodachess-poc-00005-ln4`)
 
 ---
 
@@ -48,7 +49,7 @@
 | --- | --- | --- | --- | --- |
 | `v0.1.0` | POC Baseline + Landscape UX Prototype + Playable Core + Gemini Coach + 5D/Feedback + Cloud Run `europe-west1` | Live shareable POC URL collecting real beginner feedback at $0/near-$0 GCP cost | 65 | 65 |
 | `v0.2.0` | Platform Hardening + Phase 1–2 Playable Curriculum (Static JSON Catalog + Dual-Rule Engine) + Streaks & 32-Badge Telemetry | MVP 1 vertical slice with 48 playable curriculum modules, `0` Firestore catalog reads, and full `STRK-01..08` / `ACH-*` loop | 65 | 65 |
-| `v0.3.0` | Live Rapid Training (`15+10`/`10+5`) + Unassisted Self-Review + Phase 3 Endgames (`24` mod) + Phase 4 Imbalances (`24` mod) | MVP 2 intermediate Silman arc (`1150→1550 Rapid`), `96/174` playable modules, Move-12 Check-In & Lucena/Philidor 6-round gate | 65 | 63 |
+| `v0.3.0` | Live Rapid Training (`15+10`/`10+5`) + Unassisted Self-Review + Phase 3 Endgames (`24` mod) + Phase 4 Imbalances (`24` mod) | MVP 2 intermediate Silman arc (`1150→1550 Rapid`), `96/174` playable modules, Move-12 Check-In & Lucena/Philidor 6-round gate | 65 | 65 |
 | `v0.4.0` | Phase 5 Woodpecker (`woodpecker_cycles`, 700-puzzle CC0 bank, 7 Cycles) + Phase 6 Yusupov (`54` mod, 24-pt exams, cooldowns) + GA | Complete `174/174` playable curriculum (`Unrated→2100+`), Annotated Diary, all 32 badges verified & Cloud Run GA | 65 | 0 |
 
 ---
@@ -115,16 +116,16 @@
 | [`#57`](https://github.com/meksico/JodaChess/issues/57) | **[FEAT] Hybrid Endgame Arena, Theoretical Draw-Hold Judge & Lucena/Philidor 6-Round Gate** *(Parent: #54)* | Feature | P0 - Critical | Σ 13 | DONE | `8.77M (330k/8.34M/94k) · ~$3.94 ~est` | v0.3.0 |
 | [`#58`](https://github.com/meksico/JodaChess/issues/58) | Implement Hybrid Puzzle+Sparring Sequencing, hold_draw Judge vs Lv 6–8 & Randomized Endgame Setups *(Parent: #57)* | Story | P0 - Critical | 8 | DONE | `8.77M (330k/8.34M/94k) · ~$3.94 ~est` | v0.3.0 |
 | [`#59`](https://github.com/meksico/JodaChess/issues/59) | Implement EG-3.3.6 6-Round Lucena & Philidor Streak Trial, EG-3.4.6 Boss & 9-Viewport E2E *(Parent: #57)* | Story | P0 - Critical | 5 | DONE | — | v0.3.0 |
-| [`#60`](https://github.com/meksico/JodaChess/issues/60) | **[EPIC] Phase 4: Imbalance-Based Thinking (IM-4.1.1..4.4.6, Silman Parts 1–5) & v0.3.0 Rollout** | Epic | P1 - High | Σ 23 | IN PROGRESS | `17.01M (580k/16.11M/317k) · ~$8.89 ~est` | v0.3.0 |
+| [`#60`](https://github.com/meksico/JodaChess/issues/60) | **[EPIC] Phase 4: Imbalance-Based Thinking (IM-4.1.1..4.4.6, Silman Parts 1–5) & v0.3.0 Rollout** | Epic | P1 - High | Σ 23 | DONE | `17.01M (580k/16.11M/317k) · ~$8.89 ~est` | v0.3.0 |
 | [`#61`](https://github.com/meksico/JodaChess/issues/61) | **[FEAT] Bilingual Phase 4 Lessons & Validated Imbalances Exercise Pool** *(Parent: #60)* | Feature | P1 - High | Σ 8 | DONE | `9.46M (303k/8.93M/232k) · ~$5.47 ~est` | v0.3.0 |
 | [`#62`](https://github.com/meksico/JodaChess/issues/62) | Generate Validated Bilingual lessons_p4.json (24 Cards) & Distinct-FEN exercises_p4.json (24 Modules) *(Parent: #61)* | Story | P1 - High | 8 | DONE | `9.46M (303k/8.93M/232k) · ~$5.47 ~est` | v0.3.0 |
-| [`#63`](https://github.com/meksico/JodaChess/issues/63) | **[FEAT] Interactive IMBALANCE_TAGGER Runner, Move-12 Rapid Check-In & v0.3.0 Cloud Run Deploy** *(Parent: #60)* | Feature | P1 - High | Σ 15 | IN PROGRESS | `7.54M (277k/7.18M/85k) · ~$3.42 ~est` | v0.3.0 |
+| [`#63`](https://github.com/meksico/JodaChess/issues/63) | **[FEAT] Interactive IMBALANCE_TAGGER Runner, Move-12 Rapid Check-In & v0.3.0 Cloud Run Deploy** *(Parent: #60)* | Feature | P1 - High | Σ 15 | DONE | `7.54M (277k/7.18M/85k) · ~$3.42 ~est` | v0.3.0 |
 | [`#64`](https://github.com/meksico/JodaChess/issues/64) | Build ImbalanceTaggerArena UI & Scoring Engine (7 Imbalances, Plan Commitment & IM-4.4.6 Boss) *(Parent: #63)* | Story | P1 - High | 8 | DONE | `7.54M (277k/7.18M/85k) · ~$3.42 ~est` | v0.3.0 |
 | [`#65`](https://github.com/meksico/JodaChess/issues/65) | Implement IM-4.4.5 Move-12 Rapid Check-In Protocol, Self-Review Linkage & ACH-PH-04 Dual Gate *(Parent: #63)* | Story | P1 - High | 5 | DONE | — | v0.3.0 |
-| [`#66`](https://github.com/meksico/JodaChess/issues/66) | Run Full-Stack v0.3.0 9-Viewport Audit & Deploy v0.3.0 Monolith to Cloud Run (europe-west1) *(Parent: #63)* | Story | P1 - High | 2 | READY | — | v0.3.0 |
+| [`#66`](https://github.com/meksico/JodaChess/issues/66) | Run Full-Stack v0.3.0 9-Viewport Audit & Deploy v0.3.0 Monolith to Cloud Run (europe-west1) *(Parent: #63)* | Story | P1 - High | 2 | DONE | — | v0.3.0 |
 | [`#67`](https://github.com/meksico/JodaChess/issues/67) | **[EPIC] Phase 5: The Woodpecker Method (WP-5.1.1..5.4.6, 7 Cycles + Rapid Transfer)** | Epic | P1 - High | Σ 26 | BACKLOG | — | v0.4.0 |
 | [`#68`](https://github.com/meksico/JodaChess/issues/68) | **[FEAT] woodpecker_cycles Persistence Layer & 700-Puzzle CC0 Tactical Bank** *(Parent: #67)* | Feature | P1 - High | Σ 13 | BACKLOG | — | v0.4.0 |
-| [`#69`](https://github.com/meksico/JodaChess/issues/69) | Implement woodpecker_cycles Models, StoragePort Parity, Composite Index #7 & Batched Cycle API *(Parent: #68)* | Story | P1 - High | 5 | BACKLOG | — | v0.4.0 |
+| [`#69`](https://github.com/meksico/JodaChess/issues/69) | Implement woodpecker_cycles Models, StoragePort Parity, Composite Index #7 & Batched Cycle API *(Parent: #68)* | Story | P1 - High | 5 | READY | — | v0.4.0 |
 | [`#70`](https://github.com/meksico/JodaChess/issues/70) | Build CC0 Lichess Seed Pipeline for lessons_p5.json (24 Cards) & exercises_p5.json (700-Puzzle Bank + Transfer Pools) *(Parent: #68)* | Story | P1 - High | 8 | BACKLOG | — | v0.4.0 |
 | [`#71`](https://github.com/meksico/JodaChess/issues/71) | **[FEAT] Woodpecker Compression Sprint Engine, Bottleneck Queue & Rapid Transfer Gate** *(Parent: #67)* | Feature | P1 - High | Σ 13 | BACKLOG | — | v0.4.0 |
 | [`#72`](https://github.com/meksico/JodaChess/issues/72) | Build WoodpeckerArena & /woodpecker Dashboard (Cycles 1–7 Timers, Bottleneck Queue & STRK-06 Exemption) *(Parent: #71)* | Story | P1 - High | 8 | BACKLOG | — | v0.4.0 |

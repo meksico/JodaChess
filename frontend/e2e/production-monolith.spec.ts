@@ -62,8 +62,8 @@ async function assertZeroOverflowAndBounds(page: Page) {
   expect(audit.outOfBounds, JSON.stringify(audit.outOfBounds)).toEqual([]);
 }
 
-test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewport Audit (#25)', () => {
-  test('serves /api/health with unified SemVer, SPA fallback HTML, WASM MIME type, and JSON API 404', async ({
+test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewport Audit (#25, #66)', () => {
+  test('serves /api/health with unified SemVer, /api/auth/config, v0.3.0 catalog endpoints, SPA fallback HTML, WASM MIME type, and JSON API 404', async ({
     request,
   }) => {
     const healthRes = await request.get('/api/health');
@@ -77,15 +77,86 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
     expect(health.version).toBe(APP_VERSION);
     expect(health.adapters.auth).toBe('dev');
 
+    const authConfigRes = await request.get('/api/auth/config');
+    expect(authConfigRes.status()).toBe(200);
+    const authConfig = (await authConfigRes.json()) as {
+      authProvider: string;
+      firebaseConfig: unknown;
+    };
+    expect(authConfig.authProvider).toBe('dev');
+
+    const phasesRes = await request.get('/api/curriculum/phases');
+    expect(phasesRes.status()).toBe(200);
+    expect(phasesRes.headers()['x-catalog-etag']).toBeTruthy();
+    const phasesBody = (await phasesRes.json()) as {
+      activeReleases?: string[];
+      phases: Array<{
+        phase: { phaseId: string; playableInRelease: string };
+        totalModules: number;
+        playableModules: number;
+        modules: Array<{ module: { moduleId: string; playableInRelease: string } }>;
+      }>;
+    };
+    expect(phasesBody.phases).toHaveLength(6);
+    expect(phasesBody.activeReleases).toEqual(expect.arrayContaining(['v0.2.0', 'v0.3.0']));
+    const totalModules = phasesBody.phases.reduce((sum, p) => sum + p.modules.length, 0);
+    const playableV030 = phasesBody.phases.reduce(
+      (sum, p) =>
+        sum +
+        p.modules.filter(
+          (item) =>
+            item.module.playableInRelease === 'v0.2.0' ||
+            item.module.playableInRelease === 'v0.3.0',
+        ).length,
+      0,
+    );
+    const reportedPlayable = phasesBody.phases.reduce((sum, p) => sum + p.playableModules, 0);
+    expect(totalModules).toBe(174);
+    expect(playableV030).toBe(96);
+    expect(reportedPlayable).toBe(96);
+
+    const p3Res = await request.get('/api/curriculum/modules/eg_3_1_1');
+    expect(p3Res.status()).toBe(200);
+    const p3Body = (await p3Res.json()) as {
+      module: { moduleId: string };
+      lessons: unknown[];
+      exercises: unknown[];
+    };
+    expect(p3Body.module.moduleId).toBe('eg_3_1_1');
+    expect(p3Body.lessons.length).toBeGreaterThan(0);
+    expect(p3Body.exercises.length).toBeGreaterThan(0);
+
+    const p4Res = await request.get('/api/curriculum/modules/im_4_1_1');
+    expect(p4Res.status()).toBe(200);
+    const p4Body = (await p4Res.json()) as {
+      module: { moduleId: string };
+      lessons: unknown[];
+      exercises: unknown[];
+    };
+    expect(p4Body.module.moduleId).toBe('im_4_1_1');
+    expect(p4Body.lessons.length).toBeGreaterThan(0);
+    expect(p4Body.exercises.length).toBeGreaterThan(0);
+
     const manifestRes = await request.get('/manifest.webmanifest');
     expect(manifestRes.status()).toBe(200);
     expect(manifestRes.headers()['content-type']).toContain('application/manifest+json');
     expect(manifestRes.headers()['cache-control']).toBe('no-cache');
 
+    for (const deepPath of [
+      '/play?mode=etude&id=etude-1',
+      '/play?mode=rapid_training&tc=15%2B10&level=4',
+      '/roadmap?phase=phase_4',
+      '/learn/eg_3_1_1?tab=practice',
+      '/learn/im_4_1_1?tab=practice',
+      '/profile/badges',
+    ]) {
+      const spaDeepRes = await request.get(deepPath);
+      expect(spaDeepRes.status(), `SPA fallback failed for ${deepPath}`).toBe(200);
+      expect(spaDeepRes.headers()['content-type']).toContain('text/html');
+      expect(spaDeepRes.headers()['cache-control']).toBe('no-cache');
+    }
+
     const spaDeepRes = await request.get('/play?mode=etude&id=etude-1');
-    expect(spaDeepRes.status()).toBe(200);
-    expect(spaDeepRes.headers()['content-type']).toContain('text/html');
-    expect(spaDeepRes.headers()['cache-control']).toBe('no-cache');
     const html = await spaDeepRes.text();
     const assetMatch = html.match(/\/assets\/[^"']+\.js/);
     expect(assetMatch, 'Expected hashed Vite JS bundle in production index.html').not.toBeNull();
@@ -113,7 +184,7 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
   });
 
   for (const vp of ALL_REQUIRED_VIEWPORTS) {
-    test(`zero runtime errors and zero bounding-box overflow at ${vp.name} (${vp.width}x${vp.height})`, async ({
+    test(`zero runtime errors and zero bounding-box overflow across v0.3.0 routes at ${vp.name} (${vp.width}x${vp.height})`, async ({
       page,
     }) => {
       const consoleErrors: string[] = [];
@@ -128,18 +199,36 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
       });
 
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto('/play?mode=sparring&level=1');
+      await page.goto('/play?mode=rapid_training&tc=15%2B10&level=4');
 
       if (vp.expectPortraitGuard) {
         await expect(page.locator(`#${ANCHORS.portraitGuard}`)).toBeVisible();
         await expect(page.locator(`#${ANCHORS.playArena}`)).toHaveCount(0);
+        await assertZeroOverflowAndBounds(page);
       } else {
         await expect(page.locator(`#${ANCHORS.portraitGuard}`)).toHaveCount(0);
         await expect(page.locator(`#${ANCHORS.playArena}`)).toBeVisible();
+        await expect(page.locator(`#${ANCHORS.playArenaClock}`)).toBeVisible();
         await expect(page.locator(`#${ANCHORS.coachCorner}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
+
+        await page.goto('/roadmap?phase=phase_4');
+        await expect(page.locator(`#${ANCHORS.roadmapDrawer}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
+
+        await page.goto('/learn/eg_3_1_1?tab=practice');
+        await expect(page.locator(`#${ANCHORS.learnArenaEndgame}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
+
+        await page.goto('/learn/im_4_1_1?tab=practice');
+        await expect(page.locator(`#${ANCHORS.learnArenaImbalance}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
+
+        await page.goto('/profile/badges');
+        await expect(page.locator(`#${ANCHORS.badgeCabinet}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
       }
 
-      await assertZeroOverflowAndBounds(page);
       expect(consoleErrors, `Console errors: ${consoleErrors.join(' | ')}`).toEqual([]);
       expect(pageErrors, `Page errors: ${pageErrors.join(' | ')}`).toEqual([]);
     });
