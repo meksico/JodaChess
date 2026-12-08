@@ -42,15 +42,15 @@ INDEXES_PATH: Path = REPO_ROOT / "firestore.indexes.json"
 SCHEMAS_DIR: Path = REPO_ROOT / "backend" / "src" / "jodachess" / "catalog" / "schemas"
 
 
-def test_firestore_indexes_manifest_has_all_six_composite_indexes() -> None:
-    """Verify firestore.indexes.json defines all 6 required composite indexes cleanly."""
+def test_firestore_indexes_manifest_has_all_seven_composite_indexes() -> None:
+    """Verify firestore.indexes.json defines all 7 required composite indexes cleanly."""
     assert INDEXES_PATH.is_file(), "firestore.indexes.json must exist at repo root"
     raw = json.loads(INDEXES_PATH.read_text(encoding="utf-8"))
     assert "indexes" in raw and isinstance(raw["indexes"], list)
     assert "fieldOverrides" in raw and isinstance(raw["fieldOverrides"], list)
 
     indexes = raw["indexes"]
-    assert len(indexes) == 6
+    assert len(indexes) == 7
 
     signatures: set[tuple[str, tuple[tuple[str, str], ...]]] = set()
     for entry in indexes:
@@ -89,6 +89,7 @@ def test_firestore_indexes_manifest_has_all_six_composite_indexes() -> None:
             ),
         ),
         ("pulses", (("createdAt", "DESCENDING"), ("__name__", "ASCENDING"))),
+        ("woodpecker_cycles", (("uid", "ASCENDING"), ("cycleNumber", "DESCENDING"))),
     }
     assert signatures == expected
 

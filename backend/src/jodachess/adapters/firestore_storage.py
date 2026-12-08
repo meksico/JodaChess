@@ -50,6 +50,11 @@ from jodachess.domain.models import (
     UserProfilePatchRequest,
     UserSettings,
     UserStreakState,
+    WoodpeckerCycleRecord,
+)
+from jodachess.domain.woodpecker_engine import (
+    format_woodpecker_doc_id,
+    get_target_window_hours,
 )
 
 USERS_COLLECTION: str = "users"
@@ -60,6 +65,7 @@ USER_MODULE_PROGRESS_COLLECTION: str = "user_module_progress"
 USER_EXERCISE_STATES_COLLECTION: str = "user_exercise_states"
 USER_STREAK_STATES_COLLECTION: str = "user_streak_states"
 USER_ACHIEVEMENTS_COLLECTION: str = "user_achievements"
+WOODPECKER_CYCLES_COLLECTION: str = "woodpecker_cycles"
 SYSTEM_COUNTERS_COLLECTION: str = "system_counters"
 ADMIN_FEEDBACK_COUNTER_DOC_ID: str = "admin_feedback"
 _ORDER_DESCENDING: str = "DESCENDING"
@@ -1332,3 +1338,102 @@ class FirestoreStorageAdapter:
             batch.commit()
             return [record.model_copy(deep=True) for record in records]
         return [self.upsert_achievement(record) for record in records]
+
+    def _deserialize_woodpecker_cycle(
+        self,
+        doc_id: str,
+        raw: Mapping[str, object],
+    ) -> WoodpeckerCycleRecord:
+        """Parse a Firestore woodpecker_cycles/{uid}__c{1..7} document safely."""
+        fallback_uid, _, fallback_suffix = doc_id.partition("__c")
+        raw_cycle_num = raw.get("cycleNumber")
+        if isinstance(raw_cycle_num, int) and not isinstance(raw_cycle_num, bool):
+            cycle_num = raw_cycle_num
+        elif fallback_suffix.isdigit():
+            cycle_num = int(fallback_suffix)
+        else:
+            cycle_num = 1
+        uid = str(raw.get("uid") or fallback_uid)
+        raw_completed_at = raw.get("completedAt")
+        completed_at = (
+            _normalize_timestamp(raw_completed_at, fallback="") or None
+            if raw_completed_at is not None
+            else None
+        )
+        raw_deadline = raw.get("windowDeadlineAt")
+        window_deadline = (
+            _normalize_timestamp(raw_deadline, fallback="") or None
+            if raw_deadline is not None
+            else None
+        )
+        started_at = _normalize_timestamp(raw.get("startedAt"), fallback=utc_now_iso())
+        updated_at = _normalize_timestamp(raw.get("updatedAt"), fallback=started_at)
+        payload: dict[str, object] = dict(raw)
+        payload["id"] = str(raw.get("id") or doc_id)
+        payload["uid"] = uid
+        payload["cycleNumber"] = cycle_num
+        payload["targetWindowHours"] = raw.get(
+            "targetWindowHours",
+            get_target_window_hours(cycle_num),
+        )
+        payload["startedAt"] = started_at
+        payload["completedAt"] = completed_at
+        payload["updatedAt"] = updated_at
+        payload["windowDeadlineAt"] = window_deadline
+        return WoodpeckerCycleRecord.model_validate(payload)
+
+    def get_woodpecker_cycle(
+        self,
+        uid: str,
+        cycle_number: int,
+    ) -> WoodpeckerCycleRecord | None:
+        """Fetch woodpecker_cycles/{uid}__c{cycleNumber} with O(1) point read."""
+        doc_id = format_woodpecker_doc_id(uid, cycle_number)
+        snapshot = (
+            self._client.collection(WOODPECKER_CYCLES_COLLECTION)
+            .document(doc_id)
+            .get()
+        )
+        if not snapshot.exists:
+            return None
+        data = snapshot.to_dict()
+        if not isinstance(data, Mapping):
+            return None
+        return self._deserialize_woodpecker_cycle(snapshot.id, data)
+
+    def list_woodpecker_cycles(self, uid: str) -> list[WoodpeckerCycleRecord]:
+        """List woodpecker_cycles for uid ordered cycleNumber DESC (Composite Index #7)."""
+        col = self._client.collection(WOODPECKER_CYCLES_COLLECTION)
+        query: object = _apply_where(col, "uid", "==", uid)
+        query = _apply_order_by(query, "cycleNumber", _ORDER_DESCENDING)
+        stream_fn = getattr(query, "stream", None)
+        snapshots = list(stream_fn()) if callable(stream_fn) else list(col.stream())
+
+        records: list[WoodpeckerCycleRecord] = []
+        for snap in snapshots:
+            if not snap.exists:
+                continue
+            data = snap.to_dict()
+            if not isinstance(data, Mapping):
+                continue
+            rec = self._deserialize_woodpecker_cycle(snap.id, data)
+            if rec.uid != uid:
+                continue
+            records.append(rec)
+        records.sort(key=lambda item: item.cycle_number, reverse=True)
+        return records
+
+    def upsert_woodpecker_cycle(
+        self,
+        cycle: WoodpeckerCycleRecord,
+    ) -> WoodpeckerCycleRecord:
+        """Persist woodpecker_cycles/{uid}__c{cycleNumber} via full replace write."""
+        doc_id = format_woodpecker_doc_id(cycle.uid, cycle.cycle_number)
+        stored = cycle.model_copy(deep=True, update={"id": doc_id})
+        payload = stored.model_dump(by_alias=True)
+        (
+            self._client.collection(WOODPECKER_CYCLES_COLLECTION)
+            .document(doc_id)
+            .set(payload, merge=False)
+        )
+        return stored.model_copy(deep=True)

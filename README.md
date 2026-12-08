@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.3.10` (v0.3.0 MVP 2 Complete — Phases 1–4, Rapid Training, Self-Review & Cloud Run Monolith)  
+> **Version:** `0.4.0` (v0.4.0 MVP 3 GA Active — Phase 5 `woodpecker_cycles` Persistence & API · v0.3.0 MVP 2 Deployed)  
 > **Target Audience:** Beginners through intermediate club players (`Unrated → 1550+ Rapid` live in `v0.3.0`; `2100+` in `v0.4.0`).  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 
@@ -60,7 +60,7 @@ npm run dev
 
 - **GitHub Repository:** [`meksico/JodaChess`](https://github.com/meksico/JodaChess) *(Private)*
 - **GitHub Project (v2):** [JodaChess v0.1 POC](https://github.com/users/meksico/projects/7)
-- [`SRS.md`](SRS.md) — Software Requirements Specification (`v0.3.10`, `REQ-*` IDs, Scoring Formulas & Canonical FENs)
+- [`SRS.md`](SRS.md) — Software Requirements Specification (`v0.4.0`, `REQ-*` IDs, Scoring Formulas & Canonical FENs)
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — Neuro-Symbolic flow, Hexagonal ports/adapters, API schemas, `anchors.ts`/`routes.ts`, `568×320` budget & GCP Free-Tier guardrails
 - [`docs/DEPLOY.md`](docs/DEPLOY.md) — Cloud Run `europe-west1` deploy runbook, Secret Manager, Firebase Authorized Domains & `$1`/`$5` Billing Budget alerts
 - [`WBS.md`](WBS.md) — Live Work Breakdown Structure, Story Points, Token Telemetry & Executive Summary Card

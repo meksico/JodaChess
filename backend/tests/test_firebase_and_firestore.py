@@ -1341,3 +1341,101 @@ def test_admin_feedback_pagination_date_bounds_and_adapter_parity() -> None:
     assert len(m_dated.pulses) == 1
     assert m_dated.kpis.total_events == 6
     assert f_dated.kpis.total_events == 6
+
+
+def test_firestore_woodpecker_cycles_parity_index7_and_legacy_deserialization() -> None:
+    """Verify woodpecker_cycles O(1) point read, Index #7 query, full-replace & parity."""
+    from jodachess.domain.models import WoodpeckerCycleRecord
+
+    mem = InMemoryStorageAdapter()
+    fake_db = _FakeFirestoreClient()
+    fs = FirestoreStorageAdapter(client=fake_db)
+
+    # Seed a minimal 15-field canonical Firestore doc (DB_DESIGN.md Section 3.2)
+    fake_db.collections.setdefault("woodpecker_cycles", {})["u-wp__c1"] = {
+        "id": "u-wp__c1",
+        "uid": "u-wp",
+        "cycleNumber": 1,
+        "status": "completed",
+        "deckSize": 700,
+        "completedCount": 700,
+        "correctCount": 595,
+        "accuracyPct": 85.0,
+        "targetWindowHours": 672,
+        "activeElapsedSec": 14000,
+        "batchCheckpointsCount": 14,
+        "bottleneckIds": ["wp_core_001", "wp_core_002"],
+        "startedAt": datetime(2026, 11, 1, 8, 0, 0, tzinfo=timezone.utc),
+        "completedAt": datetime(2026, 11, 15, 8, 0, 0, tzinfo=timezone.utc),
+        "updatedAt": datetime(2026, 11, 15, 8, 0, 0, tzinfo=timezone.utc),
+    }
+
+    loaded = fs.get_woodpecker_cycle("u-wp", 1)
+    assert loaded is not None
+    assert loaded.id == "u-wp__c1"
+    assert loaded.cycle_number == 1
+    assert loaded.accuracy_pct == 85.0
+    assert loaded.started_at == "2026-11-01T08:00:00Z"
+    assert loaded.completed_at == "2026-11-15T08:00:00Z"
+    assert fake_db.reads.get("woodpecker_cycles") == 1
+
+    # Upsert Cycle 3 and Cycle 2 on both adapters and confirm DESC order + 0 full scans
+    c2 = WoodpeckerCycleRecord(
+        id="u-wp__c2",
+        uid="u-wp",
+        cycle_number=2,
+        status="in_progress",
+        deck_size=700,
+        completed_count=50,
+        correct_count=45,
+        accuracy_pct=90.0,
+        target_window_hours=336,
+        active_elapsed_sec=750,
+        batch_checkpoints_count=1,
+        bottleneck_ids=["wp_core_010"],
+        started_at="2026-12-01T08:00:00Z",
+        updated_at="2026-12-01T08:15:00Z",
+        exercise_timings_ms={"wp_core_010": 22000},
+    )
+    c3 = WoodpeckerCycleRecord(
+        id="u-wp__c3",
+        uid="u-wp",
+        cycle_number=3,
+        status="in_progress",
+        deck_size=700,
+        completed_count=25,
+        correct_count=23,
+        accuracy_pct=92.0,
+        target_window_hours=168,
+        active_elapsed_sec=300,
+        batch_checkpoints_count=1,
+        bottleneck_ids=["wp_core_020"],
+        started_at="2026-12-05T08:00:00Z",
+        updated_at="2026-12-05T08:10:00Z",
+    )
+    mem.upsert_woodpecker_cycle(loaded)
+    for rec in (c2, c3):
+        mem.upsert_woodpecker_cycle(rec)
+        fs.upsert_woodpecker_cycle(rec)
+
+    fake_db.full_scans.clear()
+    fake_db.queries.clear()
+    fs_list = fs.list_woodpecker_cycles("u-wp")
+    mem_list = mem.list_woodpecker_cycles("u-wp")
+    assert fake_db.full_scans == {}
+    assert fake_db.queries.get("woodpecker_cycles") == 1
+    assert [c.cycle_number for c in fs_list] == [3, 2, 1]
+    assert [c.cycle_number for c in mem_list] == [3, 2, 1]
+
+    # Full-replace upsert wipes stale exerciseTimingsMs keys cleanly on cycle reset
+    c2_reset = c2.model_copy(
+        update={
+            "completed_count": 1,
+            "correct_count": 1,
+            "exercise_timings_ms": {"wp_core_099": 5000},
+        }
+    )
+    fs.upsert_woodpecker_cycle(c2_reset)
+    reloaded_c2 = fs.get_woodpecker_cycle("u-wp", 2)
+    assert reloaded_c2 is not None
+    assert reloaded_c2.exercise_timings_ms == {"wp_core_099": 5000}

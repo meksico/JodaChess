@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-08
+
+### Added
+- Added `WoodpeckerCycleRecord`, `WoodpeckerPuzzleAttempt`, `WoodpeckerBatchCreateRequest`, `WoodpeckerWindowSpec`, `WoodpeckerBatchResponse`, and `WoodpeckerCyclesListResponse` domain models in `backend/src/jodachess/domain/models.py` (`#69`, `REQ-WP-001`).
+- Implemented pure deterministic 7-cycle compression engine `backend/src/jodachess/domain/woodpecker_engine.py` covering window validation (`672h → 336h → 168h → 84h → 48h → 24h → 6h`), live deadline/expiration projection, accuracy & speed compression ratio vs Cycle 1 baseline, `<1.5s` blind-guessing spam detection, slowest-15% + missed bottleneck extraction capped at `<= 150` IDs, and `batchId` idempotency (`#69`, `REQ-WP-001`, `REQ-NFR-001`).
+- Extended `StoragePort` (`backend/src/jodachess/ports/storage.py`) with `get_woodpecker_cycle`, `list_woodpecker_cycles`, and `upsert_woodpecker_cycle` across `InMemoryStorageAdapter` and `FirestoreStorageAdapter` with 100% parity (`woodpecker_cycles/{uid}__c{1..7}`) and added Composite Index #7 (`woodpecker_cycles`: `uid ASC, cycleNumber DESC`) to `firestore.indexes.json` (`#69`, `REQ-WP-001`, `REQ-NFR-003`).
+- Exposed zero-write `GET /api/woodpecker/cycles` and idempotent `POST /api/woodpecker/cycles/{cycleNumber}/batch` (`<= 2` writes/batch, `<= 20` writes per 700-puzzle cycle, `0` writes on replay) in `backend/src/jodachess/presentation/app.py`, verified by `backend/tests/test_woodpecker_api.py`, `backend/tests/test_firebase_and_firestore.py`, `backend/tests/test_v020_contracts.py` (`97/97` pytest), and `scripts/quality_check.py` (`#69`, `REQ-WP-001`, `REQ-NFR-001`, `REQ-NFR-003`).
+
 ## [0.3.10] - 2026-12-08
 
 ### Added

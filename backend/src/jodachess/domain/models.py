@@ -57,6 +57,7 @@ AchievementFamily = Literal[
     "STREAK_CADENCE",
 ]
 AchievementTierRank = Literal["BRONZE", "SILVER", "GOLD", "MASTER"]
+WoodpeckerCycleStatus = Literal["in_progress", "completed", "expired"]
 
 
 class _CamelModel(BaseModel):
@@ -1070,6 +1071,184 @@ class UserAchievementRecord(_CamelModel):
     target_threshold: float = Field(gt=0.0, alias="targetThreshold")
     unlocked: bool = False
     unlocked_at: str | None = Field(default=None, alias="unlockedAt")
+
+
+class WoodpeckerCycleRecord(_CamelModel):
+    """Persisted woodpecker_cycles/{uid}__c{1..7} compression sprint state (#69, REQ-WP-001)."""
+
+    id: str
+    uid: str
+    cycle_number: int = Field(ge=1, le=7, alias="cycleNumber")
+    status: WoodpeckerCycleStatus = "in_progress"
+    deck_size: int = Field(default=700, ge=1, le=700, alias="deckSize")
+    completed_count: int = Field(default=0, ge=0, le=700, alias="completedCount")
+    correct_count: int = Field(default=0, ge=0, le=700, alias="correctCount")
+    accuracy_pct: float = Field(default=0.0, ge=0.0, le=100.0, alias="accuracyPct")
+    target_window_hours: int = Field(ge=6, le=672, alias="targetWindowHours")
+    active_elapsed_sec: int = Field(default=0, ge=0, alias="activeElapsedSec")
+    batch_checkpoints_count: int = Field(default=0, ge=0, alias="batchCheckpointsCount")
+    bottleneck_ids: list[str] = Field(default_factory=list, alias="bottleneckIds")
+    started_at: str = Field(alias="startedAt")
+    completed_at: str | None = Field(default=None, alias="completedAt")
+    updated_at: str = Field(alias="updatedAt")
+    last_batch_id: str | None = Field(default=None, alias="lastBatchId")
+    processed_batch_ids: list[str] = Field(default_factory=list, alias="processedBatchIds")
+    missed_exercise_ids: list[str] = Field(default_factory=list, alias="missedExerciseIds")
+    exercise_timings_ms: dict[str, int] = Field(
+        default_factory=dict,
+        alias="exerciseTimingsMs",
+    )
+    blind_guess_count: int = Field(default=0, ge=0, alias="blindGuessCount")
+    avg_solve_time_sec: float = Field(default=0.0, ge=0.0, alias="avgSolveTimeSec")
+    speed_compression_ratio: float | None = Field(
+        default=None,
+        ge=0.0,
+        alias="speedCompressionRatio",
+    )
+    window_deadline_at: str | None = Field(default=None, alias="windowDeadlineAt")
+    window_remaining_sec: int | None = Field(
+        default=None,
+        ge=0,
+        alias="windowRemainingSec",
+    )
+
+    @model_validator(mode="after")
+    def _validate_counts(self) -> WoodpeckerCycleRecord:
+        """Ensure completed/correct counters stay logically bounded within deckSize."""
+        if self.completed_count > self.deck_size:
+            raise ValueError("completedCount cannot exceed deckSize.")
+        if self.correct_count > self.completed_count:
+            raise ValueError("correctCount cannot exceed completedCount.")
+        return self
+
+
+class WoodpeckerPuzzleAttempt(_CamelModel):
+    """Single puzzle solve outcome inside a batched Woodpecker checkpoint payload."""
+
+    exercise_id: str = Field(alias="exerciseId")
+    deck_index: int | None = Field(default=None, ge=1, le=700, alias="deckIndex")
+    solved: bool
+    first_try: bool = Field(default=True, alias="firstTry")
+    time_spent_ms: int = Field(ge=0, le=3_600_000, alias="timeSpentMs")
+    wrong_moves_count: int = Field(default=0, ge=0, le=50, alias="wrongMovesCount")
+    blind_guess_flagged: bool = Field(default=False, alias="blindGuessFlagged")
+
+    @field_validator("exercise_id")
+    @classmethod
+    def _check_exercise_id(cls, value: str) -> str:
+        """Validate curriculum exerciseId format."""
+        return _validate_exercise_id(value)
+
+
+class WoodpeckerBatchCreateRequest(_CamelModel):
+    """Idempotent batched checkpoint payload for POST /api/woodpecker/cycles/{n}/batch."""
+
+    batch_id: str = Field(alias="batchId")
+    deck_size: int = Field(default=700, ge=1, le=700, alias="deckSize")
+    attempts: list[WoodpeckerPuzzleAttempt] = Field(min_length=1, max_length=100)
+    active_elapsed_sec: int | None = Field(
+        default=None,
+        ge=0,
+        le=86400,
+        alias="activeElapsedSec",
+    )
+    reset_cycle: bool = Field(default=False, alias="resetCycle")
+
+    @field_validator("batch_id")
+    @classmethod
+    def _check_batch_id(cls, value: str) -> str:
+        """Validate batchId format for idempotent deduplication."""
+        return _validate_session_id(value)
+
+    @model_validator(mode="after")
+    def _validate_unique_attempts(self) -> WoodpeckerBatchCreateRequest:
+        """Reject duplicate exerciseIds within a single batch checkpoint."""
+        seen: set[str] = set()
+        for attempt in self.attempts:
+            if attempt.exercise_id in seen:
+                raise ValueError(
+                    f"Duplicate exerciseId '{attempt.exercise_id}' in batch attempts."
+                )
+            seen.add(attempt.exercise_id)
+        return self
+
+
+class WoodpeckerWindowSpec(_CamelModel):
+    """Static compression window specification for one of the 7 Woodpecker cycles."""
+
+    cycle_number: int = Field(ge=1, le=7, alias="cycleNumber")
+    target_window_hours: int = Field(ge=6, le=672, alias="targetWindowHours")
+    target_accuracy_pct: float = Field(ge=0.0, le=100.0, alias="targetAccuracyPct")
+    window_compression_factor: float = Field(ge=1.0, alias="windowCompressionFactor")
+
+
+class WoodpeckerBatchResponse(_CamelModel):
+    """Server evaluation result for POST /api/woodpecker/cycles/{cycleNumber}/batch."""
+
+    cycle: WoodpeckerCycleRecord
+    batch_id: str = Field(alias="batchId")
+    idempotent_replay: bool = Field(default=False, alias="idempotentReplay")
+    accepted_attempts_count: int = Field(ge=0, alias="acceptedAttemptsCount")
+    duplicate_exercises_skipped: int = Field(
+        default=0,
+        ge=0,
+        alias="duplicateExercisesSkipped",
+    )
+    batch_correct_count: int = Field(ge=0, alias="batchCorrectCount")
+    batch_accuracy_pct: float = Field(ge=0.0, le=100.0, alias="batchAccuracyPct")
+    blind_guess_detected_in_batch: int = Field(
+        default=0,
+        ge=0,
+        alias="blindGuessDetectedInBatch",
+    )
+    blind_guess_warning: bool = Field(default=False, alias="blindGuessWarning")
+    cycle_completed_now: bool = Field(default=False, alias="cycleCompletedNow")
+    cycle_expired_now: bool = Field(default=False, alias="cycleExpiredNow")
+    window_compression_factor: float = Field(ge=1.0, alias="windowCompressionFactor")
+    accuracy_delta_vs_cycle1: float | None = Field(
+        default=None,
+        alias="accuracyDeltaVsCycle1",
+    )
+    recorded_at: str = Field(alias="recordedAt")
+
+
+class WoodpeckerCyclesListResponse(_CamelModel):
+    """Summary response for GET /api/woodpecker/cycles (newest cycleNumber DESC)."""
+
+    cycles: list[WoodpeckerCycleRecord] = Field(default_factory=list)
+    active_cycle_number: int | None = Field(default=None, alias="activeCycleNumber")
+    latest_completed_cycle_number: int | None = Field(
+        default=None,
+        alias="latestCompletedCycleNumber",
+    )
+    recommended_next_cycle_number: int = Field(
+        default=1,
+        ge=1,
+        le=7,
+        alias="recommendedNextCycleNumber",
+    )
+    total_cycles: int = Field(default=7, alias="totalCycles")
+    target_windows: list[WoodpeckerWindowSpec] = Field(
+        default_factory=list,
+        alias="targetWindows",
+    )
+    bottleneck_queue_ids: list[str] = Field(
+        default_factory=list,
+        alias="bottleneckQueueIds",
+    )
+    cycle1_baseline_avg_sec: float | None = Field(
+        default=None,
+        alias="cycle1BaselineAvgSec",
+    )
+    best_speed_compression_ratio: float | None = Field(
+        default=None,
+        ge=0.0,
+        alias="bestSpeedCompressionRatio",
+    )
+    single_day_sprint_verified: bool = Field(
+        default=False,
+        alias="singleDaySprintVerified",
+    )
 
 
 GameCreateResponse.model_rebuild()

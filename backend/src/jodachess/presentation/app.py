@@ -7,7 +7,16 @@ import traceback
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Body, Depends, FastAPI, Header, Query, Request, status
+from fastapi import (
+    Body,
+    Depends,
+    FastAPI,
+    Header,
+    Path as FastApiPath,
+    Query,
+    Request,
+    status,
+)
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from jodachess.config import Settings
@@ -68,6 +77,9 @@ from jodachess.domain.models import (
     HealthResponse,
     UserProfile,
     UserProfilePatchRequest,
+    WoodpeckerBatchCreateRequest,
+    WoodpeckerBatchResponse,
+    WoodpeckerCyclesListResponse,
 )
 from jodachess.domain.progression_gate import (
     build_curriculum_phases_response,
@@ -82,6 +94,11 @@ from jodachess.domain.streak_engine import (
     apply_game_to_streak,
     build_gamification_summary,
     parse_utc_iso,
+)
+from jodachess.domain.woodpecker_engine import (
+    build_woodpecker_cycles_list_response,
+    plan_woodpecker_batch,
+    validate_cycle_number,
 )
 from jodachess.presentation.dependencies import AppContainer, build_container
 
@@ -867,6 +884,58 @@ def _register_api_routes(app: FastAPI) -> None:
         response.headers["X-Catalog-ETag"] = catalog.etag
         response.headers["Cache-Control"] = "private, no-cache"
         return summary
+
+    @app.get(
+        "/api/woodpecker/cycles",
+        response_model=WoodpeckerCyclesListResponse,
+        response_model_by_alias=True,
+        tags=["woodpecker"],
+    )
+    def get_woodpecker_cycles(
+        response: Response,
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> WoodpeckerCyclesListResponse:
+        """Return projected Woodpecker Cycles 1-7 history newest-first (0 writes)."""
+        stored_cycles = container.storage.list_woodpecker_cycles(user.uid)
+        result = build_woodpecker_cycles_list_response(
+            stored_cycles,
+            now_utc=parse_utc_iso(utc_now_iso()),
+        )
+        response.headers["Cache-Control"] = "private, no-cache"
+        return result
+
+    @app.post(
+        "/api/woodpecker/cycles/{cycleNumber}/batch",
+        response_model=WoodpeckerBatchResponse,
+        response_model_by_alias=True,
+        tags=["woodpecker"],
+    )
+    def post_woodpecker_cycle_batch(
+        cycle_number: Annotated[int, FastApiPath(alias="cycleNumber")],
+        payload: WoodpeckerBatchCreateRequest,
+        user: Annotated[UserProfile, Depends(_get_user_for_write)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> WoodpeckerBatchResponse:
+        """Idempotently persist a batched Woodpecker checkpoint (<=2 writes/batch)."""
+        validated_cycle = validate_cycle_number(cycle_number)
+        existing_cycle = container.storage.get_woodpecker_cycle(user.uid, validated_cycle)
+        cycle1_cycle = (
+            container.storage.get_woodpecker_cycle(user.uid, 1)
+            if validated_cycle > 1
+            else None
+        )
+        plan = plan_woodpecker_batch(
+            uid=user.uid,
+            cycle_number=validated_cycle,
+            request=payload,
+            existing_cycle=existing_cycle,
+            cycle1_cycle=cycle1_cycle,
+            now_iso=utc_now_iso(),
+        )
+        if plan.should_write:
+            container.storage.upsert_woodpecker_cycle(plan.cycle)
+        return plan.response
 
 
 def _resolve_static_media_type(path: Path) -> str | None:

@@ -36,7 +36,9 @@ from jodachess.domain.models import (
     UserProfile,
     UserProfilePatchRequest,
     UserStreakState,
+    WoodpeckerCycleRecord,
 )
+from jodachess.domain.woodpecker_engine import format_woodpecker_doc_id
 
 
 class InMemoryStorageAdapter:
@@ -55,6 +57,7 @@ class InMemoryStorageAdapter:
         self._exercise_states: dict[str, UserExerciseState] = {}
         self._streak_states: dict[str, UserStreakState] = {}
         self._achievements: dict[str, UserAchievementRecord] = {}
+        self._woodpecker_cycles: dict[str, WoodpeckerCycleRecord] = {}
 
     def get_user(self, uid: str) -> UserProfile | None:
         """Fetch an existing user profile by uid without mutating state."""
@@ -475,3 +478,36 @@ class InMemoryStorageAdapter:
                 self._achievements[doc_id] = stored
                 saved.append(stored.model_copy(deep=True))
         return saved
+
+    def get_woodpecker_cycle(
+        self,
+        uid: str,
+        cycle_number: int,
+    ) -> WoodpeckerCycleRecord | None:
+        """Fetch woodpecker_cycles/{uid}__c{cycleNumber} from in-memory store."""
+        doc_id = format_woodpecker_doc_id(uid, cycle_number)
+        with self._lock:
+            record = self._woodpecker_cycles.get(doc_id)
+            return record.model_copy(deep=True) if record is not None else None
+
+    def list_woodpecker_cycles(self, uid: str) -> list[WoodpeckerCycleRecord]:
+        """List Woodpecker cycles for uid ordered by cycleNumber DESC."""
+        with self._lock:
+            items = [
+                item.model_copy(deep=True)
+                for item in self._woodpecker_cycles.values()
+                if item.uid == uid
+            ]
+        items.sort(key=lambda item: item.cycle_number, reverse=True)
+        return items
+
+    def upsert_woodpecker_cycle(
+        self,
+        cycle: WoodpeckerCycleRecord,
+    ) -> WoodpeckerCycleRecord:
+        """Store or replace woodpecker_cycles/{uid}__c{cycleNumber}."""
+        doc_id = format_woodpecker_doc_id(cycle.uid, cycle.cycle_number)
+        stored = cycle.model_copy(deep=True, update={"id": doc_id})
+        with self._lock:
+            self._woodpecker_cycles[doc_id] = stored
+        return stored.model_copy(deep=True)

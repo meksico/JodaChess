@@ -22,6 +22,7 @@ from jodachess.domain.models import (
     UserProfile,
     UserProfilePatchRequest,
     UserStreakState,
+    WoodpeckerCycleRecord,
 )
 
 
@@ -168,4 +169,23 @@ class StoragePort(Protocol):
         records: Sequence[UserAchievementRecord],
     ) -> list[UserAchievementRecord]:
         """Batch-persist touched or newly unlocked user_achievements records."""
+        ...
+
+    def get_woodpecker_cycle(
+        self,
+        uid: str,
+        cycle_number: int,
+    ) -> WoodpeckerCycleRecord | None:
+        """Fetch woodpecker_cycles/{uid}__c{cycleNumber} or return None."""
+        ...
+
+    def list_woodpecker_cycles(self, uid: str) -> list[WoodpeckerCycleRecord]:
+        """List a user's Woodpecker cycles ordered by cycleNumber DESC (Index #7)."""
+        ...
+
+    def upsert_woodpecker_cycle(
+        self,
+        cycle: WoodpeckerCycleRecord,
+    ) -> WoodpeckerCycleRecord:
+        """Persist or replace woodpecker_cycles/{uid}__c{cycleNumber}."""
         ...
