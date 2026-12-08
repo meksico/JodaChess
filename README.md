@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.4.3` (v0.4.0 MVP 3 GA Active — Epic `#67` Phase 5 Woodpecker Complete: 7-Cycle Engine, 700-Puzzle Bank & Tier 5.4 Transfer Boss · v0.3.0 MVP 2 Deployed)  
+> **Version:** `0.4.4` (v0.4.0 MVP 3 GA Active — Feature `#75` Yusupov 24-Pt Exam Engine & `user_exam_sessions` + Epic `#67` Phase 5 Woodpecker Complete · v0.3.0 MVP 2 Deployed)  
 > **Target Audience:** Beginners through intermediate club players (`Unrated → 1550+ Rapid` live in `v0.3.0`; `2100+` in `v0.4.0`).  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 

@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-12-08
+
+### Added
+- Upgraded `backend/src/jodachess/domain/progression_gate.py` for full Phase 6 Yusupov `LESSON_EXAM` grading: `0/1/2` partial credit on 12-puzzle chapter exams (supporting authoritative `ExamExerciseSpec` UCI `uciMoves`/`altWinningMoves`/`partialCreditLines` matching plus explicit and fallback scoring), `0/1` per-item clamped scoring on 24-puzzle synthesis exams against a fixed 24-point denominator, duplicate/excess attempt anti-gaming guards, pass at `>= 17/24` (`>= 18/24` + `>= 10` annotated Rapid games via `valid_self_reviews_count` for `YU-6.3.18` without penalizing unmet Rapid count), `21`-day cooldown (`13–16/24`) and `30`-day cooldown (`14–17/24` on `YU-6.3.18`) with automatic zero-write cooldown expiry projection, and mandatory module / Book block reset (`exitGate.resetBlockModuleIds`) on `<= 12/24` (`<= 13/24` on `YU-6.3.18`) with idempotent replay preservation (`#76`, `REQ-YUS-001`).
+- Added `UserExamSession`, `ExamSessionAnswer`, `ExamSessionUpsertRequest`, `ExamSessionResponse`, `ExamSessionDeleteResponse`, `format_exam_session_doc_id`, `CooldownActiveError`, and structured `ErrorResponse.code`/`details` fields in `backend/src/jodachess/domain/models.py` and `domain/exceptions.py`, plus `get_exam_session`, `upsert_exam_session`, and `delete_exam_session` across `StoragePort`, `InMemoryStorageAdapter`, and `FirestoreStorageAdapter` (`user_exam_sessions/{uid}__{moduleId}`, 100% parity) (`#76`, `REQ-YUS-001`, `REQ-NFR-001`, `REQ-NFR-003`).
+- Exposed zero-write `GET /api/curriculum/exams/{moduleId}/session`, checkpointing `PUT /api/curriculum/exams/{moduleId}/session`, and cleanup `DELETE /api/curriculum/exams/{moduleId}/session` in `backend/src/jodachess/presentation/app.py`, rejecting locked or active-cooldown (`cooldownUntil > now`) exam checkpoints and `POST /api/curriculum/sessions` submissions with structured HTTP `403` `EXAM_COOLDOWN_ACTIVE` details and automatically clearing saved checkpoints upon exam grading (`#76`, `REQ-YUS-001`, `REQ-NFR-001`).
+- Added comprehensive unit and HTTP test suite `backend/tests/test_yusupov_exam.py` verifying 24-pt partial credit, synthesis block resets, `YU-6.3.18` Grand Graduation thresholds, 21d/30d cooldown lockouts & expiry, `InMemoryStorageAdapter` vs `FirestoreStorageAdapter` parity, Firestore cost ceilings, and Phase 6 unlock via `woodpecker_cycles` (`108/108` pytest, `scripts/quality_check.py`) — completing Feature `#75` (`#76`, `REQ-YUS-001`, `REQ-NFR-003`).
+
 ## [0.4.3] - 2026-12-08
 
 ### Added

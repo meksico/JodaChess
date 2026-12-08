@@ -5,8 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence, Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import math
 
 from jodachess.domain.catalog_schemas import (
+    ExamExerciseSpec,
     Phase2ExerciseSpec,
     ReleaseTag,
     StarRubric,
@@ -23,6 +25,7 @@ from jodachess.domain.curriculum_catalog import (
     ModuleWithProgress,
 )
 from jodachess.domain.exceptions import (
+    CooldownActiveError,
     ForbiddenError,
     InvalidQueryError,
     NotFoundError,
@@ -31,10 +34,14 @@ from jodachess.domain.models import (
     CurriculumExerciseAttempt,
     CurriculumSessionCreateRequest,
     CurriculumSessionResponse,
+    ExamSessionResponse,
+    ExamSessionUpsertRequest,
     ModuleProgressStatus,
     UserAchievementRecord,
+    UserExamSession,
     UserExerciseState,
     UserModuleProgress,
+    format_exam_session_doc_id,
 )
 
 DEFAULT_SLOW_SOLVE_MS: int = 45_000
@@ -47,6 +54,17 @@ PHASE_4_DUAL_GATE_BADGE_ID: str = "ACH-PH-04"
 PHASE_4_DUAL_GATE_MOVE12_REQUIRED: float = 10.0
 PHASE_5_SINGLE_DAY_GATE_MODULE_ID: str = "wp_5_3_6"
 PHASE_5_TRANSFER_BOSS_MODULE_ID: str = "wp_5_4_6"
+PHASE_6_GRAND_GRAD_MODULE_ID: str = "yu_6_3_18"
+PHASE_6_ANNOTATED_GAMES_REQUIRED: int = 10
+YUSUPOV_EXAM_MAX_POINTS: int = 24
+YUSUPOV_DEFAULT_PASS_POINTS: int = 17
+YUSUPOV_DEFAULT_PARTIAL_MIN_POINTS: int = 13
+YUSUPOV_DEFAULT_COOLDOWN_DAYS: int = 21
+YUSUPOV_GRAND_GRAD_PASS_POINTS: int = 18
+YUSUPOV_GRAND_GRAD_PARTIAL_MIN_POINTS: int = 14
+YUSUPOV_GRAND_GRAD_COOLDOWN_DAYS: int = 30
+YUSUPOV_DEFAULT_TIME_LIMIT_SEC: int = 3600
+EXAM_COOLDOWN_ERROR_CODE: str = "EXAM_COOLDOWN_ACTIVE"
 SUPPORTED_RELEASE_TAGS: tuple[ReleaseTag, ...] = ("v0.2.0", "v0.3.0", "v0.4.0")
 ACTIVE_PLAYABLE_RELEASES: frozenset[ReleaseTag] = frozenset({"v0.2.0", "v0.3.0"})
 
@@ -87,6 +105,8 @@ class SessionScoreMetrics:
     accuracy_pct: float
     total_hints_used: int
     remedial_module_ids: tuple[str, ...]
+    exam_points_earned: int | None = None
+    exam_points_max: int | None = None
 
 
 @dataclass(frozen=True)
@@ -100,6 +120,7 @@ class GateDecision:
     best_streak: int
     cooldown_until: str | None
     gate_reason: str
+    reset_module_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -171,6 +192,65 @@ def _score_single_attempt(attempt: CurriculumExerciseAttempt) -> int:
     return max(35, min(100, raw))
 
 
+def _expected_exam_item_max_points(
+    module: Module,
+    exercise: ExerciseItem | None,
+) -> int:
+    """Resolve per-item max points (2 for 12-puzzle chapters, 1 for 24-puzzle synthesis)."""
+    if isinstance(exercise, ExamExerciseSpec):
+        return exercise.max_points
+    if module.session_draw_count == YUSUPOV_EXAM_MAX_POINTS:
+        return 1
+    if module.session_draw_count == 12:
+        return 2
+    if (
+        module.session_draw_count > 0
+        and YUSUPOV_EXAM_MAX_POINTS % module.session_draw_count == 0
+    ):
+        return max(1, min(2, YUSUPOV_EXAM_MAX_POINTS // module.session_draw_count))
+    return 2
+
+
+def _score_exam_attempt_points(
+    attempt: CurriculumExerciseAttempt,
+    module: Module,
+    exercise: ExerciseItem | None,
+) -> tuple[int, int]:
+    """Compute (earned_points, item_max) on the 0/1/2 or 0/1 Yusupov exam scale (#76)."""
+    item_max = _expected_exam_item_max_points(module, exercise)
+    if attempt.timed_out:
+        return 0, item_max
+
+    if attempt.submitted_uci_moves is not None and isinstance(exercise, ExamExerciseSpec):
+        submitted = attempt.submitted_uci_moves
+        if submitted == exercise.solution_tree.uci_moves or (
+            len(submitted) == 1
+            and submitted[0] in exercise.solution_tree.alt_winning_moves
+        ):
+            return item_max, item_max
+        partial_award = 0
+        for line in exercise.partial_credit_lines:
+            if submitted == line.uci_moves:
+                partial_award = max(
+                    partial_award,
+                    min(item_max - 1, line.awarded_points),
+                )
+        return partial_award, item_max
+
+    if attempt.points_earned is not None:
+        return max(0, min(item_max, attempt.points_earned)), item_max
+
+    if not attempt.solved or attempt.blundered:
+        return 0, item_max
+    if item_max == 2:
+        if attempt.mistakes_count == 0:
+            return 2, item_max
+        if attempt.mistakes_count == 1:
+            return 1, item_max
+        return 0, item_max
+    return (1 if attempt.mistakes_count == 0 else 0), item_max
+
+
 def compute_session_metrics(
     module: Module,
     request: CurriculumSessionCreateRequest,
@@ -185,29 +265,48 @@ def compute_session_metrics(
     attempt_hints = sum(item.hints_used for item in attempts)
     total_hints = max(request.hints_used or 0, attempt_hints)
 
-    has_explicit_points = all(item.points_earned is not None for item in attempts)
-    if has_explicit_points:
-        earned_sum = 0
-        max_sum = 0
+    exam_points_earned: int | None = None
+    exam_points_max: int | None = None
+
+    if module.exit_gate.rule_type == "exam_points":
+        # REQ-YUS-001 (#76): Score 0/1/2 partial credit (12 puzzles -> 24 pts) and
+        # 0/1 synthesis credit (24 puzzles -> 24 pts) against a fixed 24-pt denominator.
+        earned_exam_sum = 0
         for item in attempts:
-            earned = item.points_earned or 0
-            item_max = item.max_points
-            if item_max is None:
-                catalog_ex = catalog.exercises_by_id.get(item.exercise_id)
-                if isinstance(catalog_ex, Phase2ExerciseSpec):
-                    item_max = catalog_ex.solution_tree.max_points
-                else:
-                    item_max = 10
-            earned_sum += min(earned, item_max)
-            max_sum += item_max
-        score_100 = (
-            max(0, min(100, int(round((100.0 * earned_sum) / max_sum))))
-            if max_sum > 0
-            else 0
+            catalog_ex = catalog.exercises_by_id.get(item.exercise_id)
+            earned_pts, _ = _score_exam_attempt_points(item, module, catalog_ex)
+            earned_exam_sum += earned_pts
+        exam_points_max = YUSUPOV_EXAM_MAX_POINTS
+        exam_points_earned = max(0, min(exam_points_max, earned_exam_sum))
+        score_100 = max(
+            0,
+            min(100, int(round((100.0 * exam_points_earned) / exam_points_max))),
         )
+        accuracy_pct = round((100.0 * exam_points_earned) / exam_points_max, 2)
     else:
-        item_scores = [_score_single_attempt(item) for item in attempts]
-        score_100 = max(0, min(100, int(round(sum(item_scores) / total))))
+        has_explicit_points = all(item.points_earned is not None for item in attempts)
+        if has_explicit_points:
+            earned_sum = 0
+            max_sum = 0
+            for item in attempts:
+                earned = item.points_earned or 0
+                item_max = item.max_points
+                if item_max is None:
+                    catalog_ex = catalog.exercises_by_id.get(item.exercise_id)
+                    if isinstance(catalog_ex, Phase2ExerciseSpec):
+                        item_max = catalog_ex.solution_tree.max_points
+                    else:
+                        item_max = 10
+                earned_sum += min(earned, item_max)
+                max_sum += item_max
+            score_100 = (
+                max(0, min(100, int(round((100.0 * earned_sum) / max_sum))))
+                if max_sum > 0
+                else 0
+            )
+        else:
+            item_scores = [_score_single_attempt(item) for item in attempts]
+            score_100 = max(0, min(100, int(round(sum(item_scores) / total))))
 
     stars = compute_stars(score_100, module.exit_gate.star_rubric)
 
@@ -217,7 +316,7 @@ def compute_session_metrics(
         if item.solved and not item.timed_out and item.mistakes_count == 0:
             continue
         catalog_ex = catalog.exercises_by_id.get(item.exercise_id)
-        if isinstance(catalog_ex, Phase2ExerciseSpec):
+        if isinstance(catalog_ex, (Phase2ExerciseSpec, ExamExerciseSpec)):
             rem = catalog_ex.solution_tree.remedial_module_id
             if rem is not None and rem not in seen_remedial:
                 seen_remedial.add(rem)
@@ -229,6 +328,8 @@ def compute_session_metrics(
         accuracy_pct=accuracy_pct,
         total_hints_used=total_hints,
         remedial_module_ids=tuple(remedial_ids),
+        exam_points_earned=exam_points_earned,
+        exam_points_max=exam_points_max,
     )
 
 
@@ -239,6 +340,8 @@ def evaluate_exit_gate(
     duration_sec: int,
     now_iso: str,
     attempts: Sequence[CurriculumExerciseAttempt] | None = None,
+    *,
+    annotated_rapid_games_count: int = 0,
 ) -> GateDecision:
     """Evaluate a module's exit gate and compute streak, status, and cooldown transitions."""
     gate = module.exit_gate
@@ -407,29 +510,145 @@ def evaluate_exit_gate(
         elif not score_ok:
             reason = f"Score {metrics.score_100} below minimum ({gate.min_score_100})."
     elif gate.rule_type == "exam_points":
-        target_score = gate.min_score_100 if gate.min_score_100 is not None else 70
-        session_cleared = metrics.score_100 >= target_score
-        if not session_cleared:
-            cooldown_days = gate.cooldown_days_on_partial
-            if (
-                not already_mastered
-                and cooldown_days is not None
-                and cooldown_days > 0
-                and metrics.score_100 >= 50
-            ):
+        # REQ-YUS-001 (#76): 24-pt Yusupov pass/cooldown/block-reset state machine.
+        is_grand = module.module_id == PHASE_6_GRAND_GRAD_MODULE_ID
+        pass_pts = (
+            gate.min_exam_points
+            if gate.min_exam_points is not None
+            else (
+                YUSUPOV_GRAND_GRAD_PASS_POINTS
+                if is_grand
+                else YUSUPOV_DEFAULT_PASS_POINTS
+            )
+        )
+        partial_min_pts = (
+            gate.partial_min_exam_points
+            if gate.partial_min_exam_points is not None
+            else (
+                YUSUPOV_GRAND_GRAD_PARTIAL_MIN_POINTS
+                if is_grand
+                else YUSUPOV_DEFAULT_PARTIAL_MIN_POINTS
+            )
+        )
+        cooldown_days = (
+            gate.cooldown_days_on_partial
+            if gate.cooldown_days_on_partial is not None
+            else (
+                YUSUPOV_GRAND_GRAD_COOLDOWN_DAYS
+                if is_grand
+                else YUSUPOV_DEFAULT_COOLDOWN_DAYS
+            )
+        )
+        exam_pts = (
+            metrics.exam_points_earned
+            if metrics.exam_points_earned is not None
+            else int(round((metrics.score_100 * YUSUPOV_EXAM_MAX_POINTS) / 100.0))
+        )
+        exam_max = metrics.exam_points_max or YUSUPOV_EXAM_MAX_POINTS
+
+        if exam_pts >= pass_pts:
+            if is_grand and annotated_rapid_games_count < PHASE_6_ANNOTATED_GAMES_REQUIRED:
+                next_status = "mastered" if already_mastered else "in_progress"
+                return GateDecision(
+                    passed_gate=False,
+                    session_cleared=False,
+                    next_status=next_status,
+                    next_streak=0,
+                    best_streak=prev_best_streak,
+                    cooldown_until=None,
+                    gate_reason=(
+                        f"Exam score {exam_pts}/{exam_max} met (>={pass_pts}/{exam_max}), "
+                        f"but YU-6.3.18 requires >={PHASE_6_ANNOTATED_GAMES_REQUIRED} "
+                        f"annotated Rapid games "
+                        f"({annotated_rapid_games_count}/{PHASE_6_ANNOTATED_GAMES_REQUIRED})."
+                    ),
+                )
+            next_streak = prev_streak + 1
+            best_streak = max(prev_best_streak, next_streak)
+            pass_reason = (
+                f"Grand Graduation passed ({exam_pts}/{exam_max} pts and "
+                f"{annotated_rapid_games_count} annotated Rapid games)."
+                if is_grand
+                else f"Exam passed ({exam_pts}/{exam_max} pts; required {pass_pts}/{exam_max})."
+            )
+            return GateDecision(
+                passed_gate=True,
+                session_cleared=True,
+                next_status="mastered",
+                next_streak=next_streak,
+                best_streak=best_streak,
+                cooldown_until=None,
+                gate_reason=pass_reason,
+            )
+
+        if exam_pts >= partial_min_pts:
+            if not already_mastered and cooldown_days > 0:
+                cd_until = _add_days_iso(now_iso, cooldown_days)
                 return GateDecision(
                     passed_gate=False,
                     session_cleared=False,
                     next_status="cooldown",
                     next_streak=0,
                     best_streak=prev_best_streak,
-                    cooldown_until=_add_days_iso(now_iso, cooldown_days),
+                    cooldown_until=cd_until,
                     gate_reason=(
-                        f"Partial exam score ({metrics.score_100}); "
-                        f"{cooldown_days}-day cooldown applied."
+                        f"Partial exam score ({exam_pts}/{exam_max} pts); "
+                        f"{cooldown_days}-day cooldown applied until {cd_until}."
                     ),
                 )
-            reason = f"Exam score {metrics.score_100} below passing threshold ({target_score})."
+            next_status = "mastered" if already_mastered else "in_progress"
+            return GateDecision(
+                passed_gate=False,
+                session_cleared=False,
+                next_status=next_status,
+                next_streak=0,
+                best_streak=prev_best_streak,
+                cooldown_until=None,
+                gate_reason=(
+                    f"Partial exam score ({exam_pts}/{exam_max} pts) below passing "
+                    f"threshold ({pass_pts}/{exam_max})."
+                ),
+            )
+
+        # Fail band (<=12/24; <=13/24 for YU-6.3.18): mandatory module or block reset.
+        if not already_mastered:
+            reset_targets = (
+                tuple(gate.reset_block_module_ids)
+                if gate.reset_block_module_ids
+                else (module.module_id,)
+            )
+            if len(reset_targets) == 1 and reset_targets[0] == module.module_id:
+                reset_self_status: ModuleProgressStatus = "unlocked"
+            elif reset_targets[0] == module.module_id:
+                reset_self_status = "unlocked"
+            else:
+                reset_self_status = "locked"
+            return GateDecision(
+                passed_gate=False,
+                session_cleared=False,
+                next_status=reset_self_status,
+                next_streak=0,
+                best_streak=prev_best_streak,
+                cooldown_until=None,
+                reset_module_ids=reset_targets,
+                gate_reason=(
+                    f"Exam score {exam_pts}/{exam_max} pts below partial threshold "
+                    f"({partial_min_pts}/{exam_max}); mandatory reset applied to "
+                    f"{len(reset_targets)} module(s)."
+                ),
+            )
+        return GateDecision(
+            passed_gate=False,
+            session_cleared=False,
+            next_status="mastered",
+            next_streak=0,
+            best_streak=prev_best_streak,
+            cooldown_until=None,
+            gate_reason=(
+                f"Practice exam score {exam_pts}/{exam_max} pts below passing "
+                f"threshold ({pass_pts}/{exam_max}); prior mastery preserved."
+            ),
+        )
     elif gate.rule_type == "woodpecker_sprint":
         min_acc = gate.min_accuracy_pct if gate.min_accuracy_pct is not None else 85.0
         session_cleared = metrics.accuracy_pct >= min_acc
@@ -530,6 +749,44 @@ def is_phase_unlocked(
     return last_progress is not None and last_progress.status == "mastered"
 
 
+def compute_cooldown_remaining_sec(
+    cooldown_until: str | None,
+    now_iso: str,
+) -> int:
+    """Return remaining cooldown seconds (>0 when cooldownUntil > now), else 0 (#76)."""
+    if cooldown_until is None:
+        return 0
+    delta_sec = (_parse_iso_utc(cooldown_until) - _parse_iso_utc(now_iso)).total_seconds()
+    if delta_sec <= 0:
+        return 0
+    return max(1, int(math.ceil(delta_sec)))
+
+
+def build_cooldown_error(
+    module: Module,
+    cooldown_until: str,
+    now_iso: str,
+) -> CooldownActiveError:
+    """Construct a structured 403 CooldownActiveError for blocked exam submissions (#76)."""
+    remaining_sec = compute_cooldown_remaining_sec(cooldown_until, now_iso)
+    remaining_days = round(remaining_sec / 86400.0, 2)
+    return CooldownActiveError(
+        (
+            f"Curriculum module '{module.module_id}' is in cooldown until "
+            f"{cooldown_until}."
+        ),
+        code=EXAM_COOLDOWN_ERROR_CODE,
+        details={
+            "moduleId": module.module_id,
+            "moduleCode": module.code,
+            "cooldownUntil": cooldown_until,
+            "cooldownRemainingSec": remaining_sec,
+            "cooldownRemainingDays": remaining_days,
+            "resetBlockModuleIds": list(module.exit_gate.reset_block_module_ids),
+        },
+    )
+
+
 def resolve_effective_module_progress(
     uid: str,
     module: Module,
@@ -538,10 +795,19 @@ def resolve_effective_module_progress(
     *,
     achievements_by_id: Mapping[str, UserAchievementRecord] | None = None,
     woodpecker_single_day_verified: bool = False,
+    now_iso: str | None = None,
 ) -> UserModuleProgress:
     """Synthesize effective module status (locked/unlocked/etc.) without DB writes."""
     stored = progress_by_module.get(module.module_id)
     if stored is not None and stored.status != "locked":
+        if (
+            stored.status == "cooldown"
+            and now_iso is not None
+            and compute_cooldown_remaining_sec(stored.cooldown_until, now_iso) == 0
+        ):
+            return stored.model_copy(
+                update={"status": "unlocked", "cooldown_until": None}
+            )
         return stored
 
     phase = catalog.phases_by_id[module.phase_id]
@@ -599,6 +865,7 @@ def build_curriculum_phases_response(
     active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
     stored_achievements: Sequence[UserAchievementRecord] | None = None,
     woodpecker_single_day_verified: bool = False,
+    now_iso: str | None = None,
 ) -> CurriculumPhasesResponse:
     """Combine immutable static phases/modules with user progress (0 catalog reads)."""
     if phase_id_filter is not None and phase_id_filter not in catalog.phases_by_id:
@@ -636,6 +903,7 @@ def build_curriculum_phases_response(
                 progress_by_module,
                 achievements_by_id=achievements_by_id,
                 woodpecker_single_day_verified=woodpecker_single_day_verified,
+                now_iso=now_iso,
             )
             if is_release_playable(mod.playable_in_release, active_releases):
                 playable_count += 1
@@ -870,7 +1138,21 @@ def _validate_session_attempts_against_catalog(
     """Ensure submitted exerciseIds belong to the target module's pool."""
     module_pool = catalog.exercises_by_module.get(module.module_id, ())
     pool_ids = {ex.exercise_id for ex in module_pool}
+    is_exam = module.exit_gate.rule_type == "exam_points"
+    if is_exam and len(attempts) > module.session_draw_count:
+        raise InvalidQueryError(
+            f"Exam module '{module.module_id}' accepts at most "
+            f"{module.session_draw_count} attempts (received {len(attempts)})."
+        )
+    seen_exam_ids: set[str] = set()
     for attempt in attempts:
+        if is_exam:
+            if attempt.exercise_id in seen_exam_ids:
+                raise InvalidQueryError(
+                    f"Duplicate exercise '{attempt.exercise_id}' in exam submission "
+                    f"for module '{module.module_id}'."
+                )
+            seen_exam_ids.add(attempt.exercise_id)
         existing_ex = catalog.exercises_by_id.get(attempt.exercise_id)
         if existing_ex is not None and existing_ex.module_id != module.module_id:
             raise InvalidQueryError(
@@ -894,6 +1176,7 @@ def plan_curriculum_session(
     active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
     stored_achievements: Sequence[UserAchievementRecord] | None = None,
     woodpecker_single_day_verified: bool = False,
+    annotated_rapid_games_count: int = 0,
 ) -> SessionEvaluationPlan:
     """Validate, score, dedupe, and plan minimal writes for POST /api/curriculum/sessions."""
     module = catalog.modules_by_id.get(request.module_id)
@@ -923,6 +1206,7 @@ def plan_curriculum_session(
         progress_by_module,
         achievements_by_id=achievements_by_id,
         woodpecker_single_day_verified=woodpecker_single_day_verified,
+        now_iso=now_iso,
     )
 
     # Idempotent replay guard (#35, REQ-CURR-003): zero duplicate writes or counter inflation.
@@ -940,9 +1224,13 @@ def plan_curriculum_session(
             score_100=metrics.score_100,
             stars=metrics.stars,
             accuracy_pct=metrics.accuracy_pct,
+            exam_points_earned=metrics.exam_points_earned,
+            exam_points_max=metrics.exam_points_max,
             passed_gate=passed_gate,
             gate_reason="Idempotent session replay (no duplicate state writes).",
             progress=stored_current,
+            cooldown_until=stored_current.cooldown_until,
+            reset_module_ids=[],
             unlocked_module_ids=[],
             unlocked_phase_ids=[],
             mistake_vault_updated=[],
@@ -972,12 +1260,9 @@ def plan_curriculum_session(
     if (
         effective_current.status == "cooldown"
         and effective_current.cooldown_until is not None
-        and _parse_iso_utc(effective_current.cooldown_until) > _parse_iso_utc(now_iso)
+        and compute_cooldown_remaining_sec(effective_current.cooldown_until, now_iso) > 0
     ):
-        raise ForbiddenError(
-            f"Curriculum module '{module.module_id}' is in cooldown until "
-            f"{effective_current.cooldown_until}."
-        )
+        raise build_cooldown_error(module, effective_current.cooldown_until, now_iso)
 
     metrics = compute_session_metrics(module, request, catalog)
     decision = evaluate_exit_gate(
@@ -987,6 +1272,7 @@ def plan_curriculum_session(
         request.duration_sec,
         now_iso,
         attempts=request.attempts,
+        annotated_rapid_games_count=annotated_rapid_games_count,
     )
 
     prev_best_score = stored_current.best_score_100 if stored_current is not None else 0
@@ -995,27 +1281,59 @@ def plan_curriculum_session(
     prev_completed_at = (
         stored_current.completed_at if stored_current is not None else None
     )
-    completed_at = (
-        prev_completed_at
-        if prev_completed_at is not None
-        else (now_iso if decision.next_status == "mastered" else None)
-    )
 
-    updated_current = UserModuleProgress(
-        uid=uid,
-        module_id=module.module_id,
-        phase_id=module.phase_id,
-        status=decision.next_status,
-        best_score_100=max(prev_best_score, metrics.score_100),
-        stars=max(prev_stars, metrics.stars),
-        current_streak=decision.next_streak,
-        best_streak=decision.best_streak,
-        attempts_count=prev_attempts + 1,
-        last_session_id=request.session_id,
-        cooldown_until=decision.cooldown_until,
-        completed_at=completed_at,
-        updated_at=now_iso,
-    )
+    # REQ-YUS-001 (#76): On <=12/24 (<=13/24 for YU-6.3.18), reset the module / block.
+    ordered_reset_ids: list[str] = []
+    if decision.reset_module_ids:
+        ordered_reset_ids = sorted(
+            dict.fromkeys(decision.reset_module_ids),
+            key=lambda mid: (
+                catalog.modules_by_id[mid].order if mid in catalog.modules_by_id else 0,
+                mid,
+            ),
+        )
+
+    self_was_reset = module.module_id in ordered_reset_ids
+    if self_was_reset:
+        self_reset_status: ModuleProgressStatus = (
+            "unlocked" if ordered_reset_ids[0] == module.module_id else "locked"
+        )
+        updated_current = UserModuleProgress(
+            uid=uid,
+            module_id=module.module_id,
+            phase_id=module.phase_id,
+            status=self_reset_status,
+            best_score_100=0,
+            stars=0,
+            current_streak=0,
+            best_streak=decision.best_streak,
+            attempts_count=prev_attempts + 1,
+            last_session_id=request.session_id,
+            cooldown_until=None,
+            completed_at=None,
+            updated_at=now_iso,
+        )
+    else:
+        completed_at = (
+            prev_completed_at
+            if prev_completed_at is not None
+            else (now_iso if decision.next_status == "mastered" else None)
+        )
+        updated_current = UserModuleProgress(
+            uid=uid,
+            module_id=module.module_id,
+            phase_id=module.phase_id,
+            status=decision.next_status,
+            best_score_100=max(prev_best_score, metrics.score_100),
+            stars=max(prev_stars, metrics.stars),
+            current_streak=decision.next_streak,
+            best_streak=decision.best_streak,
+            attempts_count=prev_attempts + 1,
+            last_session_id=request.session_id,
+            cooldown_until=decision.cooldown_until,
+            completed_at=completed_at,
+            updated_at=now_iso,
+        )
 
     before_unlocked_phases = {
         phase.phase_id
@@ -1038,12 +1356,47 @@ def plan_curriculum_session(
             progress_by_module,
             achievements_by_id=achievements_by_id,
             woodpecker_single_day_verified=woodpecker_single_day_verified,
+            now_iso=now_iso,
         ).status
         != "locked"
     }
 
     after_progress_map = dict(progress_by_module)
     after_progress_map[module.module_id] = updated_current
+
+    progress_writes: list[UserModuleProgress] = [updated_current]
+    written_module_ids: set[str] = {module.module_id}
+
+    for idx, reset_mod_id in enumerate(ordered_reset_ids):
+        if reset_mod_id in written_module_ids:
+            continue
+        target_mod = catalog.modules_by_id.get(reset_mod_id)
+        if target_mod is None:
+            continue
+        prev_sibling = progress_by_module.get(reset_mod_id)
+        reset_status: ModuleProgressStatus = "unlocked" if idx == 0 else "locked"
+        reset_doc = UserModuleProgress(
+            uid=uid,
+            module_id=reset_mod_id,
+            phase_id=target_mod.phase_id,
+            status=reset_status,
+            best_score_100=0,
+            stars=0,
+            current_streak=0,
+            best_streak=prev_sibling.best_streak if prev_sibling is not None else 0,
+            attempts_count=(
+                prev_sibling.attempts_count if prev_sibling is not None else 0
+            ),
+            last_session_id=(
+                prev_sibling.last_session_id if prev_sibling is not None else None
+            ),
+            cooldown_until=None,
+            completed_at=None,
+            updated_at=now_iso,
+        )
+        after_progress_map[reset_mod_id] = reset_doc
+        progress_writes.append(reset_doc)
+        written_module_ids.add(reset_mod_id)
 
     unlocked_phase_ids: list[str] = []
     for phase in catalog.phases:
@@ -1058,10 +1411,9 @@ def plan_curriculum_session(
         ):
             unlocked_phase_ids.append(phase.phase_id)
 
-    progress_writes: list[UserModuleProgress] = [updated_current]
     unlocked_module_ids: list[str] = []
     for candidate in catalog.modules:
-        if candidate.module_id == module.module_id:
+        if candidate.module_id in written_module_ids:
             continue
         if candidate.module_id in before_unlocked_modules:
             continue
@@ -1072,6 +1424,7 @@ def plan_curriculum_session(
             after_progress_map,
             achievements_by_id=achievements_by_id,
             woodpecker_single_day_verified=woodpecker_single_day_verified,
+            now_iso=now_iso,
         )
         if after_eff.status == "unlocked":
             unlocked_module_ids.append(candidate.module_id)
@@ -1098,9 +1451,13 @@ def plan_curriculum_session(
         score_100=metrics.score_100,
         stars=metrics.stars,
         accuracy_pct=metrics.accuracy_pct,
+        exam_points_earned=metrics.exam_points_earned,
+        exam_points_max=metrics.exam_points_max,
         passed_gate=decision.passed_gate,
         gate_reason=decision.gate_reason,
         progress=updated_current,
+        cooldown_until=updated_current.cooldown_until,
+        reset_module_ids=ordered_reset_ids,
         unlocked_module_ids=unlocked_module_ids,
         unlocked_phase_ids=unlocked_phase_ids,
         mistake_vault_updated=vault_updates,
@@ -1114,3 +1471,154 @@ def plan_curriculum_session(
         metrics=metrics,
         decision=decision,
     )
+
+
+def validate_exam_module(
+    catalog: CurriculumCatalog,
+    module_id: str,
+    *,
+    active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
+) -> Module:
+    """Validate that moduleId exists, is a LESSON_EXAM module, and is release-playable."""
+    module = catalog.modules_by_id.get(module_id)
+    if module is None:
+        raise NotFoundError(f"Curriculum module '{module_id}' was not found.")
+    if module.primary_mode != "LESSON_EXAM" or module.exit_gate.rule_type != "exam_points":
+        raise InvalidQueryError(
+            f"Curriculum module '{module_id}' does not use LESSON_EXAM scoring."
+        )
+    if not is_release_playable(module.playable_in_release, active_releases):
+        raise ForbiddenError(
+            f"Curriculum module '{module.module_id}' is scheduled for "
+            f"{module.playable_in_release} and is not yet playable."
+        )
+    return module
+
+
+def build_exam_session_response(
+    *,
+    module: Module,
+    effective_progress: UserModuleProgress,
+    existing_session: UserExamSession | None,
+    now_iso: str,
+) -> ExamSessionResponse:
+    """Assemble GET/PUT /api/curriculum/exams/{moduleId}/session response payload (#76)."""
+    total_limit_sec = module.exit_gate.time_limit_sec or YUSUPOV_DEFAULT_TIME_LIMIT_SEC
+    cooldown_remaining = (
+        compute_cooldown_remaining_sec(effective_progress.cooldown_until, now_iso)
+        if effective_progress.status == "cooldown"
+        else 0
+    )
+    cooldown_active = cooldown_remaining > 0
+    cooldown_until = effective_progress.cooldown_until if cooldown_active else None
+    return ExamSessionResponse(
+        module_id=module.module_id,
+        phase_id="phase_6",
+        exists=existing_session is not None,
+        total_limit_sec=total_limit_sec,
+        cooldown_active=cooldown_active,
+        cooldown_until=cooldown_until,
+        cooldown_remaining_sec=cooldown_remaining,
+        reset_block_module_ids=list(module.exit_gate.reset_block_module_ids),
+        session=existing_session,
+    )
+
+
+def plan_exam_session_upsert(
+    *,
+    uid: str,
+    module_id: str,
+    request: ExamSessionUpsertRequest,
+    catalog: CurriculumCatalog,
+    stored_progress: Sequence[UserModuleProgress],
+    existing_session: UserExamSession | None,
+    now_iso: str,
+    active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
+    stored_achievements: Sequence[UserAchievementRecord] | None = None,
+    woodpecker_single_day_verified: bool = False,
+) -> tuple[UserExamSession, ExamSessionResponse]:
+    """Validate cooldown/lock gates and build checkpoint write for PUT exam session (#76)."""
+    module = validate_exam_module(
+        catalog,
+        module_id,
+        active_releases=active_releases,
+    )
+    progress_by_module = {item.module_id: item for item in stored_progress}
+    achievements_by_id = (
+        {item.badge_id: item for item in stored_achievements}
+        if stored_achievements is not None
+        else None
+    )
+    effective_progress = resolve_effective_module_progress(
+        uid,
+        module,
+        catalog,
+        progress_by_module,
+        achievements_by_id=achievements_by_id,
+        woodpecker_single_day_verified=woodpecker_single_day_verified,
+        now_iso=now_iso,
+    )
+    if effective_progress.status == "locked":
+        raise ForbiddenError(
+            f"Curriculum module '{module.module_id}' is locked until prior gates are cleared."
+        )
+    if (
+        effective_progress.status == "cooldown"
+        and effective_progress.cooldown_until is not None
+        and compute_cooldown_remaining_sec(effective_progress.cooldown_until, now_iso) > 0
+    ):
+        raise build_cooldown_error(module, effective_progress.cooldown_until, now_iso)
+
+    total_limit_sec = module.exit_gate.time_limit_sec or YUSUPOV_DEFAULT_TIME_LIMIT_SEC
+    if request.remaining_sec > total_limit_sec:
+        raise InvalidQueryError(
+            f"remainingSec ({request.remaining_sec}) exceeds module time limit "
+            f"({total_limit_sec}s)."
+        )
+
+    module_pool = catalog.exercises_by_module.get(module.module_id, ())
+    pool_ids = {ex.exercise_id for ex in module_pool}
+    for ex_id, answer in request.answers_by_exercise_id.items():
+        existing_ex = catalog.exercises_by_id.get(ex_id)
+        if existing_ex is not None and existing_ex.module_id != module.module_id:
+            raise InvalidQueryError(
+                f"Exercise '{ex_id}' belongs to module '{existing_ex.module_id}', "
+                f"not '{module.module_id}'."
+            )
+        if pool_ids and ex_id not in pool_ids:
+            raise InvalidQueryError(
+                f"Exercise '{ex_id}' is not part of module '{module.module_id}'."
+            )
+        expected_max = _expected_exam_item_max_points(module, existing_ex)
+        if answer.partial_points > expected_max:
+            raise InvalidQueryError(
+                f"partialPoints ({answer.partial_points}) for '{ex_id}' exceeds "
+                f"module per-item max ({expected_max})."
+            )
+
+    keep_started_at = (
+        existing_session is not None
+        and not request.reset_session
+        and existing_session.status == "in_progress"
+    )
+    started_at = existing_session.started_at if keep_started_at else now_iso
+
+    updated_session = UserExamSession(
+        id=format_exam_session_doc_id(uid, module.module_id),
+        uid=uid,
+        module_id=module.module_id,
+        phase_id="phase_6",
+        status=request.status,
+        total_limit_sec=total_limit_sec,
+        remaining_sec=request.remaining_sec,
+        answers_by_exercise_id=dict(request.answers_by_exercise_id),
+        started_at=started_at,
+        updated_at=now_iso,
+    )
+    response = build_exam_session_response(
+        module=module,
+        effective_progress=effective_progress,
+        existing_session=updated_session,
+        now_iso=now_iso,
+    )
+    return updated_session, response

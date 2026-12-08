@@ -17,6 +17,7 @@ from jodachess.domain.models import (
     GameSessionResponse,
     PulseRecord,
     UserAchievementRecord,
+    UserExamSession,
     UserExerciseState,
     UserModuleProgress,
     UserProfile,
@@ -188,4 +189,27 @@ class StoragePort(Protocol):
         cycle: WoodpeckerCycleRecord,
     ) -> WoodpeckerCycleRecord:
         """Persist or replace woodpecker_cycles/{uid}__c{cycleNumber}."""
+        ...
+
+    def get_exam_session(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> UserExamSession | None:
+        """Fetch user_exam_sessions/{uid}__{moduleId} or return None."""
+        ...
+
+    def upsert_exam_session(
+        self,
+        session: UserExamSession,
+    ) -> UserExamSession:
+        """Persist or replace user_exam_sessions/{uid}__{moduleId}."""
+        ...
+
+    def delete_exam_session(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> bool:
+        """Delete user_exam_sessions/{uid}__{moduleId}; return True if removed."""
         ...

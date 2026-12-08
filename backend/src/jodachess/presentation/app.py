@@ -65,6 +65,9 @@ from jodachess.domain.models import (
     CurriculumSessionCreateRequest,
     CurriculumSessionResponse,
     ErrorResponse,
+    ExamSessionDeleteResponse,
+    ExamSessionResponse,
+    ExamSessionUpsertRequest,
     FeedbackPulseRequest,
     FeedbackPulseResponse,
     FeedbackReactionRequest,
@@ -86,10 +89,13 @@ from jodachess.domain.progression_gate import (
     PHASE_5_SINGLE_DAY_GATE_MODULE_ID,
     PHASE_5_TRANSFER_BOSS_MODULE_ID,
     build_curriculum_phases_response,
+    build_exam_session_response,
     draw_module_exercises,
     find_vault_lookup_candidates,
     plan_curriculum_session,
+    plan_exam_session_upsert,
     resolve_effective_module_progress,
+    validate_exam_module,
 )
 from jodachess.domain.streak_engine import (
     GamificationSummaryResponse,
@@ -126,6 +132,9 @@ def _error_json_response(
     error_name: str,
     detail: str,
     tb: str | None = None,
+    *,
+    code: str | None = None,
+    details: dict[str, object] | None = None,
 ) -> JSONResponse:
     """Build a standardized ErrorResponse JSON payload."""
     payload = ErrorResponse(
@@ -133,6 +142,8 @@ def _error_json_response(
         detail=detail,
         timestamp=utc_now_iso(),
         traceback=tb,
+        code=code,
+        details=details,
     )
     return JSONResponse(
         status_code=status_code,
@@ -233,6 +244,8 @@ def _register_exception_handlers(
             status.HTTP_403_FORBIDDEN,
             "ForbiddenError",
             str(exc),
+            code=exc.code,
+            details=exc.details,
         )
 
     @app.exception_handler(NotFoundError)
@@ -245,6 +258,8 @@ def _register_exception_handlers(
             status.HTTP_404_NOT_FOUND,
             "NotFoundError",
             str(exc),
+            code=exc.code,
+            details=exc.details,
         )
 
     @app.exception_handler(InvalidQueryError)
@@ -257,6 +272,8 @@ def _register_exception_handlers(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "InvalidQueryError",
             str(exc),
+            code=exc.code,
+            details=exc.details,
         )
 
     @app.exception_handler(AdapterConfigurationError)
@@ -669,6 +686,7 @@ def _register_api_routes(app: FastAPI) -> None:
             active_releases=container.settings.active_playable_releases,
             stored_achievements=[ph04_record] if ph04_record is not None else [],
             woodpecker_single_day_verified=wp_single_day_verified,
+            now_iso=utc_now_iso(),
         )
         response.headers["X-Catalog-ETag"] = catalog.etag
         response.headers["Cache-Control"] = "private, no-cache"
@@ -730,6 +748,7 @@ def _register_api_routes(app: FastAPI) -> None:
             progress_by_module,
             achievements_by_id=achievements_by_id,
             woodpecker_single_day_verified=wp_single_day_verified,
+            now_iso=utc_now_iso(),
         )
         vault_states = container.storage.list_mistake_vault(
             user.uid,
@@ -837,13 +856,33 @@ def _register_api_routes(app: FastAPI) -> None:
             if is_replay
             else container.storage.list_achievements(user.uid)
         )
+        stored_streak = (
+            None
+            if is_replay
+            else container.storage.get_streak_state(user.uid)
+        )
         target_mod = catalog.modules_by_id.get(payload.module_id)
+        p5_single_day_mastered = any(
+            item.module_id == PHASE_5_SINGLE_DAY_GATE_MODULE_ID and item.status == "mastered"
+            for item in stored_progress
+        )
+        needs_wp_cycles = (
+            not is_replay
+            and not p5_single_day_mastered
+            and target_mod is not None
+            and target_mod.phase_id in {"phase_5", "phase_6"}
+        )
         wp_single_day_verified = (
             is_single_day_sprint_verified(
                 container.storage.list_woodpecker_cycles(user.uid)
             )
-            if (not is_replay and target_mod is not None and target_mod.phase_id == "phase_5")
-            else False
+            if needs_wp_cycles
+            else p5_single_day_mastered
+        )
+        annotated_rapid_games_count = (
+            stored_streak.valid_self_reviews_count
+            if stored_streak is not None
+            else 0
         )
         plan = plan_curriculum_session(
             uid=user.uid,
@@ -855,6 +894,7 @@ def _register_api_routes(app: FastAPI) -> None:
             active_releases=container.settings.active_playable_releases,
             stored_achievements=stored_achievements,
             woodpecker_single_day_verified=wp_single_day_verified,
+            annotated_rapid_games_count=annotated_rapid_games_count,
         )
         for progress_doc in plan.progress_writes:
             container.storage.upsert_module_progress(progress_doc)
@@ -862,11 +902,16 @@ def _register_api_routes(app: FastAPI) -> None:
             container.storage.upsert_exercise_state(exercise_doc)
         if (
             not plan.response.idempotent_replay
+            and target_mod is not None
+            and target_mod.exit_gate.rule_type == "exam_points"
+        ):
+            container.storage.delete_exam_session(user.uid, target_mod.module_id)
+        if (
+            not plan.response.idempotent_replay
             and plan.metrics is not None
             and plan.decision is not None
         ):
             module = catalog.modules_by_id[payload.module_id]
-            stored_streak = container.storage.get_streak_state(user.uid)
             updated_streak, streak_delta = apply_curriculum_session_to_streak(
                 stored_streak,
                 user,
@@ -910,6 +955,135 @@ def _register_api_routes(app: FastAPI) -> None:
                 }
             )
         return plan.response
+
+    @app.get(
+        "/api/curriculum/exams/{moduleId}/session",
+        response_model=ExamSessionResponse,
+        response_model_by_alias=True,
+        tags=["curriculum"],
+    )
+    def get_curriculum_exam_session(
+        module_id: Annotated[str, FastApiPath(alias="moduleId")],
+        response: Response,
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> ExamSessionResponse:
+        """Fetch resumable Phase 6 LESSON_EXAM checkpoint & cooldown status (0 writes)."""
+        catalog = container.catalog.get_catalog()
+        module = validate_exam_module(
+            catalog,
+            module_id,
+            active_releases=container.settings.active_playable_releases,
+        )
+        now_iso = utc_now_iso()
+        stored_progress = container.storage.list_module_progress(user.uid)
+        progress_by_module = {item.module_id: item for item in stored_progress}
+        p5_single_day_mastered = any(
+            item.module_id == PHASE_5_SINGLE_DAY_GATE_MODULE_ID and item.status == "mastered"
+            for item in stored_progress
+        )
+        stored_target = progress_by_module.get(module.module_id)
+        needs_wp_check = (
+            not p5_single_day_mastered
+            and (stored_target is None or stored_target.status == "locked")
+        )
+        wp_single_day_verified = (
+            is_single_day_sprint_verified(
+                container.storage.list_woodpecker_cycles(user.uid)
+            )
+            if needs_wp_check
+            else p5_single_day_mastered
+        )
+        effective_progress = resolve_effective_module_progress(
+            user.uid,
+            module,
+            catalog,
+            progress_by_module,
+            woodpecker_single_day_verified=wp_single_day_verified,
+            now_iso=now_iso,
+        )
+        existing_session = container.storage.get_exam_session(user.uid, module.module_id)
+        response.headers["Cache-Control"] = "private, no-cache"
+        return build_exam_session_response(
+            module=module,
+            effective_progress=effective_progress,
+            existing_session=existing_session,
+            now_iso=now_iso,
+        )
+
+    @app.put(
+        "/api/curriculum/exams/{moduleId}/session",
+        response_model=ExamSessionResponse,
+        response_model_by_alias=True,
+        tags=["curriculum"],
+    )
+    def put_curriculum_exam_session(
+        module_id: Annotated[str, FastApiPath(alias="moduleId")],
+        payload: ExamSessionUpsertRequest,
+        user: Annotated[UserProfile, Depends(_get_user_for_write)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> ExamSessionResponse:
+        """Persist resumable LESSON_EXAM checkpoint; rejects locked/active cooldown (403)."""
+        catalog = container.catalog.get_catalog()
+        module = validate_exam_module(
+            catalog,
+            module_id,
+            active_releases=container.settings.active_playable_releases,
+        )
+        now_iso = utc_now_iso()
+        stored_progress = container.storage.list_module_progress(user.uid)
+        progress_by_module = {item.module_id: item for item in stored_progress}
+        p5_single_day_mastered = any(
+            item.module_id == PHASE_5_SINGLE_DAY_GATE_MODULE_ID and item.status == "mastered"
+            for item in stored_progress
+        )
+        stored_target = progress_by_module.get(module.module_id)
+        needs_wp_check = (
+            not p5_single_day_mastered
+            and (stored_target is None or stored_target.status == "locked")
+        )
+        wp_single_day_verified = (
+            is_single_day_sprint_verified(
+                container.storage.list_woodpecker_cycles(user.uid)
+            )
+            if needs_wp_check
+            else p5_single_day_mastered
+        )
+        existing_session = container.storage.get_exam_session(user.uid, module.module_id)
+        updated_session, result = plan_exam_session_upsert(
+            uid=user.uid,
+            module_id=module.module_id,
+            request=payload,
+            catalog=catalog,
+            stored_progress=stored_progress,
+            existing_session=existing_session,
+            now_iso=now_iso,
+            active_releases=container.settings.active_playable_releases,
+            woodpecker_single_day_verified=wp_single_day_verified,
+        )
+        saved = container.storage.upsert_exam_session(updated_session)
+        return result.model_copy(update={"session": saved, "exists": True})
+
+    @app.delete(
+        "/api/curriculum/exams/{moduleId}/session",
+        response_model=ExamSessionDeleteResponse,
+        response_model_by_alias=True,
+        tags=["curriculum"],
+    )
+    def delete_curriculum_exam_session(
+        module_id: Annotated[str, FastApiPath(alias="moduleId")],
+        user: Annotated[UserProfile, Depends(_get_user_for_write)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+    ) -> ExamSessionDeleteResponse:
+        """Delete a saved resumable Phase 6 LESSON_EXAM checkpoint."""
+        catalog = container.catalog.get_catalog()
+        module = validate_exam_module(
+            catalog,
+            module_id,
+            active_releases=container.settings.active_playable_releases,
+        )
+        deleted = container.storage.delete_exam_session(user.uid, module.module_id)
+        return ExamSessionDeleteResponse(module_id=module.module_id, deleted=deleted)
 
     @app.get(
         "/api/gamification/summary",

@@ -142,6 +142,13 @@ class _FakeDocumentRef:
         else:
             self._store[self._doc_id] = _apply_merge_value({}, document_data)
 
+    def delete(self) -> None:
+        if self._client is not None:
+            self._client.writes[self._collection_name] = (
+                self._client.writes.get(self._collection_name, 0) + 1
+            )
+        self._store.pop(self._doc_id, None)
+
 
 def _extract_sort_value(snap: _FakeSnapshot, field_path: str) -> str:
     """Resolve field value (including __name__ and datetime normalization) for ordering."""

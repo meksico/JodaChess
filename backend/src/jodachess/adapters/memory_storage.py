@@ -31,12 +31,14 @@ from jodachess.domain.models import (
     GameSessionResponse,
     PulseRecord,
     UserAchievementRecord,
+    UserExamSession,
     UserExerciseState,
     UserModuleProgress,
     UserProfile,
     UserProfilePatchRequest,
     UserStreakState,
     WoodpeckerCycleRecord,
+    format_exam_session_doc_id,
 )
 from jodachess.domain.woodpecker_engine import format_woodpecker_doc_id
 
@@ -58,6 +60,7 @@ class InMemoryStorageAdapter:
         self._streak_states: dict[str, UserStreakState] = {}
         self._achievements: dict[str, UserAchievementRecord] = {}
         self._woodpecker_cycles: dict[str, WoodpeckerCycleRecord] = {}
+        self._exam_sessions: dict[str, UserExamSession] = {}
 
     def get_user(self, uid: str) -> UserProfile | None:
         """Fetch an existing user profile by uid without mutating state."""
@@ -511,3 +514,35 @@ class InMemoryStorageAdapter:
         with self._lock:
             self._woodpecker_cycles[doc_id] = stored
         return stored.model_copy(deep=True)
+
+    def get_exam_session(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> UserExamSession | None:
+        """Fetch user_exam_sessions/{uid}__{moduleId} from in-memory store."""
+        doc_id = format_exam_session_doc_id(uid, module_id)
+        with self._lock:
+            record = self._exam_sessions.get(doc_id)
+            return record.model_copy(deep=True) if record is not None else None
+
+    def upsert_exam_session(
+        self,
+        session: UserExamSession,
+    ) -> UserExamSession:
+        """Store or replace user_exam_sessions/{uid}__{moduleId}."""
+        doc_id = format_exam_session_doc_id(session.uid, session.module_id)
+        stored = session.model_copy(deep=True, update={"id": doc_id})
+        with self._lock:
+            self._exam_sessions[doc_id] = stored
+        return stored.model_copy(deep=True)
+
+    def delete_exam_session(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> bool:
+        """Delete user_exam_sessions/{uid}__{moduleId}; return True if removed."""
+        doc_id = format_exam_session_doc_id(uid, module_id)
+        with self._lock:
+            return self._exam_sessions.pop(doc_id, None) is not None

@@ -44,6 +44,7 @@ from jodachess.domain.models import (
     ReactionCounts,
     Scores5D,
     UserAchievementRecord,
+    UserExamSession,
     UserExerciseState,
     UserModuleProgress,
     UserProfile,
@@ -51,6 +52,7 @@ from jodachess.domain.models import (
     UserSettings,
     UserStreakState,
     WoodpeckerCycleRecord,
+    format_exam_session_doc_id,
 )
 from jodachess.domain.woodpecker_engine import (
     format_woodpecker_doc_id,
@@ -66,6 +68,7 @@ USER_EXERCISE_STATES_COLLECTION: str = "user_exercise_states"
 USER_STREAK_STATES_COLLECTION: str = "user_streak_states"
 USER_ACHIEVEMENTS_COLLECTION: str = "user_achievements"
 WOODPECKER_CYCLES_COLLECTION: str = "woodpecker_cycles"
+USER_EXAM_SESSIONS_COLLECTION: str = "user_exam_sessions"
 SYSTEM_COUNTERS_COLLECTION: str = "system_counters"
 ADMIN_FEEDBACK_COUNTER_DOC_ID: str = "admin_feedback"
 _ORDER_DESCENDING: str = "DESCENDING"
@@ -156,6 +159,10 @@ class FirestoreDocumentProtocol(Protocol):
         merge: bool = False,
     ) -> object:
         """Write or merge document fields."""
+        ...
+
+    def delete(self) -> object:
+        """Delete this Firestore document."""
         ...
 
 
@@ -1437,3 +1444,89 @@ class FirestoreStorageAdapter:
             .set(payload, merge=False)
         )
         return stored.model_copy(deep=True)
+
+    def _deserialize_exam_session(
+        self,
+        doc_id: str,
+        raw: Mapping[str, object],
+    ) -> UserExamSession:
+        """Parse a Firestore user_exam_sessions/{uid}__{moduleId} document safely."""
+        fallback_uid, _, fallback_mod = doc_id.partition("__")
+        uid = str(raw.get("uid") or fallback_uid)
+        module_id = str(raw.get("moduleId") or fallback_mod)
+        started_at = _normalize_timestamp(raw.get("startedAt"), fallback=utc_now_iso())
+        updated_at = _normalize_timestamp(raw.get("updatedAt"), fallback=started_at)
+
+        raw_answers = raw.get("answersByExerciseId")
+        normalized_answers: dict[str, dict[str, object]] = {}
+        if isinstance(raw_answers, Mapping):
+            for ex_id, ans in raw_answers.items():
+                if not isinstance(ans, Mapping):
+                    continue
+                ans_copy: dict[str, object] = dict(ans)
+                if "submittedAt" in ans_copy:
+                    ans_copy["submittedAt"] = _normalize_timestamp(
+                        ans_copy.get("submittedAt"),
+                        fallback="",
+                    )
+                normalized_answers[str(ex_id)] = ans_copy
+
+        payload: dict[str, object] = dict(raw)
+        payload["id"] = str(raw.get("id") or doc_id)
+        payload["uid"] = uid
+        payload["moduleId"] = module_id
+        payload["phaseId"] = "phase_6"
+        payload["answersByExerciseId"] = normalized_answers
+        payload["startedAt"] = started_at
+        payload["updatedAt"] = updated_at
+        return UserExamSession.model_validate(payload)
+
+    def get_exam_session(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> UserExamSession | None:
+        """Fetch user_exam_sessions/{uid}__{moduleId} with O(1) point read."""
+        doc_id = format_exam_session_doc_id(uid, module_id)
+        snapshot = (
+            self._client.collection(USER_EXAM_SESSIONS_COLLECTION)
+            .document(doc_id)
+            .get()
+        )
+        if not snapshot.exists:
+            return None
+        data = snapshot.to_dict()
+        if not isinstance(data, Mapping):
+            return None
+        return self._deserialize_exam_session(snapshot.id, data)
+
+    def upsert_exam_session(
+        self,
+        session: UserExamSession,
+    ) -> UserExamSession:
+        """Persist user_exam_sessions/{uid}__{moduleId} via full replace write."""
+        doc_id = format_exam_session_doc_id(session.uid, session.module_id)
+        stored = session.model_copy(deep=True, update={"id": doc_id})
+        payload = stored.model_dump(by_alias=True)
+        (
+            self._client.collection(USER_EXAM_SESSIONS_COLLECTION)
+            .document(doc_id)
+            .set(payload, merge=False)
+        )
+        return stored.model_copy(deep=True)
+
+    def delete_exam_session(
+        self,
+        uid: str,
+        module_id: str,
+    ) -> bool:
+        """Delete user_exam_sessions/{uid}__{moduleId}; skip write if absent."""
+        doc_id = format_exam_session_doc_id(uid, module_id)
+        doc_ref = self._client.collection(USER_EXAM_SESSIONS_COLLECTION).document(doc_id)
+        snapshot = doc_ref.get()
+        if not snapshot.exists:
+            return False
+        delete_fn = getattr(doc_ref, "delete", None)
+        if callable(delete_fn):
+            delete_fn()
+        return True

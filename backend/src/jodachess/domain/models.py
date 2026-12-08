@@ -20,6 +20,7 @@ _MODULE_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$"
 _GAME_ID_RE: re.Pattern[str] = re.compile(r"^game-[0-9a-f]{12}$")
 _SESSION_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{5,95}$")
 _EXERCISE_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,95}$")
+_UCI_MOVE_RE: re.Pattern[str] = re.compile(r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 
 LangCode = Literal["en", "uk"]
 PersonaType = Literal["academy", "hustler"]
@@ -58,6 +59,7 @@ AchievementFamily = Literal[
 ]
 AchievementTierRank = Literal["BRONZE", "SILVER", "GOLD", "MASTER"]
 WoodpeckerCycleStatus = Literal["in_progress", "completed", "expired"]
+ExamSessionStatus = Literal["in_progress", "submitted"]
 
 
 class _CamelModel(BaseModel):
@@ -121,6 +123,8 @@ class ErrorResponse(_CamelModel):
     detail: str
     timestamp: str
     traceback: str | None = None
+    code: str | None = None
+    details: dict[str, object] | None = None
 
 
 class Scores5D(_CamelModel):
@@ -766,6 +770,10 @@ class CurriculumExerciseAttempt(_CamelModel):
     flagged_for_vault: bool = Field(default=False, alias="flaggedForVault")
     points_earned: int | None = Field(default=None, ge=0, le=100, alias="pointsEarned")
     max_points: int | None = Field(default=None, ge=1, le=100, alias="maxPoints")
+    submitted_uci_moves: list[str] | None = Field(
+        default=None,
+        alias="submittedUciMoves",
+    )
     moves_played: int | None = Field(default=None, ge=0, alias="movesPlayed")
     par_moves: int | None = Field(default=None, ge=1, alias="parMoves")
 
@@ -774,6 +782,20 @@ class CurriculumExerciseAttempt(_CamelModel):
     def _check_exercise_id(cls, value: str) -> str:
         """Enforce valid exercise identifier."""
         return _validate_exercise_id(value)
+
+    @field_validator("submitted_uci_moves")
+    @classmethod
+    def _check_submitted_uci_moves(cls, value: list[str] | None) -> list[str] | None:
+        """Validate optional UCI moves submitted for LESSON_EXAM partial-credit grading."""
+        if value is None:
+            return None
+        cleaned: list[str] = []
+        for move in value:
+            norm = move.strip().lower()
+            if not _UCI_MOVE_RE.match(norm):
+                raise ValueError(f"Invalid UCI move '{move}' in submittedUciMoves.")
+            cleaned.append(norm)
+        return cleaned
 
     @model_validator(mode="after")
     def _check_points_bounds(self) -> CurriculumExerciseAttempt:
@@ -821,9 +843,26 @@ class CurriculumSessionResponse(_CamelModel):
     score_100: int = Field(ge=0, le=100, alias="score100")
     stars: int = Field(ge=0, le=3)
     accuracy_pct: float = Field(ge=0.0, le=100.0, alias="accuracyPct")
+    exam_points_earned: int | None = Field(
+        default=None,
+        ge=0,
+        le=24,
+        alias="examPointsEarned",
+    )
+    exam_points_max: int | None = Field(
+        default=None,
+        ge=1,
+        le=24,
+        alias="examPointsMax",
+    )
     passed_gate: bool = Field(alias="passedGate")
     gate_reason: str = Field(alias="gateReason")
     progress: UserModuleProgress
+    cooldown_until: str | None = Field(default=None, alias="cooldownUntil")
+    reset_module_ids: list[str] = Field(
+        default_factory=list,
+        alias="resetModuleIds",
+    )
     unlocked_module_ids: list[str] = Field(
         default_factory=list,
         alias="unlockedModuleIds",
@@ -1249,6 +1288,121 @@ class WoodpeckerCyclesListResponse(_CamelModel):
         default=False,
         alias="singleDaySprintVerified",
     )
+
+
+def format_exam_session_doc_id(uid: str, module_id: str) -> str:
+    """Build deterministic user_exam_sessions PK: '{uid}__{moduleId}' (#76, REQ-YUS-001)."""
+    return f"{uid}__{module_id}"
+
+
+class ExamSessionAnswer(_CamelModel):
+    """Saved per-exercise answer snapshot inside user_exam_sessions (#76, REQ-YUS-001)."""
+
+    uci_moves: list[str] = Field(default_factory=list, alias="uciMoves")
+    partial_points: int = Field(default=0, ge=0, le=2, alias="partialPoints")
+    time_spent_sec: int = Field(default=0, ge=0, le=10800, alias="timeSpentSec")
+    submitted_at: str = Field(default="", alias="submittedAt")
+
+    @field_validator("uci_moves")
+    @classmethod
+    def _check_uci_moves(cls, value: list[str]) -> list[str]:
+        """Ensure saved UCI move strings follow canonical UCI format."""
+        cleaned: list[str] = []
+        for move in value:
+            norm = move.strip().lower()
+            if not _UCI_MOVE_RE.match(norm):
+                raise ValueError(f"Invalid UCI move '{move}' in ExamSessionAnswer.uciMoves.")
+            cleaned.append(norm)
+        return cleaned
+
+
+class UserExamSession(_CamelModel):
+    """Persisted user_exam_sessions/{uid}__{moduleId} resumable exam state (#76)."""
+
+    id: str
+    uid: str
+    module_id: str = Field(alias="moduleId")
+    phase_id: Literal["phase_6"] = Field(default="phase_6", alias="phaseId")
+    status: ExamSessionStatus = "in_progress"
+    total_limit_sec: int = Field(ge=60, le=10800, alias="totalLimitSec")
+    remaining_sec: int = Field(ge=0, le=10800, alias="remainingSec")
+    answers_by_exercise_id: dict[str, ExamSessionAnswer] = Field(
+        default_factory=dict,
+        alias="answersByExerciseId",
+    )
+    started_at: str = Field(alias="startedAt")
+    updated_at: str = Field(alias="updatedAt")
+
+    @field_validator("module_id")
+    @classmethod
+    def _check_module_id(cls, value: str) -> str:
+        """Enforce valid curriculum moduleId format."""
+        return _validate_module_id(value)
+
+    @field_validator("answers_by_exercise_id")
+    @classmethod
+    def _check_answer_keys(
+        cls,
+        value: dict[str, ExamSessionAnswer],
+    ) -> dict[str, ExamSessionAnswer]:
+        """Validate every exerciseId key stored in answersByExerciseId."""
+        for ex_id in value:
+            _validate_exercise_id(ex_id)
+        return value
+
+    @model_validator(mode="after")
+    def _check_clock_bounds(self) -> UserExamSession:
+        """Ensure remainingSec never exceeds totalLimitSec."""
+        if self.remaining_sec > self.total_limit_sec:
+            raise ValueError("remainingSec cannot exceed totalLimitSec.")
+        return self
+
+
+class ExamSessionUpsertRequest(_CamelModel):
+    """Checkpoint payload for PUT /api/curriculum/exams/{moduleId}/session (#76)."""
+
+    remaining_sec: int = Field(ge=0, le=10800, alias="remainingSec")
+    answers_by_exercise_id: dict[str, ExamSessionAnswer] = Field(
+        default_factory=dict,
+        alias="answersByExerciseId",
+    )
+    status: ExamSessionStatus = "in_progress"
+    reset_session: bool = Field(default=False, alias="resetSession")
+
+    @field_validator("answers_by_exercise_id")
+    @classmethod
+    def _check_answer_keys(
+        cls,
+        value: dict[str, ExamSessionAnswer],
+    ) -> dict[str, ExamSessionAnswer]:
+        """Validate every exerciseId key in submitted checkpoint answers."""
+        for ex_id in value:
+            _validate_exercise_id(ex_id)
+        return value
+
+
+class ExamSessionResponse(_CamelModel):
+    """Resumable exam session and cooldown status for GET/PUT exam session endpoints."""
+
+    module_id: str = Field(alias="moduleId")
+    phase_id: Literal["phase_6"] = Field(default="phase_6", alias="phaseId")
+    exists: bool = False
+    total_limit_sec: int = Field(ge=60, le=10800, alias="totalLimitSec")
+    cooldown_active: bool = Field(default=False, alias="cooldownActive")
+    cooldown_until: str | None = Field(default=None, alias="cooldownUntil")
+    cooldown_remaining_sec: int = Field(default=0, ge=0, alias="cooldownRemainingSec")
+    reset_block_module_ids: list[str] = Field(
+        default_factory=list,
+        alias="resetBlockModuleIds",
+    )
+    session: UserExamSession | None = None
+
+
+class ExamSessionDeleteResponse(_CamelModel):
+    """Result payload for DELETE /api/curriculum/exams/{moduleId}/session."""
+
+    module_id: str = Field(alias="moduleId")
+    deleted: bool
 
 
 GameCreateResponse.model_rebuild()
