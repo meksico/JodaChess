@@ -15,6 +15,7 @@ export type BadgeFamilyFilter =
   | 'CONTINUITY_PROCESS'
   | 'STREAK_CADENCE';
 export type BadgeRankFilter = 'ALL' | 'BRONZE' | 'SILVER' | 'GOLD' | 'MASTER';
+export type WoodpeckerCycleNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export type AppRoute =
   | { name: 'signin' }
@@ -33,6 +34,7 @@ export type AppRoute =
   | { name: 'roadmap'; phase: PhaseId; settings?: 'open' }
   | { name: 'learn'; moduleId: string; tab: LearnTab }
   | { name: 'mistakeVault'; moduleId?: string }
+  | { name: 'woodpecker'; cycle?: WoodpeckerCycleNumber; settings?: 'open' }
   | {
       name: 'badges';
       family: BadgeFamilyFilter;
@@ -51,6 +53,7 @@ export const ROUTE_PATHS = {
   roadmap: '/roadmap',
   learnBase: '/learn',
   mistakeVault: '/mistake-vault',
+  woodpecker: '/woodpecker',
   profileBadges: '/profile/badges',
 } as const;
 
@@ -66,6 +69,7 @@ export const QUERY_KEYS = {
   phase: 'phase',
   tab: 'tab',
   moduleId: 'moduleId',
+  cycle: 'cycle',
   family: 'family',
   rank: 'rank',
   settings: 'settings',
@@ -130,6 +134,14 @@ export const DEFAULT_BADGES_ROUTE: AppRoute = {
   name: 'badges',
   family: 'ALL',
   rank: 'ALL',
+};
+
+export const WOODPECKER_CYCLE_NUMBERS: readonly WoodpeckerCycleNumber[] = [
+  1, 2, 3, 4, 5, 6, 7,
+] as const;
+
+export const DEFAULT_WOODPECKER_ROUTE: AppRoute = {
+  name: 'woodpecker',
 };
 
 function normalizePathname(pathname: string): string {
@@ -225,6 +237,17 @@ function parseBadgeRankFilter(value: string | null): BadgeRankFilter {
 
 function parseSettingsParam(value: string | null): 'open' | undefined {
   return value === 'open' ? 'open' : undefined;
+}
+
+function parseWoodpeckerCycle(value: string | null): WoodpeckerCycleNumber | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 7) {
+    return parsed as WoodpeckerCycleNumber;
+  }
+  return undefined;
 }
 
 function parseAdminFromDate(value: string | null): string | undefined {
@@ -328,6 +351,17 @@ export function buildRouteUrl(route: AppRoute): string {
       const params = new URLSearchParams();
       params.set(QUERY_KEYS.moduleId, moduleId);
       return `${ROUTE_PATHS.mistakeVault}?${params.toString()}`;
+    }
+    case 'woodpecker': {
+      const params = new URLSearchParams();
+      if (route.cycle !== undefined) {
+        params.set(QUERY_KEYS.cycle, String(route.cycle));
+      }
+      if (route.settings === 'open') {
+        params.set(QUERY_KEYS.settings, 'open');
+      }
+      const qs = params.toString();
+      return qs ? `${ROUTE_PATHS.woodpecker}?${qs}` : ROUTE_PATHS.woodpecker;
     }
     case 'badges': {
       const params = new URLSearchParams();
@@ -504,6 +538,17 @@ export function parseRoute(
     const route: AppRoute = validModuleId
       ? { name: 'mistakeVault', moduleId: validModuleId }
       : { name: 'mistakeVault' };
+    return { route, canonicalUrl: buildRouteUrl(route) };
+  }
+
+  if (path === ROUTE_PATHS.woodpecker) {
+    const cycle = parseWoodpeckerCycle(params.get(QUERY_KEYS.cycle));
+    const settings = parseSettingsParam(params.get(QUERY_KEYS.settings));
+    const route: AppRoute = {
+      name: 'woodpecker',
+      ...(cycle !== undefined ? { cycle } : {}),
+      ...(settings ? { settings } : {}),
+    };
     return { route, canonicalUrl: buildRouteUrl(route) };
   }
 

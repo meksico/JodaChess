@@ -156,6 +156,28 @@ describe('routes registry (RULE-ROUTING / RULE-DEEP-LINK)', () => {
       route: { name: 'play', mode: 'sparring', level: 2 },
       canonicalUrl: '/play?mode=sparring&level=2',
     });
+
+    // Phase 5 Woodpecker Dashboard (/woodpecker?cycle=1..7, #72, REQ-UX-010)
+    expect(parseRoute('/woodpecker', '')).toEqual({
+      route: { name: 'woodpecker' },
+      canonicalUrl: '/woodpecker',
+    });
+    expect(parseRoute('/woodpecker', '?cycle=6')).toEqual({
+      route: { name: 'woodpecker', cycle: 6 },
+      canonicalUrl: '/woodpecker?cycle=6',
+    });
+    expect(parseRoute('/woodpecker', '?cycle=7&settings=open&phase=phase_5&filter=all')).toEqual({
+      route: { name: 'woodpecker', cycle: 7, settings: 'open' },
+      canonicalUrl: '/woodpecker?cycle=7&settings=open',
+    });
+    expect(parseRoute('/woodpecker', '?cycle=99')).toEqual({
+      route: { name: 'woodpecker' },
+      canonicalUrl: '/woodpecker',
+    });
+    expect(parseRoute('/woodpecker', '?cycle=0')).toEqual({
+      route: { name: 'woodpecker' },
+      canonicalUrl: '/woodpecker',
+    });
   });
 
   it('keeps query parameters strictly view-scoped', () => {

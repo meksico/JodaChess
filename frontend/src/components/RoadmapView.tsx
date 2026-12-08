@@ -27,6 +27,7 @@ export interface RoadmapViewProps {
   onSelectPhase: (phase: PhaseId) => void;
   onOpenModule: (moduleId: string, tab?: LearnTab) => void;
   onOpenMistakeVault?: (moduleId?: string) => void;
+  onOpenWoodpecker?: () => void;
   onOpenBadges?: () => void;
   onOpenSettings?: () => void;
   onToggleLang: () => void;
@@ -95,6 +96,7 @@ export function RoadmapView({
   onSelectPhase,
   onOpenModule,
   onOpenMistakeVault,
+  onOpenWoodpecker,
   onOpenBadges,
   onOpenSettings,
   onToggleLang,
@@ -417,6 +419,18 @@ export function RoadmapView({
                 <p className="mt-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-100">
                   {c.comingInReleaseDesc(activePhaseSummary.phase.playableInRelease)}
                 </p>
+              )}
+
+              {activePhaseSummary.phase.phaseId === 'phase_5' && onOpenWoodpecker && (
+                <div className="mt-1.5 flex flex-wrap items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={onOpenWoodpecker}
+                    className="min-h-[26px] shrink-0 rounded-md border border-emerald-400/60 bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-100 hover:bg-emerald-500/30"
+                  >
+                    {t.woodpecker.openWoodpeckerFromRoadmapBtn}
+                  </button>
+                </div>
               )}
             </div>
 

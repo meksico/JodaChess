@@ -11,6 +11,10 @@ import {
   buildDemoGamificationSummary,
   DEFAULT_USER_SETTINGS,
 } from '../domain/gamification';
+import {
+  applyOfflineWoodpeckerBatch,
+  buildOfflineWoodpeckerList,
+} from '../domain/woodpeckerRunner';
 import type { AdminFilter, PhaseId } from '../shared/routes';
 import type {
   AdminFeedbackData,
@@ -46,6 +50,10 @@ import type {
   UserProfilePatchRequest,
   UserSession,
   UserSettings,
+  WoodpeckerBatchCreateRequest,
+  WoodpeckerBatchResponse,
+  WoodpeckerCycleRecord,
+  WoodpeckerCyclesListResponse,
 } from '../shared/types';
 
 const DEMO_GAME: GameSummary = {
@@ -295,6 +303,7 @@ export class HttpApiAdapter implements ApiPort {
   private readonly devEmail: string;
   private readonly auth?: AuthPort;
   private readonly localGames = new Map<string, GameSummary>();
+  private readonly localWoodpeckerCycles = new Map<number, WoodpeckerCycleRecord>();
   private localSettings: UserSettings = { ...DEFAULT_USER_SETTINGS };
   private localSettingsConfigured = false;
 
@@ -863,6 +872,55 @@ export class HttpApiAdapter implements ApiPort {
       throw new Error(`Curriculum session request failed (${response.status})`);
     }
     return (await response.json()) as CurriculumSessionResponse;
+  }
+
+  async getWoodpeckerCycles(): Promise<WoodpeckerCyclesListResponse> {
+    let response: Response;
+    try {
+      response = await this.authorizedFetch('/api/woodpecker/cycles');
+    } catch {
+      return buildOfflineWoodpeckerList(this.localWoodpeckerCycles);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (!response.ok) {
+      throw new Error(`Woodpecker cycles request failed (${response.status})`);
+    }
+    return (await response.json()) as WoodpeckerCyclesListResponse;
+  }
+
+  async submitWoodpeckerBatch(
+    cycleNumber: number,
+    payload: WoodpeckerBatchCreateRequest,
+  ): Promise<WoodpeckerBatchResponse> {
+    let response: Response;
+    try {
+      response = await this.authorizedFetch(`/api/woodpecker/cycles/${cycleNumber}/batch`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return applyOfflineWoodpeckerBatch(this.localWoodpeckerCycles, cycleNumber, payload);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (!response.ok) {
+      let detail = `Woodpecker batch checkpoint failed (${response.status})`;
+      try {
+        const body = (await response.json()) as { detail?: string };
+        if (typeof body.detail === 'string' && body.detail.trim()) {
+          detail = body.detail;
+        }
+      } catch {
+        // Keep default detail
+      }
+      throw new Error(detail);
+    }
+    return (await response.json()) as WoodpeckerBatchResponse;
   }
 }
 

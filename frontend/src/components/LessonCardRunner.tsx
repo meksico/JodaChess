@@ -3,6 +3,7 @@ import { BOARD_COORDS, PIECE_GLYPHS } from '../domain/boardGeometry';
 import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
 import { requiresHybridEndgameRunner } from '../domain/endgameJudge';
 import { requiresImbalanceTaggerRunner } from '../domain/imbalanceTagger';
+import { requiresWoodpeckerArena } from '../domain/woodpeckerRunner';
 import {
   applyLessonMove,
   getLessonLegalTargets,
@@ -18,10 +19,11 @@ import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
 import { isReleasePlayable } from '../shared/releases';
-import type { LearnTab, PhaseId } from '../shared/routes';
+import type { LearnTab, PhaseId, WoodpeckerCycleNumber } from '../shared/routes';
 import {
   isPuzzleExercise,
   isSandboxExercise,
+  isWoodpeckerExercise,
   type CurriculumModuleDetailResponse,
   type GamificationSummaryResponse,
   type Lang,
@@ -37,6 +39,7 @@ import { HybridPracticeRunner } from './HybridPracticeRunner';
 import { ImbalanceTaggerArena } from './ImbalanceTaggerArena';
 import { MiniGameArena } from './MiniGameArena';
 import { PuzzleArena } from './PuzzleArena';
+import { WoodpeckerArena } from './WoodpeckerArena';
 
 export interface LessonCardRunnerProps {
   t: CopyDictionary;
@@ -53,6 +56,7 @@ export interface LessonCardRunnerProps {
   onBackToBoard: () => void;
   onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
   onOpenMistakeVault?: (moduleId?: string) => void;
+  onOpenWoodpeckerDashboard?: (cycle?: WoodpeckerCycleNumber) => void;
   onStartMove12Rapid?: () => void;
   onOpenSettings?: () => void;
   onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
@@ -149,6 +153,7 @@ export function LessonCardRunner({
   onBackToBoard,
   onOpenModule,
   onOpenMistakeVault,
+  onOpenWoodpeckerDashboard,
   onStartMove12Rapid,
   onOpenSettings,
   onBadgesUnlocked,
@@ -334,13 +339,23 @@ export function LessonCardRunner({
     [detail, tab],
   );
 
+  const useWoodpeckerRunner = useMemo(
+    () =>
+      tab === 'practice' &&
+      detail !== null &&
+      !useImbalanceRunner &&
+      requiresWoodpeckerArena(detail.module, detail.exercises),
+    [detail, tab, useImbalanceRunner],
+  );
+
   const useHybridRunner = useMemo(
     () =>
       tab === 'practice' &&
       detail !== null &&
       !useImbalanceRunner &&
+      !useWoodpeckerRunner &&
       requiresHybridEndgameRunner(detail.exercises),
-    [detail, tab, useImbalanceRunner],
+    [detail, tab, useImbalanceRunner, useWoodpeckerRunner],
   );
 
   const activePuzzleExercises = useMemo(
@@ -348,12 +363,13 @@ export function LessonCardRunner({
       tab === 'practice' &&
       detail !== null &&
       !useImbalanceRunner &&
+      !useWoodpeckerRunner &&
       !useHybridRunner &&
       detail.exercises.length > 0 &&
       detail.exercises.every(isPuzzleExercise)
         ? detail.exercises.filter(isPuzzleExercise)
         : [],
-    [detail, tab, useHybridRunner, useImbalanceRunner],
+    [detail, tab, useHybridRunner, useImbalanceRunner, useWoodpeckerRunner],
   );
 
   const c = t.curriculum;
@@ -400,6 +416,33 @@ export function LessonCardRunner({
         onBackToBoard={onBackToBoard}
         onOpenModule={onOpenModule}
         onOpenMistakeVault={onOpenMistakeVault}
+        onProgressUpdated={handleProgressUpdated}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onRefreshGamification={onRefreshGamification}
+        onNotify={onNotify}
+      />
+    );
+  }
+
+  if (useWoodpeckerRunner) {
+    return (
+      <WoodpeckerArena
+        t={t}
+        lang={lang}
+        phase={phase}
+        module={mod}
+        progress={progress}
+        exercises={exercises.filter(isWoodpeckerExercise)}
+        visualAids={visualAids}
+        api={api}
+        gamificationSummary={gamificationSummary}
+        onChangeTab={onChangeTab}
+        onToggleLang={onToggleLang}
+        onBackToRoadmap={onBackToRoadmap}
+        onBackToBoard={onBackToBoard}
+        onOpenWoodpeckerDashboard={onOpenWoodpeckerDashboard}
+        onOpenModule={onOpenModule}
+        onOpenSettings={onOpenSettings}
         onProgressUpdated={handleProgressUpdated}
         onBadgesUnlocked={onBadgesUnlocked}
         onRefreshGamification={onRefreshGamification}

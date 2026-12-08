@@ -58,10 +58,17 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.learnArenaSandboxStatus).toBe('learn-arena__sandbox-status');
     expect(ANCHORS.learnArenaEndgame).toBe('learn-arena__endgame');
     expect(ANCHORS.learnArenaImbalance).toBe('learn-arena__imbalance');
+    expect(ANCHORS.learnArenaWoodpecker).toBe('learn-arena__woodpecker');
+    expect(ANCHORS.learnArenaWoodpeckerStatus).toBe('learn-arena__woodpecker-status');
+    expect(ANCHORS.learnArenaWoodpeckerBatchBar).toBe('learn-arena__woodpecker-batch-bar');
     expect(ANCHORS.learnArenaPuzzle).toBe('learn-arena__puzzle');
     expect(ANCHORS.learnArenaPuzzleStatus).toBe('learn-arena__puzzle-status');
     expect(ANCHORS.learnArenaTimer).toBe('learn-arena__timer');
     expect(ANCHORS.learnArenaResult).toBe('learn-arena__result');
+    expect(ANCHORS.woodpeckerDashboard).toBe('woodpecker-dashboard');
+    expect(ANCHORS.woodpeckerDashboardCycles).toBe('woodpecker-dashboard__cycles');
+    expect(ANCHORS.woodpeckerDashboardMetrics).toBe('woodpecker-dashboard__metrics');
+    expect(ANCHORS.woodpeckerDashboardBottleneck).toBe('woodpecker-dashboard__bottleneck');
     expect(ANCHORS.mistakeVault).toBe('mistake-vault');
     expect(ANCHORS.mistakeVaultList).toBe('mistake-vault__list');
     expect(ANCHORS.mistakeVaultBoard).toBe('mistake-vault__board');

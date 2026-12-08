@@ -765,6 +765,40 @@ export interface Phase4ExerciseSpec {
   solutionTree?: PuzzleSolutionTree | null;
 }
 
+export type WoodpeckerBatch = 'A' | 'B' | 'C' | 'transfer';
+
+export type Phase5ExerciseMode =
+  | 'WOODPECKER_ITEM'
+  | 'PUZZLE_GUIDED'
+  | 'PUZZLE_DIAGNOSTIC'
+  | 'SANDBOX_DRILL';
+
+export interface Phase5ExerciseSpec {
+  exerciseId: string;
+  moduleId: string;
+  phaseId: 'phase_5';
+  mode: Phase5ExerciseMode;
+  source: 'lichess_cc0' | 'jodachess_original';
+  sourcePuzzleId?: string | null;
+  fen: string;
+  playerColor: 'w' | 'b';
+  themeTags: string[];
+  ratingBand: number;
+  batch: WoodpeckerBatch;
+  deckIndex?: number | null;
+  parTimeSec: number;
+  prompt: LocalizedText;
+  hintText?: LocalizedText | null;
+  timeLimitSec?: number | null;
+  solutionTree?: PuzzleSolutionTree | null;
+  sandboxConfig?: SandboxConfig | null;
+}
+
+export type WoodpeckerPuzzleExerciseSpec = Phase5ExerciseSpec & {
+  mode: 'WOODPECKER_ITEM' | 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
+  solutionTree: PuzzleSolutionTree;
+};
+
 export type ImbalanceExerciseSpec = Phase4ExerciseSpec & {
   mode: 'IMBALANCE_TAGGER';
   imbalanceConfig: ImbalanceTaggerConfig;
@@ -773,7 +807,8 @@ export type ImbalanceExerciseSpec = Phase4ExerciseSpec & {
 export type SandboxExerciseSpec =
   | Phase1ExerciseSpec
   | (Phase3ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig })
-  | (Phase4ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig });
+  | (Phase4ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig })
+  | (Phase5ExerciseSpec & { mode: 'SANDBOX_DRILL'; sandboxConfig: SandboxConfig });
 
 export type PuzzleExerciseSpec =
   | Phase2ExerciseSpec
@@ -784,13 +819,32 @@ export type PuzzleExerciseSpec =
   | (Phase4ExerciseSpec & {
       mode: 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
       solutionTree: PuzzleSolutionTree;
+    })
+  | (Phase5ExerciseSpec & {
+      mode: 'WOODPECKER_ITEM' | 'PUZZLE_GUIDED' | 'PUZZLE_DIAGNOSTIC';
+      solutionTree: PuzzleSolutionTree;
     });
 
 export type CurriculumExerciseItem =
   | Phase1ExerciseSpec
   | Phase2ExerciseSpec
   | Phase3ExerciseSpec
-  | Phase4ExerciseSpec;
+  | Phase4ExerciseSpec
+  | Phase5ExerciseSpec;
+
+export function isWoodpeckerExercise(
+  exercise: CurriculumExerciseItem,
+): exercise is WoodpeckerPuzzleExerciseSpec {
+  return (
+    exercise.phaseId === 'phase_5' &&
+    (exercise.mode === 'WOODPECKER_ITEM' ||
+      exercise.mode === 'PUZZLE_GUIDED' ||
+      exercise.mode === 'PUZZLE_DIAGNOSTIC') &&
+    'solutionTree' in exercise &&
+    exercise.solutionTree !== null &&
+    exercise.solutionTree !== undefined
+  );
+}
 
 export function isImbalanceExercise(
   exercise: CurriculumExerciseItem,
@@ -878,6 +932,8 @@ export interface CurriculumExerciseAttempt {
   parMoves?: number | null;
 }
 
+export type CurriculumSessionType = 'standard' | 'woodpecker_sprint';
+
 export interface CurriculumSessionCreateRequest {
   sessionId: string;
   moduleId: string;
@@ -885,6 +941,91 @@ export interface CurriculumSessionCreateRequest {
   durationSec: number;
   hintsUsed?: number | null;
   completedLesson?: boolean;
+  sessionType?: CurriculumSessionType;
+}
+
+export type WoodpeckerCycleStatus = 'in_progress' | 'completed' | 'expired';
+
+export interface WoodpeckerWindowSpec {
+  cycleNumber: number;
+  targetWindowHours: number;
+  targetAccuracyPct: number;
+  windowCompressionFactor: number;
+}
+
+export interface WoodpeckerCycleRecord {
+  id: string;
+  uid: string;
+  cycleNumber: number;
+  status: WoodpeckerCycleStatus;
+  deckSize: number;
+  completedCount: number;
+  correctCount: number;
+  accuracyPct: number;
+  targetWindowHours: number;
+  activeElapsedSec: number;
+  batchCheckpointsCount: number;
+  bottleneckIds: string[];
+  startedAt: string;
+  completedAt?: string | null;
+  updatedAt: string;
+  lastBatchId?: string | null;
+  processedBatchIds: string[];
+  missedExerciseIds: string[];
+  exerciseTimingsMs: Record<string, number>;
+  blindGuessCount: number;
+  avgSolveTimeSec: number;
+  speedCompressionRatio?: number | null;
+  windowDeadlineAt?: string | null;
+  windowRemainingSec?: number | null;
+}
+
+export interface WoodpeckerPuzzleAttempt {
+  exerciseId: string;
+  deckIndex?: number | null;
+  solved: boolean;
+  firstTry: boolean;
+  timeSpentMs: number;
+  wrongMovesCount: number;
+  blindGuessFlagged: boolean;
+}
+
+export interface WoodpeckerBatchCreateRequest {
+  batchId: string;
+  deckSize: number;
+  attempts: WoodpeckerPuzzleAttempt[];
+  activeElapsedSec?: number | null;
+  resetCycle?: boolean;
+}
+
+export interface WoodpeckerBatchResponse {
+  cycle: WoodpeckerCycleRecord;
+  batchId: string;
+  idempotentReplay: boolean;
+  acceptedAttemptsCount: number;
+  duplicateExercisesSkipped: number;
+  batchCorrectCount: number;
+  batchAccuracyPct: number;
+  blindGuessDetectedInBatch: number;
+  blindGuessWarning: boolean;
+  cycleCompletedNow: boolean;
+  cycleExpiredNow: boolean;
+  windowCompressionFactor: number;
+  accuracyDeltaVsCycle1?: number | null;
+  recordedAt: string;
+}
+
+export interface WoodpeckerCyclesListResponse {
+  cycles: WoodpeckerCycleRecord[];
+  activeCycleNumber?: number | null;
+  latestCompletedCycleNumber?: number | null;
+  recommendedNextCycleNumber: number;
+  totalCycles: number;
+  targetWindows: WoodpeckerWindowSpec[];
+  bottleneckQueueIds: string[];
+  cycle1BaselineAvgSec?: number | null;
+  bestSpeedCompressionRatio?: number | null;
+  singleDaySprintVerified: boolean;
 }
 
 export interface CurriculumSessionResponse {

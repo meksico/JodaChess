@@ -12,6 +12,7 @@ import { ScorecardViewShell } from './components/ScorecardViewShell';
 import { SettingsModal } from './components/SettingsModal';
 import { SignInView } from './components/SignInView';
 import { ToastBanner } from './components/ToastBanner';
+import { WoodpeckerDashboardView } from './components/WoodpeckerDashboardView';
 import { DEFAULT_USER_SETTINGS, getBadgeLocalizedTitle } from './domain/gamification';
 import type { Move12CheckInCapture } from './domain/move12CheckIn';
 import { useAppRouter } from './hooks/useAppRouter';
@@ -85,6 +86,11 @@ function stripSettingsParam(route: AppRoute): AppRoute {
   if (route.name === 'badges') {
     return { name: 'badges', family: route.family, rank: route.rank };
   }
+  if (route.name === 'woodpecker') {
+    return route.cycle !== undefined
+      ? { name: 'woodpecker', cycle: route.cycle }
+      : { name: 'woodpecker' };
+  }
   return route;
 }
 
@@ -110,6 +116,13 @@ function withSettingsOpen(route: AppRoute): AppRoute | null {
   }
   if (route.name === 'badges') {
     return { name: 'badges', family: route.family, rank: route.rank, settings: 'open' };
+  }
+  if (route.name === 'woodpecker') {
+    return {
+      name: 'woodpecker',
+      ...(route.cycle !== undefined ? { cycle: route.cycle } : {}),
+      settings: 'open',
+    };
   }
   return null;
 }
@@ -166,7 +179,10 @@ export function App({
   const { route, navigate } = useAppRouter(handleRouteNotice);
 
   const routeHasSettingsOpen =
-    (route.name === 'play' || route.name === 'roadmap' || route.name === 'badges') &&
+    (route.name === 'play' ||
+      route.name === 'roadmap' ||
+      route.name === 'badges' ||
+      route.name === 'woodpecker') &&
     route.settings === 'open';
   const isSettingsOpen = routeHasSettingsOpen || localSettingsOpen;
 
@@ -572,6 +588,7 @@ export function App({
           onOpenMistakeVault={(moduleId) =>
             navigate(moduleId ? { name: 'mistakeVault', moduleId } : { name: 'mistakeVault' })
           }
+          onOpenWoodpecker={() => navigate({ name: 'woodpecker' })}
           onOpenBadges={() => navigate({ name: 'badges', family: 'ALL', rank: 'ALL' })}
           onOpenSettings={handleOpenSettings}
           onToggleLang={handleToggleLang}
@@ -596,6 +613,9 @@ export function App({
           }
           onOpenMistakeVault={(moduleId) =>
             navigate(moduleId ? { name: 'mistakeVault', moduleId } : { name: 'mistakeVault' })
+          }
+          onOpenWoodpeckerDashboard={(cycle) =>
+            navigate(cycle !== undefined ? { name: 'woodpecker', cycle } : { name: 'woodpecker' })
           }
           onStartMove12Rapid={() =>
             navigate({
@@ -629,6 +649,24 @@ export function App({
           onBadgesUnlocked={handleBadgesUnlocked}
           onRefreshGamification={() => void refreshGamificationSummary()}
           onNotify={(msg: string, tone: ToastTone = 'info') => showToast(msg, tone)}
+        />
+      ) : route.name === 'woodpecker' ? (
+        <WoodpeckerDashboardView
+          t={t}
+          lang={lang}
+          selectedCycle={route.cycle}
+          api={api}
+          gamificationSummary={gamificationSummary}
+          settingsOpen={isSettingsOpen}
+          onSelectCycle={(cycle) => navigate({ name: 'woodpecker', cycle })}
+          onOpenModule={(moduleId, tab = 'practice') =>
+            navigate({ name: 'learn', moduleId, tab })
+          }
+          onOpenRoadmap={(phase = 'phase_5') => navigate({ name: 'roadmap', phase })}
+          onOpenBadges={() => navigate({ name: 'badges', family: 'ALL', rank: 'ALL' })}
+          onOpenSettings={handleOpenSettings}
+          onToggleLang={handleToggleLang}
+          onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
         />
       ) : route.name === 'badges' ? (
         <BadgeCabinetView

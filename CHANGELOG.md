@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-08
+
+### Added
+- Registered deep-link route `/woodpecker?cycle=1..7` in `frontend/src/shared/routes.ts` and BEM landmarks (`woodpecker-dashboard`, `woodpecker-dashboard__cycles`, `woodpecker-dashboard__metrics`, `woodpecker-dashboard__bottleneck`, `learn-arena__woodpecker`, `learn-arena__woodpecker-status`, `learn-arena__woodpecker-batch-bar`) in `frontend/src/shared/anchors.ts` (`#72`, `REQ-UX-010`).
+- Implemented pure Woodpecker sprint runner & dynamic Bottleneck Queue engine (`frontend/src/domain/woodpeckerRunner.ts`) with resumable 25-puzzle batch checkpointing, anti-guessing penalty (`<1.5s` wrong spam, `-10 pts`, streak alert at `>=3`), dynamic Bottleneck Queue assembly (`WP-5.2.2` slowest 15% + missed; `WP-5.3.3` `>15s` outliers), speed-compression ratios vs Cycle 1, and `sessionType="woodpecker_sprint"` emission on Cycle 6/7 (`WP-5.3.2`, `WP-5.3.4`, `WP-5.3.6`) exercising `STRK-06` fatigue-cap exemption (`#72`, `REQ-WP-003`, `REQ-GAM-001`).
+- Built bilingual (`EN`/`UK`) `WoodpeckerDashboardView.tsx` and `WoodpeckerArena.tsx`, wired `getWoodpeckerCycles` / `submitWoodpeckerBatch` in `ApiPort` & `HttpApiAdapter` (with offline fallback), integrated `/woodpecker` into `App.tsx`, `LessonCardRunner.tsx`, `RoadmapView.tsx`, and `CoachCorner.tsx`, and added live backend bottleneck prioritization (`resolve_bottleneck_priority_ids`, `priority_exercise_ids`) for `GET /api/curriculum/modules/wp_5_2_2` and `wp_5_3_3` (`#72`, `REQ-WP-003`, `REQ-UX-010`).
+- Added comprehensive Vitest suites (`woodpeckerRunner.test.ts`, `WoodpeckerDashboardView.test.tsx`, `WoodpeckerArena.test.tsx`, `193/193` tests), backend bottleneck API test (`test_woodpecker_api.py`, `99/99` pytest), and full-stack Playwright 9-viewport E2E audit (`frontend/e2e/phase5-woodpecker.spec.ts`, `25/25`) (`#72`, `REQ-QA-002`).
+
 ## [0.4.1] - 2026-12-08
 
 ### Added

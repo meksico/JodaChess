@@ -24,6 +24,7 @@ WOODPECKER_BOTTLENECK_TOP_PCT: float = 0.15
 WOODPECKER_MAX_BOTTLENECK_IDS: int = 150
 WOODPECKER_BLIND_GUESS_MS_THRESHOLD: int = 1500
 WOODPECKER_BLIND_GUESS_STREAK_ALERT: int = 3
+WOODPECKER_OUTLIER_MS_THRESHOLD: int = 15_000
 WOODPECKER_SINGLE_DAY_MIN_ACCURACY_PCT: float = 85.0
 
 WOODPECKER_TARGET_WINDOW_HOURS: Mapping[int, int] = {
@@ -205,6 +206,54 @@ def extract_bottleneck_ids(
             if len(merged) >= max_ids:
                 return merged
     return merged
+
+
+def resolve_bottleneck_priority_ids(
+    stored_cycles: Sequence[WoodpeckerCycleRecord],
+    *,
+    module_id: str,
+) -> list[str]:
+    """Return ordered live Bottleneck Queue IDs for WP-5.2.2 or WP-5.3.3 (#72)."""
+    ordered = sorted(stored_cycles, key=lambda item: item.cycle_number, reverse=True)
+    source = next(
+        (
+            item
+            for item in ordered
+            if item.exercise_timings_ms or item.missed_exercise_ids or item.bottleneck_ids
+        ),
+        None,
+    )
+    if source is None:
+        return []
+
+    timings = source.exercise_timings_ms
+    if module_id == "wp_5_3_3":
+        outliers = [
+            eid
+            for eid, ms in sorted(
+                timings.items(),
+                key=lambda pair: (-pair[1], pair[0]),
+            )
+            if ms > WOODPECKER_OUTLIER_MS_THRESHOLD
+        ]
+        missed = sorted(
+            set(source.missed_exercise_ids),
+            key=lambda eid: (-timings.get(eid, 0), eid),
+        )
+        merged: list[str] = []
+        seen: set[str] = set()
+        for eid in (*outliers, *missed):
+            if eid not in seen:
+                merged.append(eid)
+                seen.add(eid)
+                if len(merged) >= WOODPECKER_MAX_BOTTLENECK_IDS:
+                    break
+        return merged
+
+    extracted = extract_bottleneck_ids(timings, source.missed_exercise_ids)
+    if extracted:
+        return extracted
+    return list(source.bottleneck_ids[:WOODPECKER_MAX_BOTTLENECK_IDS])
 
 
 def _resolve_cycle1_baseline(

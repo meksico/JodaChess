@@ -620,6 +620,91 @@ export interface CopyDictionary {
     summaryActiveDaysLabel: string;
     summaryRestDaysLabel: string;
   };
+  woodpecker: {
+    navWoodpecker: string;
+    dashboardAria: string;
+    dashboardTitle: string;
+    dashboardSubtitle: string;
+    dashboardLoading: string;
+    dashboardLoadError: string;
+    dashboardRetryBtn: string;
+    dashboardRefreshBtn: string;
+    cyclesRailAria: string;
+    cycleLabel: (cycleNum: number) => string;
+    cycleWindowTag: (duration: string, factor: number) => string;
+    cycleStatusLabels: {
+      not_started: string;
+      in_progress: string;
+      completed: string;
+      expired: string;
+    };
+    metricsSectionAria: string;
+    kpiCycle1Baseline: string;
+    kpiBestCompression: string;
+    kpiSingleDayGate: string;
+    kpiWindowCountdown: string;
+    kpiPending: string;
+    kpiVerifiedBadge: string;
+    kpiPendingBadge: string;
+    kpiCheckpointsLabel: (saved: number) => string;
+    compressionChartTitle: string;
+    compressionChartAria: string;
+    compressionRatioValue: (ratio: number) => string;
+    targetAccuracyLine: (pct: number) => string;
+    strk06ExemptBadge: string;
+    strk06ExemptNote: string;
+    startCycleBtn: (cycleNum: number) => string;
+    resumeCycleBtn: (cycleNum: number, done: number, total: number) => string;
+    restartCycleBtn: (cycleNum: number) => string;
+    cycle1BatchPrompt: string;
+    bottleneckSectionAria: string;
+    bottleneckTitle: string;
+    bottleneckSubtitle: string;
+    bottleneckEmptyDesc: string;
+    bottleneckSlowMissedLabel: (count: number) => string;
+    bottleneckOutliersLabel: (count: number) => string;
+    bottleneckSourceCycle: (cycleNum: number) => string;
+    launchBottleneck522Btn: string;
+    launchOutliers533Btn: string;
+    openDashboardBtn: string;
+    arenaAria: string;
+    boardAria: string;
+    cycleBadge: (cycleNum: number, duration: string) => string;
+    bottleneck522Badge: string;
+    bottleneck533Badge: string;
+    bottleneckLiveSourceNote: (missed: number, slow: number, outliers: number) => string;
+    bottleneckFallbackSourceNote: string;
+    priorSolveTimeBadge: (secText: string) => string;
+    progressBadge: (current: number, total: number) => string;
+    deckResumedBadge: (resumedCount: number, deckSize: number) => string;
+    batchBufferLabel: (pending: number, batchSize: number, saved: number) => string;
+    checkpointNowBtn: string;
+    checkpointSavingBtn: string;
+    antiGuessBanner: (secText: string, penaltyPts: number, streak: number) => string;
+    antiGuessStreakBanner: (streak: number, totalPenaltyPts: number) => string;
+    antiGuessCountBadge: (count: number) => string;
+    avgSolveLabel: (secText: string) => string;
+    speedRatioBadge: (ratio: number) => string;
+    zeroHintsLockedBadge: string;
+    skipRevealBtn: string;
+    nextItemBtn: string;
+    finishRunBtn: string;
+    restartRunBtn: string;
+    solvedBanner: (moveSan: string, secText: string) => string;
+    stepBanner: (playerSan: string, replySan: string) => string;
+    missedBanner: (moveSan: string, expectedUci: string) => string;
+    resultPassedTitle: string;
+    resultRetryTitle: string;
+    resultSummaryLine: (
+      solved: number,
+      total: number,
+      accuracyPct: number,
+      avgSec: string,
+    ) => string;
+    resultSprintExemptConfirmed: string;
+    resultPenaltyNote: (count: number, pts: number) => string;
+    openWoodpeckerFromRoadmapBtn: string;
+  };
   toasts: {
     signedIn: string;
     signedInGoogle: (email: string) => string;
@@ -718,6 +803,14 @@ export interface CopyDictionary {
     move12CheckinDismissed: string;
     move12CheckinTimedOut: string;
     phase5Unlocked: string;
+    woodpeckerBatchSaved: (accepted: number, cycleNum: number, completed: number, total: number) => string;
+    woodpeckerBatchError: string;
+    woodpeckerCycleCompleted: (cycleNum: number, accuracyPct: number) => string;
+    woodpeckerBlindGuessWarning: (secText: string, penaltyPts: number) => string;
+    woodpeckerBlindGuessStreakAlert: (streak: number) => string;
+    woodpeckerSessionSaved: (score: number, stars: number, sprintExempt: boolean) => string;
+    woodpeckerSessionLockedPreview: string;
+    woodpeckerSessionError: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -1684,6 +1777,98 @@ export const COPY: Record<Lang, CopyDictionary> = {
       summaryActiveDaysLabel: 'Active Days',
       summaryRestDaysLabel: 'Rest Days',
     },
+    woodpecker: {
+      navWoodpecker: '🪶 Woodpecker Cycles',
+      dashboardAria: 'Woodpecker 7-Cycle Compression Dashboard',
+      dashboardTitle: 'Woodpecker Compression Hub',
+      dashboardSubtitle: '700-puzzle core deck · Cycles 1–7 compression (28d → 6h)',
+      dashboardLoading: 'Loading Woodpecker cycles & bottleneck telemetry…',
+      dashboardLoadError: 'Could not load Woodpecker cycles from the server.',
+      dashboardRetryBtn: 'Retry',
+      dashboardRefreshBtn: 'Refresh',
+      cyclesRailAria: 'Woodpecker Cycles 1 to 7',
+      cycleLabel: (cycleNum) => `Cycle ${cycleNum}`,
+      cycleWindowTag: (duration, factor) => `${duration} · ${factor}×`,
+      cycleStatusLabels: {
+        not_started: 'Not Started',
+        in_progress: 'In Progress',
+        completed: 'Completed',
+        expired: 'Expired',
+      },
+      metricsSectionAria: 'Woodpecker cycle speed compression metrics',
+      kpiCycle1Baseline: 'Cycle 1 Baseline',
+      kpiBestCompression: 'Best Speed Gain',
+      kpiSingleDayGate: 'Single-Day >=85%',
+      kpiWindowCountdown: 'Window Clock',
+      kpiPending: 'Pending',
+      kpiVerifiedBadge: 'Verified ✓',
+      kpiPendingBadge: 'Cycle 6/7 Gate',
+      kpiCheckpointsLabel: (saved) => `${saved} batch checkpoint(s)`,
+      compressionChartTitle: 'Cycles 1–7 Speed Compression & Accuracy',
+      compressionChartAria: 'Cycles 1 through 7 speed compression chart',
+      compressionRatioValue: (ratio) => `${ratio.toFixed(2)}×`,
+      targetAccuracyLine: (pct) => `Target >= ${pct}%`,
+      strk06ExemptBadge: 'STRK-06 Sprint Exempt',
+      strk06ExemptNote:
+        'Cycle 6 & 7 single-day runs emit sessionType="woodpecker_sprint" — exempt from the 90-min daily fatigue credit cap.',
+      startCycleBtn: (cycleNum) => `Start Cycle ${cycleNum} →`,
+      resumeCycleBtn: (cycleNum, done, total) => `Resume Cycle ${cycleNum} (${done}/${total}) →`,
+      restartCycleBtn: (cycleNum) => `Restart Cycle ${cycleNum} →`,
+      cycle1BatchPrompt: 'Cycle 1 core deck batches (700 puzzles):',
+      bottleneckSectionAria: 'Dynamic Woodpecker Bottleneck Queue',
+      bottleneckTitle: 'Dynamic Bottleneck Queue',
+      bottleneckSubtitle: 'Auto-built from missed puzzles, slowest 15%, and >15s outliers.',
+      bottleneckEmptyDesc:
+        'Complete your first 25-puzzle batch in Cycle 1 to populate your personalized Bottleneck Queue automatically.',
+      bottleneckSlowMissedLabel: (count) => `WP-5.2.2 Slowest 15% + Missed: ${count}`,
+      bottleneckOutliersLabel: (count) => `WP-5.3.3 >15s Outliers: ${count}`,
+      bottleneckSourceCycle: (cycleNum) => `Telemetry source: Cycle ${cycleNum}`,
+      launchBottleneck522Btn: 'Launch WP-5.2.2 Re-Drill →',
+      launchOutliers533Btn: 'Launch WP-5.3.3 >15s Blitz →',
+      openDashboardBtn: 'Woodpecker Hub',
+      arenaAria: 'Phase 5 Woodpecker compression sprint arena',
+      boardAria: 'Phase 5 Woodpecker tactical chessboard',
+      cycleBadge: (cycleNum, duration) => `Cycle ${cycleNum} · ${duration}`,
+      bottleneck522Badge: 'WP-5.2.2 Bottleneck Queue (Slowest 15% + Missed)',
+      bottleneck533Badge: 'WP-5.3.3 Sticky Blitz (>15s Outliers)',
+      bottleneckLiveSourceNote: (missed, slow, outliers) =>
+        `Live telemetry queue: ${missed} missed · ${slow} slowest-15% · ${outliers} >15s outliers.`,
+      bottleneckFallbackSourceNote:
+        'Using calibrated catalog fallback order — complete Cycle 1 batches to personalize this queue.',
+      priorSolveTimeBadge: (secText) => `Prior: ${secText}`,
+      progressBadge: (current, total) => `Puzzle ${current}/${total}`,
+      deckResumedBadge: (resumedCount, deckSize) => `Resumed ${resumedCount}/${deckSize}`,
+      batchBufferLabel: (pending, batchSize, saved) =>
+        `Batch ${pending}/${batchSize} · ${saved} saved`,
+      checkpointNowBtn: 'Checkpoint Batch',
+      checkpointSavingBtn: 'Saving…',
+      antiGuessBanner: (secText, penaltyPts, streak) =>
+        `Anti-Guessing Penalty (-${penaltyPts} pts): wrong move in ${secText} (< 1.5s). Calculate the full forcing line! (Streak ${streak})`,
+      antiGuessStreakBanner: (streak, totalPenaltyPts) =>
+        `Blind-Guessing Streak (${streak}× <1.5s)! Slow down and visualize every reply (-${totalPenaltyPts} pts total).`,
+      antiGuessCountBadge: (count) => `Blind Guesses ${count}`,
+      avgSolveLabel: (secText) => `Avg ${secText}`,
+      speedRatioBadge: (ratio) => `${ratio.toFixed(2)}× vs C1`,
+      zeroHintsLockedBadge: '0 Hints · Woodpecker',
+      skipRevealBtn: 'Reveal & Skip',
+      nextItemBtn: 'Next Puzzle →',
+      finishRunBtn: 'Finish & Save →',
+      restartRunBtn: 'Restart Run',
+      solvedBanner: (moveSan, secText) => `Clean first-try solve (${moveSan}) in ${secText}!`,
+      stepBanner: (playerSan, replySan) =>
+        `${playerSan} is accurate! Opponent replies ${replySan} — finish the combination.`,
+      missedBanner: (moveSan, expectedUci) =>
+        `Missed (${moveSan}). Best move was ${expectedUci} — queued for Bottleneck Re-Drill.`,
+      resultPassedTitle: 'Woodpecker Sprint Cleared!',
+      resultRetryTitle: 'Woodpecker Run Logged — Keep Compressing',
+      resultSummaryLine: (solved, total, accuracyPct, avgSec) =>
+        `Solved ${solved}/${total} (${accuracyPct}%) · Avg ${avgSec}/puzzle`,
+      resultSprintExemptConfirmed:
+        'STRK-06 Fatigue-Cap Exemption applied (sessionType="woodpecker_sprint").',
+      resultPenaltyNote: (count, pts) =>
+        `Anti-guessing deductions: ${count}× <1.5s miss (-${pts} pts).`,
+      openWoodpeckerFromRoadmapBtn: '🪶 Open Woodpecker Hub →',
+    },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
       signedInGoogle: (email) => `Signed in with Google as ${email}.`,
@@ -1825,6 +2010,22 @@ export const COPY: Record<Lang, CopyDictionary> = {
       move12CheckinDismissed: 'Move-12 check-in dismissed — Rapid clock resumed.',
       move12CheckinTimedOut: '60s Move-12 check-in window finished — Rapid clock resumed.',
       phase5Unlocked: 'ACH-PH-04 Dual Gate Complete — Phase 5 Woodpecker Method Unlocked!',
+      woodpeckerBatchSaved: (accepted, cycleNum, completed, total) =>
+        `Cycle ${cycleNum} checkpoint saved (+${accepted} · ${completed}/${total}).`,
+      woodpeckerBatchError: 'Could not save Woodpecker batch checkpoint — retry to sync.',
+      woodpeckerCycleCompleted: (cycleNum, accuracyPct) =>
+        `Woodpecker Cycle ${cycleNum} completed at ${accuracyPct}% accuracy!`,
+      woodpeckerBlindGuessWarning: (secText, penaltyPts) =>
+        `Anti-guessing guard: ${secText} wrong move (<1.5s, -${penaltyPts} pts).`,
+      woodpeckerBlindGuessStreakAlert: (streak) =>
+        `Slow down! ${streak} rapid blind guesses (<1.5s) in a row — calculate fully.`,
+      woodpeckerSessionSaved: (score, stars, sprintExempt) =>
+        sprintExempt
+          ? `Cycle 6/7 sprint saved (${score}/100, ${stars}★ · STRK-06 exempt)!`
+          : `Woodpecker run saved: ${score}/100 (${stars}★)!`,
+      woodpeckerSessionLockedPreview:
+        'Woodpecker batch checkpointed — unlock prior Phase 5 modules for official mastery credit.',
+      woodpeckerSessionError: 'Could not submit Woodpecker session — retry to save progress.',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -2794,6 +2995,98 @@ export const COPY: Record<Lang, CopyDictionary> = {
       summaryActiveDaysLabel: 'Активні дні',
       summaryRestDaysLabel: 'Вихідні',
     },
+    woodpecker: {
+      navWoodpecker: '🪶 Цикли Вудпекера',
+      dashboardAria: 'Панель 7 циклів методу Вудпекера',
+      dashboardTitle: 'Центр циклів Вудпекера',
+      dashboardSubtitle: 'Базова колода 700 задач · Цикли 1–7 стиснення (28 дн → 6 год)',
+      dashboardLoading: 'Завантаження циклів Вудпекера та черги вузьких місць…',
+      dashboardLoadError: 'Не вдалося завантажити цикли Вудпекера із сервера.',
+      dashboardRetryBtn: 'Повторити',
+      dashboardRefreshBtn: 'Оновити',
+      cyclesRailAria: 'Цикли Вудпекера з 1 по 7',
+      cycleLabel: (cycleNum) => `Цикл ${cycleNum}`,
+      cycleWindowTag: (duration, factor) => `${duration} · ${factor}×`,
+      cycleStatusLabels: {
+        not_started: 'Не розпочато',
+        in_progress: 'У процесі',
+        completed: 'Завершено',
+        expired: 'Час вичерпано',
+      },
+      metricsSectionAria: 'Метрики стиснення швидкості циклів Вудпекера',
+      kpiCycle1Baseline: 'База Циклу 1',
+      kpiBestCompression: 'Найкраще прискорення',
+      kpiSingleDayGate: 'Одноденний >=85%',
+      kpiWindowCountdown: 'Таймер вікна',
+      kpiPending: 'Очікується',
+      kpiVerifiedBadge: 'Підтверджено ✓',
+      kpiPendingBadge: 'Рубіж Циклу 6/7',
+      kpiCheckpointsLabel: (saved) => `${saved} збережених батчів`,
+      compressionChartTitle: 'Стиснення швидкості та точність (Цикли 1–7)',
+      compressionChartAria: 'Графік стиснення швидкості для циклів 1–7',
+      compressionRatioValue: (ratio) => `${ratio.toFixed(2)}×`,
+      targetAccuracyLine: (pct) => `Ціль >= ${pct}%`,
+      strk06ExemptBadge: 'Виняток STRK-06 (Спринт)',
+      strk06ExemptNote:
+        'Одноденні спринти Циклів 6 і 7 надсилають sessionType="woodpecker_sprint" — без блокування 90-хвилинним лімітом втоми.',
+      startCycleBtn: (cycleNum) => `Почати Цикл ${cycleNum} →`,
+      resumeCycleBtn: (cycleNum, done, total) => `Продовжити Цикл ${cycleNum} (${done}/${total}) →`,
+      restartCycleBtn: (cycleNum) => `Перезапустити Цикл ${cycleNum} →`,
+      cycle1BatchPrompt: 'Блоки базової колоди Циклу 1 (700 задач):',
+      bottleneckSectionAria: 'Динамічна черга вузьких місць Вудпекера',
+      bottleneckTitle: 'Динамічна черга вузьких місць',
+      bottleneckSubtitle: 'Автоматично збирається з помилок, найповільніших 15% та задач >15с.',
+      bottleneckEmptyDesc:
+        'Завершіть перший батч із 25 задач у Циклі 1, щоб сформувати персональну чергу вузьких місць.',
+      bottleneckSlowMissedLabel: (count) => `WP-5.2.2 Повільні 15% + Помилки: ${count}`,
+      bottleneckOutliersLabel: (count) => `WP-5.3.3 Задачі >15с: ${count}`,
+      bottleneckSourceCycle: (cycleNum) => `Джерело телеметрії: Цикл ${cycleNum}`,
+      launchBottleneck522Btn: 'Запустити WP-5.2.2 Повтор →',
+      launchOutliers533Btn: 'Запустити WP-5.3.3 Бліц >15с →',
+      openDashboardBtn: 'Центр Вудпекера',
+      arenaAria: 'Арена стиснення методу Вудпекера (Етап 5)',
+      boardAria: 'Тактична дошка методу Вудпекера (Етап 5)',
+      cycleBadge: (cycleNum, duration) => `Цикл ${cycleNum} · ${duration}`,
+      bottleneck522Badge: 'WP-5.2.2 Черга вузьких місць (15% + помилки)',
+      bottleneck533Badge: 'WP-5.3.3 Бліц «липких» задач (>15с)',
+      bottleneckLiveSourceNote: (missed, slow, outliers) =>
+        `Жива черга телеметрії: ${missed} помил. · ${slow} повіл. 15% · ${outliers} >15с.`,
+      bottleneckFallbackSourceNote:
+        'Використано калібрований порядок каталогу — завершіть батчі Циклу 1 для персоналізації.',
+      priorSolveTimeBadge: (secText) => `Раніше: ${secText}`,
+      progressBadge: (current, total) => `Задача ${current}/${total}`,
+      deckResumedBadge: (resumedCount, deckSize) => `Відновлено ${resumedCount}/${deckSize}`,
+      batchBufferLabel: (pending, batchSize, saved) =>
+        `Батч ${pending}/${batchSize} · ${saved} збер.`,
+      checkpointNowBtn: 'Зберегти батч',
+      checkpointSavingBtn: 'Збереження…',
+      antiGuessBanner: (secText, penaltyPts, streak) =>
+        `Штраф за вгадування (-${penaltyPts} б.): помилковий хід за ${secText} (< 1.5с). Порахуйте варіант до кінця! (Серія ${streak})`,
+      antiGuessStreakBanner: (streak, totalPenaltyPts) =>
+        `Серія сліпого вгадування (${streak}× <1.5с)! Сповільніться та перевірте відповіді суперника (-${totalPenaltyPts} б. разом).`,
+      antiGuessCountBadge: (count) => `Вгадування ${count}`,
+      avgSolveLabel: (secText) => `Сер. ${secText}`,
+      speedRatioBadge: (ratio) => `${ratio.toFixed(2)}× до Ц1`,
+      zeroHintsLockedBadge: '0 підказок · Вудпекер',
+      skipRevealBtn: 'Показати й пропустити',
+      nextItemBtn: 'Наступна задача →',
+      finishRunBtn: 'Завершити й зберегти →',
+      restartRunBtn: 'Почати заново',
+      solvedBanner: (moveSan, secText) => `Чисте рішення з 1-ї спроби (${moveSan}) за ${secText}!`,
+      stepBanner: (playerSan, replySan) =>
+        `${playerSan} — точно! Суперник відповідає ${replySan} — завершіть комбінацію.`,
+      missedBanner: (moveSan, expectedUci) =>
+        `Помилка (${moveSan}). Найкращий хід ${expectedUci} — додано до черги вузьких місць.`,
+      resultPassedTitle: 'Спринт Вудпекера пройдено!',
+      resultRetryTitle: 'Забіг Вудпекера збережено — продовжуйте стиснення',
+      resultSummaryLine: (solved, total, accuracyPct, avgSec) =>
+        `Розвʼязано ${solved}/${total} (${accuracyPct}%) · Сер. ${avgSec}/задачу`,
+      resultSprintExemptConfirmed:
+        'Застосовано виняток ліміту втоми STRK-06 (sessionType="woodpecker_sprint").',
+      resultPenaltyNote: (count, pts) =>
+        `Штраф за вгадування: ${count}× промах <1.5с (-${pts} б.).`,
+      openWoodpeckerFromRoadmapBtn: '🪶 Центр циклів Вудпекера →',
+    },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
       signedInGoogle: (email) => `Вхід через Google виконано: ${email}.`,
@@ -2936,6 +3229,22 @@ export const COPY: Record<Lang, CopyDictionary> = {
       move12CheckinDismissed: 'Оцінку на 12-му ході закрито — годинник рапіду відновлено.',
       move12CheckinTimedOut: '60-секундне вікно оцінки завершено — годинник рапіду відновлено.',
       phase5Unlocked: 'Подвійний шлюз ACH-PH-04 виконано — Етап 5 Вудпекера відкрито!',
+      woodpeckerBatchSaved: (accepted, cycleNum, completed, total) =>
+        `Чекпоїнт Циклу ${cycleNum} збережено (+${accepted} · ${completed}/${total}).`,
+      woodpeckerBatchError: 'Не вдалося зберегти батч Вудпекера — повторіть синхронізацію.',
+      woodpeckerCycleCompleted: (cycleNum, accuracyPct) =>
+        `Цикл ${cycleNum} Вудпекера завершено з точністю ${accuracyPct}%!`,
+      woodpeckerBlindGuessWarning: (secText, penaltyPts) =>
+        `Захист від вгадування: помилка за ${secText} (<1.5с, -${penaltyPts} б.).`,
+      woodpeckerBlindGuessStreakAlert: (streak) =>
+        `Сповільніться! ${streak} швидкі помилки (<1.5с) поспіль — рахуйте варіант повністю.`,
+      woodpeckerSessionSaved: (score, stars, sprintExempt) =>
+        sprintExempt
+          ? `Спринт Циклу 6/7 збережено (${score}/100, ${stars}★ · виняток STRK-06)!`
+          : `Забіг Вудпекера збережено: ${score}/100 (${stars}★)!`,
+      woodpeckerSessionLockedPreview:
+        'Батч Вудпекера збережено — відкрийте попередні модулі Етапу 5 для офіційного заліку.',
+      woodpeckerSessionError: 'Не вдалося зберегти сесію Вудпекера — спробуйте ще раз.',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

@@ -21,6 +21,9 @@ import type {
   MistakeVaultResponse,
   UserProfilePatchRequest,
   UserSession,
+  WoodpeckerBatchCreateRequest,
+  WoodpeckerBatchResponse,
+  WoodpeckerCyclesListResponse,
 } from '../shared/types';
 
 export class AuthUnauthorizedError extends Error {
@@ -82,4 +85,9 @@ export interface ApiPort {
   submitCurriculumSession(
     payload: CurriculumSessionCreateRequest,
   ): Promise<CurriculumSessionResponse>;
+  getWoodpeckerCycles?(): Promise<WoodpeckerCyclesListResponse>;
+  submitWoodpeckerBatch?(
+    cycleNumber: number,
+    payload: WoodpeckerBatchCreateRequest,
+  ): Promise<WoodpeckerBatchResponse>;
 }

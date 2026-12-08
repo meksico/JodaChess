@@ -306,6 +306,16 @@ export function CoachCorner({
             type="button"
             onClick={() => {
               onCloseAccount();
+              onNavigate({ name: 'woodpecker' });
+            }}
+            className="rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-left text-[11px] font-bold text-emerald-100 hover:bg-emerald-500/25"
+          >
+            {t.woodpecker.navWoodpecker}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onCloseAccount();
               onNavigate({ name: 'badges', family: 'ALL', rank: 'ALL' });
             }}
             className="rounded-lg bg-amber-500/15 px-2.5 py-1.5 text-left text-[11px] font-bold text-amber-100 hover:bg-amber-500/25"

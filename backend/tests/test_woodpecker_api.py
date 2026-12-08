@@ -550,3 +550,68 @@ def test_storage_adapters_woodpecker_direct_parity_and_user_isolation() -> None:
     assert mem.get_woodpecker_cycle("u-beta", 4) == fs.get_woodpecker_cycle("u-beta", 4)
     assert mem.get_woodpecker_cycle("u-alpha", 4) is None
     assert fs.get_woodpecker_cycle("u-alpha", 4) is None
+
+
+def test_bottleneck_modules_prioritize_live_woodpecker_telemetry() -> None:
+    """GET /api/curriculum/modules/wp_5_2_2 & wp_5_3_3 draw live missed/>15s items first (#72)."""
+    client = _make_memory_client()
+
+    # Fetch first 2 Batch A core exercises via wp_5_1_3
+    mod_a = client.get("/api/curriculum/modules/wp_5_1_3")
+    assert mod_a.status_code == 200
+    batch_a = mod_a.json()["exercises"]
+    ex_missed = batch_a[0]["exerciseId"]
+    ex_outlier = batch_a[1]["exerciseId"]
+    ex_fast = batch_a[2]["exerciseId"]
+
+    res = client.post(
+        "/api/woodpecker/cycles/1/batch",
+        json={
+            "batchId": "wp-bn-live-001",
+            "deckSize": 700,
+            "attempts": [
+                {
+                    "exerciseId": ex_missed,
+                    "deckIndex": 1,
+                    "solved": False,
+                    "firstTry": False,
+                    "timeSpentMs": 5_000,
+                    "wrongMovesCount": 1,
+                    "blindGuessFlagged": False,
+                },
+                {
+                    "exerciseId": ex_outlier,
+                    "deckIndex": 2,
+                    "solved": True,
+                    "firstTry": True,
+                    "timeSpentMs": 22_000,
+                    "wrongMovesCount": 0,
+                    "blindGuessFlagged": False,
+                },
+                {
+                    "exerciseId": ex_fast,
+                    "deckIndex": 3,
+                    "solved": True,
+                    "firstTry": True,
+                    "timeSpentMs": 3_000,
+                    "wrongMovesCount": 0,
+                    "blindGuessFlagged": False,
+                },
+            ],
+        },
+    )
+    assert res.status_code == 200
+
+    # WP-5.2.2 puts missed + slowest 15% from Batch A at the very front of the 80-item draw
+    res_522 = client.get("/api/curriculum/modules/wp_5_2_2")
+    assert res_522.status_code == 200
+    ids_522 = [ex["exerciseId"] for ex in res_522.json()["exercises"]]
+    assert ids_522[0] == ex_missed
+    assert ex_outlier in ids_522[:5]
+
+    # WP-5.3.3 puts >15s outlier first, followed by missed item
+    res_533 = client.get("/api/curriculum/modules/wp_5_3_3")
+    assert res_533.status_code == 200
+    ids_533 = [ex["exerciseId"] for ex in res_533.json()["exercises"]]
+    assert ids_533[0] == ex_outlier
+    assert ids_533[1] == ex_missed

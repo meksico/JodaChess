@@ -38,6 +38,7 @@ from jodachess.domain.achievement_engine import (
     evaluate_profile_settings_achievements,
 )
 from jodachess.domain.curriculum_catalog import (
+    WOODPECKER_BOTTLENECK_MODULE_IDS,
     CurriculumModuleDetailResponse,
     CurriculumPhasesResponse,
     MistakeVaultItem,
@@ -98,6 +99,7 @@ from jodachess.domain.streak_engine import (
 from jodachess.domain.woodpecker_engine import (
     build_woodpecker_cycles_list_response,
     plan_woodpecker_batch,
+    resolve_bottleneck_priority_ids,
     validate_cycle_number,
 )
 from jodachess.presentation.dependencies import AppContainer, build_container
@@ -701,11 +703,19 @@ def _register_api_routes(app: FastAPI) -> None:
             limit=max(10, draw_count or module.session_draw_count),
             module_id=module_id,
         )
+        priority_ids: list[str] = []
+        if module.module_id in WOODPECKER_BOTTLENECK_MODULE_IDS:
+            stored_cycles = container.storage.list_woodpecker_cycles(user.uid)
+            priority_ids = resolve_bottleneck_priority_ids(
+                stored_cycles,
+                module_id=module.module_id,
+            )
         drawn_exercises, vault_ids = draw_module_exercises(
             module,
             catalog,
             vault_states,
             draw_count=draw_count,
+            priority_exercise_ids=priority_ids,
         )
         response.headers["X-Catalog-ETag"] = catalog.etag
         response.headers["Cache-Control"] = "private, no-cache"

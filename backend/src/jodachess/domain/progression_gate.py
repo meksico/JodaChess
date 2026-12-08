@@ -634,8 +634,9 @@ def draw_module_exercises(
     vault_states: Sequence[UserExerciseState],
     *,
     draw_count: int | None = None,
+    priority_exercise_ids: Sequence[str] = (),
 ) -> tuple[list[ExerciseItem], list[str]]:
-    """Draw a module's session exercise list, prioritizing due Mistake Vault items."""
+    """Draw a module's session exercise list, prioritizing live bottleneck & Mistake Vault items."""
     pool: tuple[ExerciseItem, ...] = catalog.exercises_by_module.get(module.module_id, ())
     if not pool and module.module_id in WOODPECKER_FULL_DECK_MODULE_IDS:
         pool = catalog.list_woodpecker_core_deck()
@@ -656,6 +657,14 @@ def draw_module_exercises(
     selected: list[ExerciseItem] = []
     seen: set[str] = set()
     vault_selected_ids: list[str] = []
+
+    for ex_id in priority_exercise_ids:
+        if len(selected) >= target_count:
+            break
+        ex = pool_by_id.get(ex_id)
+        if ex is not None and ex.exercise_id not in seen:
+            selected.append(ex)
+            seen.add(ex.exercise_id)
 
     for state in vault_states:
         if len(selected) >= target_count:
