@@ -539,6 +539,18 @@ def plan_woodpecker_batch(
     return WoodpeckerBatchPlan(cycle=updated_cycle, response=response, should_write=True)
 
 
+def is_single_day_sprint_verified(
+    stored_cycles: Sequence[WoodpeckerCycleRecord],
+) -> bool:
+    """Return True when Cycle 6 or 7 is completed with >=85% accuracy (REQ-WP-004)."""
+    return any(
+        item.cycle_number in {6, 7}
+        and item.status == "completed"
+        and item.accuracy_pct >= WOODPECKER_SINGLE_DAY_MIN_ACCURACY_PCT
+        for item in stored_cycles
+    )
+
+
 def build_woodpecker_cycles_list_response(
     stored_cycles: Sequence[WoodpeckerCycleRecord],
     *,
@@ -585,12 +597,7 @@ def build_woodpecker_cycles_list_response(
     ]
     best_ratio = max(ratios) if ratios else None
 
-    single_day_verified = any(
-        item.cycle_number in {6, 7}
-        and item.status == "completed"
-        and item.accuracy_pct >= WOODPECKER_SINGLE_DAY_MIN_ACCURACY_PCT
-        for item in projected
-    )
+    single_day_verified = is_single_day_sprint_verified(projected)
 
     return WoodpeckerCyclesListResponse(
         cycles=projected,

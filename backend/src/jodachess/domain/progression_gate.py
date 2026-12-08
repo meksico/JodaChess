@@ -45,8 +45,22 @@ MISTAKE_VAULT_REVIEW_HOURS_SLOW: int = 48
 MISTAKE_VAULT_REVIEW_HOURS_RECOVERY: int = 72
 PHASE_4_DUAL_GATE_BADGE_ID: str = "ACH-PH-04"
 PHASE_4_DUAL_GATE_MOVE12_REQUIRED: float = 10.0
+PHASE_5_SINGLE_DAY_GATE_MODULE_ID: str = "wp_5_3_6"
+PHASE_5_TRANSFER_BOSS_MODULE_ID: str = "wp_5_4_6"
 SUPPORTED_RELEASE_TAGS: tuple[ReleaseTag, ...] = ("v0.2.0", "v0.3.0", "v0.4.0")
 ACTIVE_PLAYABLE_RELEASES: frozenset[ReleaseTag] = frozenset({"v0.2.0", "v0.3.0"})
+
+
+def is_phase_5_single_day_verified(
+    progress_by_module: Mapping[str, UserModuleProgress],
+    *,
+    woodpecker_single_day_verified: bool = False,
+) -> bool:
+    """Return True when Cycle 6/7 >=85% is verified via woodpecker_cycles or WP-5.3.6 (#73)."""
+    if woodpecker_single_day_verified:
+        return True
+    single_day_prog = progress_by_module.get(PHASE_5_SINGLE_DAY_GATE_MODULE_ID)
+    return single_day_prog is not None and single_day_prog.status == "mastered"
 
 
 def is_release_playable(
@@ -476,6 +490,7 @@ def is_phase_unlocked(
     progress_by_module: Mapping[str, UserModuleProgress],
     *,
     achievements_by_id: Mapping[str, UserAchievementRecord] | None = None,
+    woodpecker_single_day_verified: bool = False,
 ) -> bool:
     """Return True when a phase is unlocked under its unlockGate (0 writes)."""
     if phase.order == 1 or phase.unlock_gate.rule_type == "none":
@@ -492,6 +507,13 @@ def is_phase_unlocked(
             if ph04 is None:
                 return False
             return ph04.unlocked or ph04.progress_value >= PHASE_4_DUAL_GATE_MOVE12_REQUIRED
+        # Phase 6 graduation gate (#73, REQ-WP-004, REQ-GAM-003):
+        # Requires BOTH WP-5.4.6 (26/30 unseen boss) AND verified Cycle 6/7 >=85%.
+        if phase.phase_id == "phase_6":
+            return is_phase_5_single_day_verified(
+                progress_by_module,
+                woodpecker_single_day_verified=woodpecker_single_day_verified,
+            )
         return True
 
     prev_phase = next(
@@ -515,6 +537,7 @@ def resolve_effective_module_progress(
     progress_by_module: Mapping[str, UserModuleProgress],
     *,
     achievements_by_id: Mapping[str, UserAchievementRecord] | None = None,
+    woodpecker_single_day_verified: bool = False,
 ) -> UserModuleProgress:
     """Synthesize effective module status (locked/unlocked/etc.) without DB writes."""
     stored = progress_by_module.get(module.module_id)
@@ -527,6 +550,7 @@ def resolve_effective_module_progress(
         catalog,
         progress_by_module,
         achievements_by_id=achievements_by_id,
+        woodpecker_single_day_verified=woodpecker_single_day_verified,
     )
     effective_status: ModuleProgressStatus = "locked"
     if phase_unlocked:
@@ -541,6 +565,17 @@ def resolve_effective_module_progress(
                     if prev_progress is not None and prev_progress.status == "mastered":
                         effective_status = "unlocked"
                     break
+
+    # REQ-WP-004 (#73): WP-5.4.6 Unseen Transfer Boss requires verified Cycle 6/7 >=85%.
+    if (
+        module.module_id == PHASE_5_TRANSFER_BOSS_MODULE_ID
+        and effective_status == "unlocked"
+        and not is_phase_5_single_day_verified(
+            progress_by_module,
+            woodpecker_single_day_verified=woodpecker_single_day_verified,
+        )
+    ):
+        effective_status = "locked"
 
     if stored is not None:
         if effective_status != stored.status:
@@ -563,6 +598,7 @@ def build_curriculum_phases_response(
     phase_id_filter: str | None = None,
     active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
     stored_achievements: Sequence[UserAchievementRecord] | None = None,
+    woodpecker_single_day_verified: bool = False,
 ) -> CurriculumPhasesResponse:
     """Combine immutable static phases/modules with user progress (0 catalog reads)."""
     if phase_id_filter is not None and phase_id_filter not in catalog.phases_by_id:
@@ -584,6 +620,7 @@ def build_curriculum_phases_response(
             catalog,
             progress_by_module,
             achievements_by_id=achievements_by_id,
+            woodpecker_single_day_verified=woodpecker_single_day_verified,
         )
         phase_modules = catalog.modules_by_phase.get(phase.phase_id, ())
         module_entries: list[ModuleWithProgress] = []
@@ -598,6 +635,7 @@ def build_curriculum_phases_response(
                 catalog,
                 progress_by_module,
                 achievements_by_id=achievements_by_id,
+                woodpecker_single_day_verified=woodpecker_single_day_verified,
             )
             if is_release_playable(mod.playable_in_release, active_releases):
                 playable_count += 1
@@ -855,6 +893,7 @@ def plan_curriculum_session(
     now_iso: str,
     active_releases: AbstractSet[ReleaseTag] = ACTIVE_PLAYABLE_RELEASES,
     stored_achievements: Sequence[UserAchievementRecord] | None = None,
+    woodpecker_single_day_verified: bool = False,
 ) -> SessionEvaluationPlan:
     """Validate, score, dedupe, and plan minimal writes for POST /api/curriculum/sessions."""
     module = catalog.modules_by_id.get(request.module_id)
@@ -883,6 +922,7 @@ def plan_curriculum_session(
         catalog,
         progress_by_module,
         achievements_by_id=achievements_by_id,
+        woodpecker_single_day_verified=woodpecker_single_day_verified,
     )
 
     # Idempotent replay guard (#35, REQ-CURR-003): zero duplicate writes or counter inflation.
@@ -913,6 +953,16 @@ def plan_curriculum_session(
             response=response,
             progress_writes=(),
             exercise_writes=(),
+        )
+
+    # REQ-WP-004 (#73): WP-5.4.6 requires verified Cycle 6/7 >=85% even if manually unlocked.
+    if module.module_id == PHASE_5_TRANSFER_BOSS_MODULE_ID and not is_phase_5_single_day_verified(
+        progress_by_module,
+        woodpecker_single_day_verified=woodpecker_single_day_verified,
+    ):
+        raise ForbiddenError(
+            "Curriculum module 'wp_5_4_6' is locked until a single-day Cycle 6 or 7 "
+            "Woodpecker sprint (>=85%) is verified."
         )
 
     if effective_current.status == "locked":
@@ -975,6 +1025,7 @@ def plan_curriculum_session(
             catalog,
             progress_by_module,
             achievements_by_id=achievements_by_id,
+            woodpecker_single_day_verified=woodpecker_single_day_verified,
         )
     }
     before_unlocked_modules = {
@@ -986,6 +1037,7 @@ def plan_curriculum_session(
             catalog,
             progress_by_module,
             achievements_by_id=achievements_by_id,
+            woodpecker_single_day_verified=woodpecker_single_day_verified,
         ).status
         != "locked"
     }
@@ -1002,6 +1054,7 @@ def plan_curriculum_session(
             catalog,
             after_progress_map,
             achievements_by_id=achievements_by_id,
+            woodpecker_single_day_verified=woodpecker_single_day_verified,
         ):
             unlocked_phase_ids.append(phase.phase_id)
 
@@ -1018,6 +1071,7 @@ def plan_curriculum_session(
             catalog,
             after_progress_map,
             achievements_by_id=achievements_by_id,
+            woodpecker_single_day_verified=woodpecker_single_day_verified,
         )
         if after_eff.status == "unlocked":
             unlocked_module_ids.append(candidate.module_id)

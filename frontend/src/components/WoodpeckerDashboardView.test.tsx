@@ -110,6 +110,20 @@ describe('WoodpeckerDashboardView (#72, REQ-WP-003, REQ-UX-010)', () => {
     expect(document.getElementById(ANCHORS.woodpeckerDashboard)).not.toBeNull();
     expect(document.getElementById(ANCHORS.woodpeckerDashboardMetrics)).not.toBeNull();
     expect(document.getElementById(ANCHORS.woodpeckerDashboardBottleneck)).not.toBeNull();
+    expect(document.getElementById(ANCHORS.woodpeckerDashboardTransfer)).not.toBeNull();
+
+    // Tier 5.4 Practical Transfer launch cards & Cycle 6/7 gate badge
+    expect(screen.getByTestId('woodpecker-transfer-gate-badge')).toHaveTextContent(
+      /Requires Cycle 6\/7 >=85%/i,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Start 3-Min Segments/i }));
+    expect(onOpenModule).toHaveBeenCalledWith('wp_5_4_2', 'practice');
+    fireEvent.click(screen.getByRole('button', { name: /Start Lv 7 Sparring/i }));
+    expect(onOpenModule).toHaveBeenCalledWith('wp_5_4_4', 'practice');
+    fireEvent.click(screen.getByRole('button', { name: /Open Rapid Audit/i }));
+    expect(onOpenModule).toHaveBeenCalledWith('wp_5_4_5', 'lesson');
+    fireEvent.click(screen.getByRole('button', { name: /Launch Transfer Boss/i }));
+    expect(onOpenModule).toHaveBeenCalledWith('wp_5_4_6', 'practice');
 
     // STRK-06 exemption badge visible on Cycle 6
     expect(screen.getByTestId('woodpecker-strk06-badge')).toHaveTextContent(

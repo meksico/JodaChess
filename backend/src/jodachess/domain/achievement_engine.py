@@ -319,6 +319,7 @@ def _evaluate_phase_gate_on_session(
     decision: GateDecision,
     progress_by_module: Mapping[str, UserModuleProgress],
     streak_state: UserStreakState,
+    woodpecker_single_day_verified: bool = False,
 ) -> tuple[float, bool] | None:
     """Evaluate PHASE_GATE (ACH-PH-01..08) progress/unlock on curriculum sessions."""
     code = spec.criteria_code
@@ -372,10 +373,14 @@ def _evaluate_phase_gate_on_session(
         return (1.0, True) if mastered else (0.0, False)
 
     if code == "phase_5_sprint_gate":
-        # Option A alignment (#50, REQ-GAM-003): requires BOTH wp_5_3_6 AND wp_5_4_6 mastered.
+        # Option A alignment (#50, #73, REQ-GAM-003, REQ-WP-004):
+        # Requires BOTH verified Cycle 6/7 >=85% (wp_5_3_6 mastered OR woodpecker_cycles)
+        # AND WP-5.4.6 Unseen Transfer Boss (26/30 >=85% in 10 min) mastered.
         single_day = progress_by_module.get(PHASE_5_SINGLE_DAY_GATE_MODULE_ID)
         transfer_boss = progress_by_module.get(PHASE_5_SPRINT_MODULE_ID)
-        single_day_mastered = single_day is not None and single_day.status == "mastered"
+        single_day_mastered = woodpecker_single_day_verified or (
+            single_day is not None and single_day.status == "mastered"
+        )
         boss_mastered = transfer_boss is not None and transfer_boss.status == "mastered"
         if single_day_mastered and boss_mastered:
             return threshold, True
@@ -432,6 +437,7 @@ def evaluate_curriculum_session_achievements(
     streak_delta: StreakDeltaSummary,
     stored_achievements: Sequence[UserAchievementRecord],
     now_iso: str,
+    woodpecker_single_day_verified: bool = False,
 ) -> AchievementEvaluationResult:
     """Evaluate all 32 badges after a non-replay POST /api/curriculum/sessions call."""
     _ = request
@@ -467,6 +473,7 @@ def evaluate_curriculum_session_achievements(
             decision=decision,
             progress_by_module=progress_by_module,
             streak_state=streak_state,
+            woodpecker_single_day_verified=woodpecker_single_day_verified,
         )
         if evaluated is None:
             evaluated = _evaluate_shared_streak_and_process(

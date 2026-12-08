@@ -69,6 +69,7 @@ export const ANCHORS = {
   woodpeckerDashboardCycles: 'woodpecker-dashboard__cycles',
   woodpeckerDashboardMetrics: 'woodpecker-dashboard__metrics',
   woodpeckerDashboardBottleneck: 'woodpecker-dashboard__bottleneck',
+  woodpeckerDashboardTransfer: 'woodpecker-dashboard__transfer',
   mistakeVault: 'mistake-vault',
   mistakeVaultList: 'mistake-vault__list',
   mistakeVaultBoard: 'mistake-vault__board',

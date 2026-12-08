@@ -15,6 +15,8 @@ from jodachess.adapters.static_catalog import StaticJsonCatalogAdapter
 from jodachess.config import Settings
 from jodachess.domain.exceptions import InvalidQueryError
 from jodachess.domain.models import (
+    UserAchievementRecord,
+    UserModuleProgress,
     WoodpeckerBatchCreateRequest,
     WoodpeckerCycleRecord,
     WoodpeckerPuzzleAttempt,
@@ -615,3 +617,333 @@ def test_bottleneck_modules_prioritize_live_woodpecker_telemetry() -> None:
     ids_533 = [ex["exerciseId"] for ex in res_533.json()["exercises"]]
     assert ids_533[0] == ex_outlier
     assert ids_533[1] == ex_missed
+
+
+def test_tier54_practical_transfer_gates_ach_ph06_ach_ph07_and_phase6_unlock() -> None:
+    """Verify WP-5.4.2/4/5/6 gates, Cycle 6/7 prerequisite, ACH-PH-06/07 & Phase 6 unlock (#73)."""
+    storage = InMemoryStorageAdapter()
+    catalog_adapter = StaticJsonCatalogAdapter()
+    settings = Settings(
+        auth_provider="dev",
+        storage_provider="memory",
+        coach_provider="deterministic",
+        active_playable_releases=frozenset({"v0.2.0", "v0.3.0", "v0.4.0"}),
+    )
+    container = AppContainer(
+        settings=settings,
+        auth=DevAuthAdapter(),
+        storage=storage,
+        coach=DeterministicCoachAdapter(),
+        catalog=catalog_adapter,
+    )
+    client = TestClient(create_app(settings=settings, container=container))
+    headers = {"Authorization": "Bearer dev:transfer@jodachess.org"}
+    uid = client.get("/api/me", headers=headers).json()["uid"]
+    catalog = catalog_adapter.get_catalog()
+
+    # Unlock Phase 5 via IM-4.4.6 mastered + ACH-PH-04 (10 Move-12 Rapid audits)
+    storage.upsert_module_progress(
+        UserModuleProgress(
+            uid=uid,
+            module_id="im_4_4_6",
+            phase_id="phase_4",
+            status="mastered",
+            best_score_100=90,
+            stars=3,
+        )
+    )
+    storage.upsert_achievements(
+        [
+            UserAchievementRecord(
+                uid=uid,
+                badge_id="ACH-PH-04",
+                progress_value=10.0,
+                target_threshold=10.0,
+                unlocked=True,
+                unlocked_at="2026-12-08T09:00:00Z",
+            )
+        ]
+    )
+
+    # 1. Master WP-5.1.6 -> unlocks ACH-PH-06 (Woodpecker Initiated)
+    for mid in ("wp_5_1_1", "wp_5_1_2", "wp_5_1_3", "wp_5_1_4", "wp_5_1_5"):
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mid,
+                phase_id="phase_5",
+                status="mastered",
+                best_score_100=90,
+                stars=3,
+            )
+        )
+    wp_516_ids = [ex.exercise_id for ex in catalog.exercises_by_module["wp_5_1_6"]]
+    res_516 = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp516-pass",
+            "moduleId": "wp_5_1_6",
+            "durationSec": 300,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": True, "solveTimeMs": 5000}
+                for eid in wp_516_ids[:20]
+            ],
+        },
+    )
+    assert res_516.status_code == 200, res_516.text
+    body_516 = res_516.json()
+    assert body_516["passedGate"] is True
+    ph06 = next(
+        (b for b in body_516["newlyUnlockedBadges"] if b["badgeId"] == "ACH-PH-06"),
+        None,
+    )
+    assert ph06 is not None
+    assert ph06["title"]["en"] == "Woodpecker Initiated"
+    assert ph06["title"]["uk"] == "Ініціація Вудпекера"
+
+    # Unlock Tier 5.4 up to wp_5_4_2 (deliberately WITHOUT wp_5_3_6 mastered yet)
+    storage.upsert_module_progress(
+        UserModuleProgress(
+            uid=uid,
+            module_id="wp_5_4_1",
+            phase_id="phase_5",
+            status="mastered",
+            best_score_100=90,
+            stars=3,
+        )
+    )
+
+    # 2. WP-5.4.2 (10 x 3-min timed middlegame segments, >=80% accuracy, 0 hints)
+    wp_542_ids = [ex.exercise_id for ex in catalog.exercises_by_module["wp_5_4_2"]]
+    assert len(wp_542_ids) == 10
+    res_542_fail = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp542-fail",
+            "moduleId": "wp_5_4_2",
+            "durationSec": 900,
+            "hintsUsed": 0,
+            "attempts": [
+                {
+                    "exerciseId": eid,
+                    "solved": idx < 7,
+                    "timedOut": idx >= 7,
+                    "solveTimeMs": 90_000,
+                }
+                for idx, eid in enumerate(wp_542_ids)
+            ],
+        },
+    )
+    assert res_542_fail.status_code == 200
+    assert res_542_fail.json()["passedGate"] is False
+    assert res_542_fail.json()["accuracyPct"] == 70.0
+
+    res_542_pass = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp542-pass",
+            "moduleId": "wp_5_4_2",
+            "durationSec": 960,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 8, "solveTimeMs": 85_000}
+                for idx, eid in enumerate(wp_542_ids)
+            ],
+        },
+    )
+    assert res_542_pass.status_code == 200
+    assert res_542_pass.json()["passedGate"] is True
+    assert "wp_5_4_3" in res_542_pass.json()["unlockedModuleIds"]
+
+    # Unlock wp_5_4_4 via wp_5_4_3 mastery
+    storage.upsert_module_progress(
+        UserModuleProgress(
+            uid=uid,
+            module_id="wp_5_4_3",
+            phase_id="phase_5",
+            status="mastered",
+            best_score_100=90,
+            stars=3,
+        )
+    )
+
+    # 3. WP-5.4.4 (6 x Lv 7 conversion sparring drills, >=83.3% = 5/6 wins)
+    wp_544_ids = [ex.exercise_id for ex in catalog.exercises_by_module["wp_5_4_4"]]
+    assert len(wp_544_ids) == 6
+    res_544_fail = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp544-fail",
+            "moduleId": "wp_5_4_4",
+            "durationSec": 720,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 4, "solveTimeMs": 120_000}
+                for idx, eid in enumerate(wp_544_ids)
+            ],
+        },
+    )
+    assert res_544_fail.status_code == 200
+    assert res_544_fail.json()["passedGate"] is False
+
+    res_544_pass = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp544-pass",
+            "moduleId": "wp_5_4_4",
+            "durationSec": 900,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 5, "solveTimeMs": 130_000}
+                for idx, eid in enumerate(wp_544_ids)
+            ],
+        },
+    )
+    assert res_544_pass.status_code == 200
+    assert res_544_pass.json()["passedGate"] is True
+    assert "wp_5_4_5" in res_544_pass.json()["unlockedModuleIds"]
+
+    # 4. WP-5.4.5 (8 Rapid Speed-vs-Calculation audit puzzles, minScore >= 80)
+    wp_545_ids = [ex.exercise_id for ex in catalog.exercises_by_module["wp_5_4_5"]]
+    assert len(wp_545_ids) == 8
+    res_545_pass = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp545-pass",
+            "moduleId": "wp_5_4_5",
+            "durationSec": 240,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 7, "solveTimeMs": 18_000}
+                for idx, eid in enumerate(wp_545_ids)
+            ],
+        },
+    )
+    assert res_545_pass.status_code == 200
+    assert res_545_pass.json()["passedGate"] is True
+    # WP-5.4.6 MUST remain locked until Cycle 6/7 >=85% is verified!
+    assert "wp_5_4_6" not in res_545_pass.json()["unlockedModuleIds"]
+
+    mod_546_locked = client.get("/api/curriculum/modules/wp_5_4_6", headers=headers)
+    assert mod_546_locked.status_code == 200
+    assert mod_546_locked.json()["progress"]["status"] == "locked"
+
+    # Submitting WP-5.4.6 without verified Cycle 6/7 >=85% returns HTTP 403
+    wp_546_ids = [ex.exercise_id for ex in catalog.exercises_by_module["wp_5_4_6"]]
+    assert len(wp_546_ids) == 30
+    res_546_blocked = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp546-blocked",
+            "moduleId": "wp_5_4_6",
+            "durationSec": 480,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": True, "solveTimeMs": 12_000}
+                for eid in wp_546_ids
+            ],
+        },
+    )
+    assert res_546_blocked.status_code == 403
+    assert "Cycle 6 or 7" in res_546_blocked.text
+
+    # 5. Verify Cycle 6 >=85% in woodpecker_cycles -> unlocks WP-5.4.6 immediately!
+    res_c6 = client.post(
+        "/api/woodpecker/cycles/6/batch",
+        headers=headers,
+        json={
+            "batchId": "wp-c6-verify-01",
+            "deckSize": 10,
+            "activeElapsedSec": 120,
+            "attempts": _build_attempts(1, 10, time_ms=10_000, miss_every=10),
+        },
+    )
+    assert res_c6.status_code == 200
+    assert res_c6.json()["cycle"]["status"] == "completed"
+    assert res_c6.json()["cycle"]["accuracyPct"] == 90.0
+
+    mod_546_unlocked = client.get("/api/curriculum/modules/wp_5_4_6", headers=headers)
+    assert mod_546_unlocked.status_code == 200
+    assert mod_546_unlocked.json()["progress"]["status"] == "unlocked"
+
+    # 6. WP-5.4.6 fails on 25/30 (83.33% < 85%) or >600s clock violation
+    res_546_low = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp546-low",
+            "moduleId": "wp_5_4_6",
+            "durationSec": 450,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 25, "solveTimeMs": 12_000}
+                for idx, eid in enumerate(wp_546_ids)
+            ],
+        },
+    )
+    assert res_546_low.status_code == 200
+    assert res_546_low.json()["passedGate"] is False
+    assert res_546_low.json()["unlockedPhaseIds"] == []
+
+    res_546_timeout = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp546-timeout",
+            "moduleId": "wp_5_4_6",
+            "durationSec": 601,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": True, "solveTimeMs": 15_000}
+                for eid in wp_546_ids
+            ],
+        },
+    )
+    assert res_546_timeout.status_code == 200
+    assert res_546_timeout.json()["passedGate"] is False
+    assert res_546_timeout.json()["unlockedPhaseIds"] == []
+
+    # 7. WP-5.4.6 passes at 26/30 (86.67% >= 85%, <= 600s, 0 hints) -> ACH-PH-07 & Phase 6!
+    res_546_pass = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-wp546-pass",
+            "moduleId": "wp_5_4_6",
+            "durationSec": 510,
+            "hintsUsed": 0,
+            "attempts": [
+                {"exerciseId": eid, "solved": idx < 26, "solveTimeMs": 14_000}
+                for idx, eid in enumerate(wp_546_ids)
+            ],
+        },
+    )
+    assert res_546_pass.status_code == 200, res_546_pass.text
+    body_546 = res_546_pass.json()
+    assert body_546["passedGate"] is True
+    assert body_546["progress"]["status"] == "mastered"
+    assert body_546["unlockedPhaseIds"] == ["phase_6"]
+    assert body_546["unlockedModuleIds"] == ["yu_6_1_1"]
+    ph07 = next(
+        (b for b in body_546["newlyUnlockedBadges"] if b["badgeId"] == "ACH-PH-07"),
+        None,
+    )
+    assert ph07 is not None
+    assert ph07["title"]["en"] == "Single-Day Woodpecker Sprint"
+    assert ph07["title"]["uk"] == "Одноденний спринт Вудпекера"
+
+    # GET /api/curriculum/phases?phaseId=phase_6 confirms Phase 6 + yu_6_1_1 unlocked!
+    p6_res = client.get("/api/curriculum/phases?phaseId=phase_6", headers=headers)
+    assert p6_res.status_code == 200
+    p6 = p6_res.json()["phases"][0]
+    assert p6["unlocked"] is True
+    assert p6["modules"][0]["module"]["moduleId"] == "yu_6_1_1"
+    assert p6["modules"][0]["progress"]["status"] == "unlocked"

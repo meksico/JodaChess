@@ -8,6 +8,7 @@ import {
   advanceWoodpeckerItem,
   applyCheckpointedBatch,
   applyOfflineWoodpeckerBatch,
+  applyWoodpeckerModuleTimeout,
   assembleBottleneckQueue,
   buildOfflineWoodpeckerList,
   buildWoodpeckerBatchPayload,
@@ -155,6 +156,12 @@ describe('woodpeckerRunner domain engine (#72)', () => {
     expect(
       requiresWoodpeckerArena(
         makeModule('wp_5_4_1', 'WP-5.4.1', 'PUZZLE_DIAGNOSTIC', 'diagnostic_accuracy'),
+        [makeExercise('wp_ex_1', 1, 'wp_5_4_1', 'PUZZLE_DIAGNOSTIC')],
+      ),
+    ).toBe(true);
+    expect(
+      requiresWoodpeckerArena(
+        { ...makeModule('st_2_1_1', 'ST-2.1.1', 'PUZZLE_GUIDED', 'min_score'), phaseId: 'phase_2' },
         [makeExercise('wp_ex_1', 1, 'wp_5_4_1', 'PUZZLE_DIAGNOSTIC')],
       ),
     ).toBe(false);
@@ -360,5 +367,46 @@ describe('woodpeckerRunner domain engine (#72)', () => {
     expect(list.cycle1BaselineAvgSec).toBe(20);
     expect(list.bestSpeedCompressionRatio).toBe(2);
     expect(list.singleDaySprintVerified).toBe(true);
+  });
+
+  it('routes Tier 5.4 transfer puzzle modules into WoodpeckerArena and enforces 10-min Boss timeout (#73)', () => {
+    const bossMod = {
+      ...makeModule('wp_5_4_6', 'WP-5.4.6', 'PUZZLE_DIAGNOSTIC', 'woodpecker_sprint'),
+      exitGate: {
+        ruleType: 'woodpecker_sprint' as const,
+        minAccuracyPct: 85,
+        maxHintsAllowed: 0,
+        timeLimitSec: 600,
+        starRubric: { oneStarMin: 70, twoStarMin: 85, threeStarMin: 90 },
+      },
+    };
+    const ex1 = makeExercise('ex_wp_5_4_6_001', 1, 'wp_5_4_6', 'PUZZLE_DIAGNOSTIC');
+    const ex2 = makeExercise('ex_wp_5_4_6_002', 2, 'wp_5_4_6', 'PUZZLE_DIAGNOSTIC');
+
+    expect(requiresWoodpeckerArena(bossMod, [ex1, ex2])).toBe(true);
+    expect(
+      requiresWoodpeckerArena(
+        makeModule('wp_5_4_5', 'WP-5.4.5', 'PUZZLE_DIAGNOSTIC', 'min_score'),
+        [makeExercise('ex_wp_5_4_5_001', 1, 'wp_5_4_5', 'PUZZLE_DIAGNOSTIC')],
+      ),
+    ).toBe(true);
+
+    const run = createWoodpeckerRun({ module: bossMod, exercises: [ex1, ex2] });
+    expect(run.cycleNumber).toBeNull();
+    expect(run.sessionType).toBe('standard');
+
+    const solvedFirst = submitWoodpeckerMove(run, 'a1', 'a8', 5000);
+    const onSecond = advanceWoodpeckerItem(solvedFirst.state, 5);
+    const timedOut = applyWoodpeckerModuleTimeout(onSecond, 12_000, 600);
+
+    expect(timedOut.runStatus).toBe('completed');
+    expect(timedOut.moduleTimedOut).toBe(true);
+    expect(timedOut.items[0]?.status).toBe('solved');
+    expect(timedOut.items[1]?.timedOut).toBe(true);
+
+    const summary = summarizeWoodpeckerRun(timedOut, bossMod, 600);
+    expect(summary.passedGate).toBe(false);
+    expect(summary.attempts[1]?.timedOut).toBe(true);
+    expect(summary.attempts[1]?.solved).toBe(false);
   });
 });

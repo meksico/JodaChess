@@ -47,6 +47,19 @@ export const WOODPECKER_BOTTLENECK_MODULE_IDS: ReadonlySet<string> = new Set([
   'wp_5_3_3',
 ]);
 
+export const WOODPECKER_TRANSFER_PUZZLE_MODULE_IDS: ReadonlySet<string> = new Set([
+  'wp_5_4_1',
+  'wp_5_4_3',
+  'wp_5_4_5',
+  'wp_5_4_6',
+]);
+
+export const WOODPECKER_CLOCK_ECONOMY_MODULE_ID = 'wp_5_4_2';
+export const WOODPECKER_CONVERSION_SPARRING_MODULE_ID = 'wp_5_4_4';
+export const WOODPECKER_RAPID_AUDIT_MODULE_ID = 'wp_5_4_5';
+export const WOODPECKER_TRANSFER_BOSS_MODULE_ID = 'wp_5_4_6';
+export const WOODPECKER_RAPID_AUDIT_TARGET_GAMES = 8;
+
 export const WOODPECKER_SPRINT_EXEMPT_MODULE_IDS: ReadonlySet<string> = new Set([
   'wp_5_3_2',
   'wp_5_3_4',
@@ -134,6 +147,7 @@ export interface WoodpeckerItemState {
   moveHistory: string[];
   solutionRevealed: boolean;
   flaggedForVault: boolean;
+  timedOut: boolean;
   priorTimeMs: number | null;
 }
 
@@ -160,6 +174,7 @@ export interface WoodpeckerRunState {
   blindGuessAlertActive: boolean;
   lastBlindGuessMs: number | null;
   runStatus: WoodpeckerRunStatus;
+  moduleTimedOut: boolean;
   totalElapsedSec: number;
 }
 
@@ -242,17 +257,7 @@ export function requiresWoodpeckerArena(
   if (module.phaseId !== 'phase_5' || exercises.length === 0) {
     return false;
   }
-  const hasPlayableWoodpeckerExercises = exercises.every(isWoodpeckerExercise);
-  if (!hasPlayableWoodpeckerExercises) {
-    return false;
-  }
-  if (
-    module.primaryMode === 'WOODPECKER_ITEM' ||
-    WOODPECKER_BOTTLENECK_MODULE_IDS.has(module.moduleId)
-  ) {
-    return true;
-  }
-  return exercises.some((item) => item.mode === 'WOODPECKER_ITEM');
+  return exercises.every(isWoodpeckerExercise);
 }
 
 export function getWindowSpec(cycleNumber: WoodpeckerCycleNumber): WoodpeckerWindowSpec {
@@ -605,6 +610,7 @@ function createWoodpeckerItemState(
     moveHistory: [],
     solutionRevealed: false,
     flaggedForVault: false,
+    timedOut: false,
     priorTimeMs,
   };
 }
@@ -669,6 +675,7 @@ export function createWoodpeckerRun(options: CreateWoodpeckerRunOptions): Woodpe
     blindGuessAlertActive: false,
     lastBlindGuessMs: null,
     runStatus: items.length > 0 ? 'running' : 'completed',
+    moduleTimedOut: false,
     totalElapsedSec: 0,
   };
 }
@@ -1053,6 +1060,37 @@ export function toggleWoodpeckerVaultFlag(
   };
 }
 
+export function applyWoodpeckerModuleTimeout(
+  state: WoodpeckerRunState,
+  activeItemElapsedMs: number,
+  totalElapsedSec: number,
+): WoodpeckerRunState {
+  if (state.runStatus === 'completed') {
+    return state;
+  }
+  const updatedItems = state.items.map((item, idx) => {
+    if (item.status !== 'active') {
+      return item;
+    }
+    return {
+      ...item,
+      status: 'failed' as const,
+      firstTry: false,
+      timedOut: true,
+      solutionRevealed: true,
+      timeSpentMs:
+        idx === state.currentIndex ? Math.max(100, Math.round(activeItemElapsedMs)) : 100,
+    };
+  });
+  return {
+    ...state,
+    items: updatedItems,
+    runStatus: 'completed',
+    moduleTimedOut: true,
+    totalElapsedSec: Math.max(1, Math.round(totalElapsedSec)),
+  };
+}
+
 export function advanceWoodpeckerItem(
   state: WoodpeckerRunState,
   totalElapsedSec = state.totalElapsedSec,
@@ -1157,7 +1195,10 @@ export function summarizeWoodpeckerRun(
   const minScore = gate.minScore100 ?? gate.starRubric.oneStarMin;
 
   let passedGate = true;
-  if (gate.timeLimitSec !== null && gate.timeLimitSec !== undefined && durationSec > gate.timeLimitSec) {
+  if (
+    state.moduleTimedOut ||
+    (gate.timeLimitSec !== null && gate.timeLimitSec !== undefined && durationSec > gate.timeLimitSec)
+  ) {
     passedGate = false;
   } else if (gate.ruleType === 'woodpecker_sprint' || gate.ruleType === 'diagnostic_accuracy') {
     passedGate = accuracyPct >= minAcc;
@@ -1167,11 +1208,11 @@ export function summarizeWoodpeckerRun(
 
   const attempts: CurriculumExerciseAttempt[] = state.items.map((item) => ({
     exerciseId: item.exercise.exerciseId,
-    solved: item.status === 'solved',
+    solved: item.status === 'solved' && !item.timedOut,
     mistakesCount: item.wrongMovesCount,
     hintsUsed: 0,
     solveTimeMs: Math.max(100, Math.round(item.timeSpentMs || 100)),
-    timedOut: false,
+    timedOut: item.timedOut,
     blundered: item.status !== 'solved' || item.blindGuessFlagged,
     flaggedForVault: item.flaggedForVault || item.blindGuessFlagged,
   }));

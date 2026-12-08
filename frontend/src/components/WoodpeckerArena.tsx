@@ -7,6 +7,7 @@ import { analyzePosition } from '../domain/tacticalFacts';
 import {
   advanceWoodpeckerItem,
   applyCheckpointedBatch,
+  applyWoodpeckerModuleTimeout,
   assembleBottleneckQueue,
   buildWoodpeckerBatchPayload,
   buildWoodpeckerSessionPayload,
@@ -26,6 +27,9 @@ import {
   toggleWoodpeckerVaultFlag,
   WOODPECKER_BATCH_CHECKPOINT_SIZE,
   WOODPECKER_BLIND_GUESS_PENALTY_PTS,
+  WOODPECKER_RAPID_AUDIT_MODULE_ID,
+  WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+  WOODPECKER_TRANSFER_BOSS_MODULE_ID,
   type BottleneckQueueAssembly,
   type WoodpeckerRunState,
 } from '../domain/woodpeckerRunner';
@@ -65,6 +69,7 @@ export interface WoodpeckerArenaProps {
   onBackToRoadmap: (phase?: PhaseId) => void;
   onBackToBoard: () => void;
   onOpenWoodpeckerDashboard?: (cycle?: WoodpeckerCycleNumber) => void;
+  onStartTransferRapid?: () => void;
   onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
   onOpenSettings?: () => void;
   onProgressUpdated: (nextProgress: UserModuleProgress) => void;
@@ -106,6 +111,7 @@ export function WoodpeckerArena({
   onBackToRoadmap,
   onBackToBoard,
   onOpenWoodpeckerDashboard,
+  onStartTransferRapid,
   onOpenModule,
   onOpenSettings,
   onProgressUpdated,
@@ -140,6 +146,12 @@ export function WoodpeckerArena({
   const [submitError, setSubmitError] = useState<boolean>(false);
   const [runCounter, setRunCounter] = useState<number>(1);
   const [telemetryLoaded, setTelemetryLoaded] = useState<boolean>(false);
+  const [singleDaySprintVerified, setSingleDaySprintVerified] = useState<boolean>(false);
+
+  const isTransferBoss = mod.moduleId === WOODPECKER_TRANSFER_BOSS_MODULE_ID;
+  const isRapidAuditModule = mod.moduleId === WOODPECKER_RAPID_AUDIT_MODULE_ID;
+  const moduleTimeLimitSec =
+    cycleNumber === null && mod.exitGate.timeLimitSec ? mod.exitGate.timeLimitSec : null;
 
   const runStartedAtRef = useRef<number>(Date.now());
   const itemStartedAtRef = useRef<number>(Date.now());
@@ -180,13 +192,24 @@ export function WoodpeckerArena({
     };
   }, []);
 
+  const exerciseSignature = useMemo(
+    () => exercises.map((ex) => ex.exerciseId).join('|'),
+    [exercises],
+  );
+  const exercisesRef = useRef(exercises);
+  exercisesRef.current = exercises;
+  const modRef = useRef(mod);
+  modRef.current = mod;
+
   // Hydrate resumable cycle state, Cycle 1 baseline, and dynamic Bottleneck Queue
   useEffect(() => {
     let active = true;
+    const currentMod = modRef.current;
+    const currentExercises = exercisesRef.current;
     const now = Date.now();
     runStartedAtRef.current = now;
     itemStartedAtRef.current = now;
-    activeSessionIdRef.current = buildSessionId(mod.moduleId, 1);
+    activeSessionIdRef.current = buildSessionId(currentMod.moduleId, 1);
     submittedSessionIdRef.current = null;
     batchSeqRef.current = 1;
     setSelectedSquare(null);
@@ -202,12 +225,14 @@ export function WoodpeckerArena({
       let existingCycle: WoodpeckerCycleRecord | null = null;
       let cycle1BaselineAvgSec: number | null = null;
       let cycles: WoodpeckerCycleRecord[] = [];
+      let verifiedSingleDay = false;
 
       if (api.getWoodpeckerCycles) {
         try {
           const listRes = await api.getWoodpeckerCycles();
           cycles = listRes.cycles;
           cycle1BaselineAvgSec = listRes.cycle1BaselineAvgSec ?? null;
+          verifiedSingleDay = Boolean(listRes.singleDaySprintVerified);
           if (cycleNumber !== null) {
             existingCycle =
               listRes.cycles.find((item) => item.cycleNumber === cycleNumber) ?? null;
@@ -220,15 +245,16 @@ export function WoodpeckerArena({
       if (!active) {
         return;
       }
+      setSingleDaySprintVerified(verifiedSingleDay);
 
-      let queueExercises: readonly WoodpeckerPuzzleExerciseSpec[] = exercises;
+      let queueExercises: readonly WoodpeckerPuzzleExerciseSpec[] = currentExercises;
       let priorTimingsById: Record<string, number> = {};
       if (bottleneckMode !== null) {
         const assembled = assembleBottleneckQueue(
-          exercises,
+          currentExercises,
           cycles,
           bottleneckMode,
-          mod.sessionDrawCount,
+          currentMod.sessionDrawCount,
         );
         queueExercises = assembled.exercises;
         priorTimingsById = assembled.priorTimingsById;
@@ -238,7 +264,7 @@ export function WoodpeckerArena({
       }
 
       const initialRun = createWoodpeckerRun({
-        module: mod,
+        module: currentMod,
         exercises: queueExercises,
         cycleNumber,
         existingCycle,
@@ -264,32 +290,44 @@ export function WoodpeckerArena({
     return () => {
       active = false;
     };
-  }, [api, batchSize, bottleneckMode, cycleNumber, exercises, mod]);
+  }, [api, batchSize, bottleneckMode, cycleNumber, exerciseSignature, mod.moduleId]);
 
   const activeItem = getActiveWoodpeckerItem(runState);
   const isCompleted = runState.runStatus === 'completed';
   const isItemActive = !isCompleted && activeItem?.status === 'active';
 
-  // Live stopwatch + cycle window countdown
+  // Live stopwatch + cycle window / boss countdown enforcement (REQ-WP-003/004)
   useEffect(() => {
     if (isCompleted) {
       return undefined;
     }
     const timer = window.setInterval(() => {
       const now = Date.now();
-      setRunElapsedSec(Math.floor((now - runStartedAtRef.current) / 1000));
+      const nextRunSec = Math.floor((now - runStartedAtRef.current) / 1000);
+      const nextItemMs = now - itemStartedAtRef.current;
+      setRunElapsedSec(nextRunSec);
       if (isItemActive) {
-        setItemElapsedMs(now - itemStartedAtRef.current);
+        setItemElapsedMs(nextItemMs);
+      }
+      if (moduleTimeLimitSec !== null && nextRunSec >= moduleTimeLimitSec) {
+        setSelectedSquare(null);
+        setStepBanner(null);
+        setRunState((prev) => applyWoodpeckerModuleTimeout(prev, nextItemMs, nextRunSec));
+        onNotifyRef.current(tRef.current.toasts.woodpeckerBossClockExpired, 'warning');
       }
     }, 500);
     return () => {
       window.clearInterval(timer);
     };
-  }, [isCompleted, isItemActive]);
+  }, [isCompleted, isItemActive, moduleTimeLimitSec]);
 
   const windowRemainingSec =
     initialWindowRemainingSec !== null
       ? Math.max(0, initialWindowRemainingSec - runElapsedSec)
+      : null;
+  const bossRemainingSec =
+    moduleTimeLimitSec !== null
+      ? Math.max(0, moduleTimeLimitSec - runElapsedSec)
       : null;
 
   const flushBatchCheckpoint = useCallback(
@@ -387,10 +425,17 @@ export function WoodpeckerArena({
           onBadgesUnlockedRef.current(res.newlyUnlockedBadges);
         } else {
           onRefreshGamificationRef.current?.();
-          onNotifyRef.current(
-            tRef.current.toasts.woodpeckerSessionSaved(res.score100, res.stars, sprintExempt),
-            res.passedGate ? 'success' : 'warning',
-          );
+          if (res.unlockedPhaseIds.includes('phase_6')) {
+            onNotifyRef.current(
+              tRef.current.toasts.woodpeckerPhase6Unlocked(res.score100, res.stars),
+              'success',
+            );
+          } else {
+            onNotifyRef.current(
+              tRef.current.toasts.woodpeckerSessionSaved(res.score100, res.stars, sprintExempt),
+              res.passedGate ? 'success' : 'warning',
+            );
+          }
         }
       } catch (err: unknown) {
         if (err instanceof CurriculumGateLockedError) {
@@ -760,14 +805,20 @@ export function WoodpeckerArena({
           <div
             id={ANCHORS.learnArenaTimer}
             role="timer"
-            className="flex shrink-0 items-center gap-1 font-mono text-[10px] font-bold text-amber-200 tabular-nums"
+            className={`flex shrink-0 items-center gap-1 font-mono text-[10px] font-bold tabular-nums ${
+              bossRemainingSec !== null && bossRemainingSec <= 60
+                ? 'text-rose-200'
+                : 'text-amber-200'
+            }`}
           >
             <span>{formatSolveTimeSec(itemElapsedMs)}</span>
             <span className="text-slate-500">·</span>
             <span>
-              {windowRemainingSec !== null
-                ? formatCountdownSec(windowRemainingSec, lang)
-                : formatClockMmSs(runElapsedSec)}
+              {bossRemainingSec !== null
+                ? w.transfer546BossClockLabel(formatClockMmSs(bossRemainingSec))
+                : windowRemainingSec !== null
+                  ? formatCountdownSec(windowRemainingSec, lang)
+                  : formatClockMmSs(runElapsedSec)}
             </span>
           </div>
         </div>
@@ -806,6 +857,66 @@ export function WoodpeckerArena({
         )}
 
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
+          {isTransferBoss && (
+            <div
+              data-testid="wp546-cycle-gate-banner"
+              data-cycle-gate-verified={String(singleDaySprintVerified)}
+              className={`flex flex-wrap items-center justify-between gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold ${
+                singleDaySprintVerified
+                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-100'
+                  : 'border-amber-400/60 bg-amber-500/15 text-amber-100'
+              }`}
+            >
+              <span className="min-w-0 flex-1">
+                {singleDaySprintVerified
+                  ? w.transfer546BossBannerVerified
+                  : w.transfer546BossBannerLocked}
+              </span>
+              {!singleDaySprintVerified && onOpenWoodpeckerDashboard && (
+                <button
+                  type="button"
+                  onClick={() => onOpenWoodpeckerDashboard(6)}
+                  className="min-h-[24px] shrink-0 rounded-md border border-amber-300 bg-amber-400/25 px-2 py-0.5 text-[10px] font-extrabold text-amber-50 hover:bg-amber-400/35"
+                >
+                  {w.transfer546VerifyCycleBtn}
+                </button>
+              )}
+            </div>
+          )}
+
+          {isRapidAuditModule && (
+            <div
+              data-testid="wp545-rapid-audit-banner"
+              className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/10 px-2.5 py-1.5 text-[10px]"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="font-extrabold text-sky-100">⏱ {w.transfer545BannerTitle}</div>
+                <div className="mt-0.5 font-semibold text-slate-200 tabular-nums">
+                  {w.transfer545ProgressLine(
+                    Math.min(
+                      WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                      gamificationSummary?.streak.validRapidGamesCount ?? 0,
+                    ),
+                    Math.min(
+                      WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                      gamificationSummary?.streak.validSelfReviewsCount ?? 0,
+                    ),
+                    WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                  )}
+                </div>
+              </div>
+              {onStartTransferRapid && (
+                <button
+                  type="button"
+                  onClick={onStartTransferRapid}
+                  className="min-h-[26px] shrink-0 rounded-md border border-sky-400 bg-sky-500/25 px-2 py-0.5 text-[10px] font-extrabold text-sky-50 hover:bg-sky-500/35"
+                >
+                  {w.transfer545LaunchRapidBtn}
+                </button>
+              )}
+            </div>
+          )}
+
           {bottleneckMode !== null && (
             <div
               data-testid="woodpecker-bottleneck-banner"
@@ -892,6 +1003,38 @@ export function WoodpeckerArena({
                   {w.resultSprintExemptConfirmed}
                 </p>
               )}
+
+              {sessionResult?.unlockedPhaseIds.includes('phase_6') && (
+                <div
+                  role="status"
+                  data-phase-unlocked="phase_6"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-400/70 bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-extrabold text-emerald-100"
+                >
+                  <span>🎓 {w.transferPhase6UnlockedBanner}</span>
+                  <button
+                    type="button"
+                    onClick={() => onBackToRoadmap('phase_6')}
+                    className="min-h-[26px] shrink-0 rounded-md border border-emerald-300 bg-emerald-400/25 px-2 py-0.5 text-[10px] font-extrabold text-emerald-50 hover:bg-emerald-400/35"
+                  >
+                    {w.transferOpenPhase6Btn}
+                  </button>
+                </div>
+              )}
+
+              {sessionResult?.newlyUnlockedBadges &&
+                sessionResult.newlyUnlockedBadges.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {sessionResult.newlyUnlockedBadges.map((badge) => (
+                      <span
+                        key={badge.badgeId}
+                        data-badge-unlocked={badge.badgeId}
+                        className="rounded-full border border-amber-400/70 bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-100"
+                      >
+                        🏅 {badge.title[lang]}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
               {localSummary.totalBlindGuesses > 0 && (
                 <p className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-rose-200">

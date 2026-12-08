@@ -3,7 +3,12 @@ import { BOARD_COORDS, PIECE_GLYPHS } from '../domain/boardGeometry';
 import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
 import { requiresHybridEndgameRunner } from '../domain/endgameJudge';
 import { requiresImbalanceTaggerRunner } from '../domain/imbalanceTagger';
-import { requiresWoodpeckerArena } from '../domain/woodpeckerRunner';
+import {
+  requiresWoodpeckerArena,
+  WOODPECKER_RAPID_AUDIT_MODULE_ID,
+  WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+  WOODPECKER_TRANSFER_BOSS_MODULE_ID,
+} from '../domain/woodpeckerRunner';
 import {
   applyLessonMove,
   getLessonLegalTargets,
@@ -58,6 +63,7 @@ export interface LessonCardRunnerProps {
   onOpenMistakeVault?: (moduleId?: string) => void;
   onOpenWoodpeckerDashboard?: (cycle?: WoodpeckerCycleNumber) => void;
   onStartMove12Rapid?: () => void;
+  onStartTransferRapid?: () => void;
   onOpenSettings?: () => void;
   onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
   onRefreshGamification?: () => void;
@@ -155,6 +161,7 @@ export function LessonCardRunner({
   onOpenMistakeVault,
   onOpenWoodpeckerDashboard,
   onStartMove12Rapid,
+  onStartTransferRapid,
   onOpenSettings,
   onBadgesUnlocked,
   onRefreshGamification,
@@ -348,6 +355,14 @@ export function LessonCardRunner({
     [detail, tab, useImbalanceRunner],
   );
 
+  const woodpeckerExercises = useMemo(
+    () =>
+      useWoodpeckerRunner && detail !== null
+        ? detail.exercises.filter(isWoodpeckerExercise)
+        : [],
+    [detail, useWoodpeckerRunner],
+  );
+
   const useHybridRunner = useMemo(
     () =>
       tab === 'practice' &&
@@ -432,7 +447,7 @@ export function LessonCardRunner({
         phase={phase}
         module={mod}
         progress={progress}
-        exercises={exercises.filter(isWoodpeckerExercise)}
+        exercises={woodpeckerExercises}
         visualAids={visualAids}
         api={api}
         gamificationSummary={gamificationSummary}
@@ -441,6 +456,7 @@ export function LessonCardRunner({
         onBackToRoadmap={onBackToRoadmap}
         onBackToBoard={onBackToBoard}
         onOpenWoodpeckerDashboard={onOpenWoodpeckerDashboard}
+        onStartTransferRapid={onStartTransferRapid}
         onOpenModule={onOpenModule}
         onOpenSettings={onOpenSettings}
         onProgressUpdated={handleProgressUpdated}
@@ -470,6 +486,7 @@ export function LessonCardRunner({
         onBackToBoard={onBackToBoard}
         onOpenModule={onOpenModule}
         onOpenMistakeVault={onOpenMistakeVault}
+        onOpenWoodpeckerDashboard={onOpenWoodpeckerDashboard}
         onProgressUpdated={handleProgressUpdated}
         onBadgesUnlocked={onBadgesUnlocked}
         onRefreshGamification={onRefreshGamification}
@@ -852,6 +869,61 @@ export function LessonCardRunner({
                     >
                       {t.move12.launchRapidCtaBtn}
                     </button>
+                  </section>
+                )}
+
+                {mod.moduleId === WOODPECKER_RAPID_AUDIT_MODULE_ID && onStartTransferRapid && (
+                  <section
+                    data-testid="wp545-rapid-audit-launcher"
+                    aria-label={t.woodpecker.transfer545BannerTitle}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-400/60 bg-sky-500/10 p-2.5 text-[11px]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-extrabold text-sky-200">
+                        ⏱ {t.woodpecker.transfer545BannerTitle}
+                      </div>
+                      <div className="mt-0.5 text-[10px] font-semibold text-slate-200 tabular-nums">
+                        {t.woodpecker.transfer545ProgressLine(
+                          Math.min(
+                            WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                            gamificationSummary?.streak.validRapidGamesCount ?? 0,
+                          ),
+                          Math.min(
+                            WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                            gamificationSummary?.streak.validSelfReviewsCount ?? 0,
+                          ),
+                          WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onStartTransferRapid}
+                      className="min-h-[30px] shrink-0 rounded-lg border border-sky-400 bg-sky-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-sky-300"
+                    >
+                      {t.woodpecker.transfer545LaunchRapidBtn}
+                    </button>
+                  </section>
+                )}
+
+                {mod.moduleId === WOODPECKER_TRANSFER_BOSS_MODULE_ID && (
+                  <section
+                    data-testid="wp546-lesson-gate-notice"
+                    aria-label={t.woodpecker.transfer546Title}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/10 p-2.5 text-[11px]"
+                  >
+                    <p className="min-w-0 flex-1 text-[10px] font-semibold text-emerald-100">
+                      🎓 {t.woodpecker.transferBossLessonGateNote}
+                    </p>
+                    {onOpenWoodpeckerDashboard && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenWoodpeckerDashboard(6)}
+                        className="min-h-[28px] shrink-0 rounded-lg border border-emerald-400/70 bg-emerald-500/20 px-2.5 py-1 text-[10px] font-extrabold text-emerald-100 hover:bg-emerald-500/30"
+                      >
+                        {t.woodpecker.transfer546VerifyCycleBtn}
+                      </button>
+                    )}
                   </section>
                 )}
 

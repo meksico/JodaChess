@@ -69,6 +69,7 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.woodpeckerDashboardCycles).toBe('woodpecker-dashboard__cycles');
     expect(ANCHORS.woodpeckerDashboardMetrics).toBe('woodpecker-dashboard__metrics');
     expect(ANCHORS.woodpeckerDashboardBottleneck).toBe('woodpecker-dashboard__bottleneck');
+    expect(ANCHORS.woodpeckerDashboardTransfer).toBe('woodpecker-dashboard__transfer');
     expect(ANCHORS.mistakeVault).toBe('mistake-vault');
     expect(ANCHORS.mistakeVaultList).toBe('mistake-vault__list');
     expect(ANCHORS.mistakeVaultBoard).toBe('mistake-vault__board');

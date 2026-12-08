@@ -50,7 +50,11 @@ import { CurriculumGateLockedError, type ApiPort } from '../ports/apiPort';
 import type { ChessEnginePort } from '../ports/chessEnginePort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
-import type { LearnTab, PhaseId } from '../shared/routes';
+import type { LearnTab, PhaseId, WoodpeckerCycleNumber } from '../shared/routes';
+import {
+  WOODPECKER_CLOCK_ECONOMY_MODULE_ID,
+  WOODPECKER_CONVERSION_SPARRING_MODULE_ID,
+} from '../domain/woodpeckerRunner';
 import {
   isPuzzleExercise,
   isSandboxExercise,
@@ -87,6 +91,7 @@ export interface HybridPracticeRunnerProps {
   onBackToBoard: () => void;
   onOpenModule?: (moduleId: string, tab?: LearnTab) => void;
   onOpenMistakeVault?: (moduleId?: string) => void;
+  onOpenWoodpeckerDashboard?: (cycle?: WoodpeckerCycleNumber) => void;
   onProgressUpdated: (nextProgress: UserModuleProgress) => void;
   onBadgesUnlocked?: (badges: readonly NewlyUnlockedBadge[]) => void;
   onRefreshGamification?: () => void;
@@ -196,6 +201,7 @@ export function HybridPracticeRunner({
   onBackToBoard,
   onOpenModule,
   onOpenMistakeVault,
+  onOpenWoodpeckerDashboard,
   onProgressUpdated,
   onBadgesUnlocked,
   onRefreshGamification,
@@ -357,10 +363,35 @@ export function HybridPracticeRunner({
         : false;
 
   const moduleTimeLimitSec = mod.exitGate.timeLimitSec ?? null;
+  const sandboxItemLimitSec =
+    isSandboxStep &&
+    slot.sandboxExercise &&
+    'timeLimitSec' in slot.sandboxExercise &&
+    slot.sandboxExercise.timeLimitSec
+      ? slot.sandboxExercise.timeLimitSec
+      : null;
   const itemTimeLimitSec =
     isPuzzleStep && activePuzzleItem.exercise.timeLimitSec
       ? activePuzzleItem.exercise.timeLimitSec
-      : null;
+      : sandboxItemLimitSec;
+
+  const isClockEconomyModule = mod.moduleId === WOODPECKER_CLOCK_ECONOMY_MODULE_ID;
+  const isConversionSparringModule = mod.moduleId === WOODPECKER_CONVERSION_SPARRING_MODULE_ID;
+  const bankedClockSec = useMemo(() => {
+    if (!isClockEconomyModule) {
+      return 0;
+    }
+    return records.reduce((acc, rec, idx) => {
+      if (rec.status !== 'solved' || !rec.attempt) {
+        return acc;
+      }
+      const ex = exercises[idx];
+      const segLimit =
+        ex && 'timeLimitSec' in ex && ex.timeLimitSec ? ex.timeLimitSec : 180;
+      const usedSec = Math.round(rec.attempt.solveTimeMs / 1000);
+      return acc + Math.max(0, segLimit - usedSec);
+    }, 0);
+  }, [exercises, isClockEconomyModule, records]);
 
   const vaultPrioritySet = useMemo(
     () => new Set(mistakeVaultExerciseIds),
@@ -598,6 +629,23 @@ export function HybridPracticeRunner({
         });
         playSound('blunder');
         onNotifyRef.current(tRef.current.toasts.puzzleItemTimedOut, 'warning');
+      } else if (
+        !isCurrentResolved &&
+        isSandboxStep &&
+        itemTimeLimitSec !== null &&
+        nextItemSec >= itemTimeLimitSec
+      ) {
+        botTurnSeqRef.current += 1;
+        setBotThinking(false);
+        setSelectedSquare(null);
+        setSandboxHintArrows([]);
+        setSlot((prev) => {
+          if (!prev.sandboxState || prev.sandboxState.outcome.status !== 'playing') {
+            return prev;
+          }
+          return { ...prev, sandboxState: applyTimeoutLoss(prev.sandboxState) };
+        });
+        onNotifyRef.current(tRef.current.toasts.woodpeckerSegmentTimedOut, 'warning');
       }
     }, 500);
 
@@ -609,6 +657,7 @@ export function HybridPracticeRunner({
     currentIndex,
     isCurrentResolved,
     isPuzzleStep,
+    isSandboxStep,
     isStrictStreakTrial,
     itemTimeLimitSec,
     moduleTimeLimitSec,
@@ -1355,6 +1404,17 @@ export function HybridPracticeRunner({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {mod.phaseId === 'phase_5' && onOpenWoodpeckerDashboard && (
+              <button
+                type="button"
+                aria-label={t.woodpecker.openDashboardBtn}
+                onClick={() => onOpenWoodpeckerDashboard()}
+                className="inline-flex min-h-[26px] items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-1.5 text-[10px] font-bold text-amber-100 hover:bg-amber-500/25"
+              >
+                <span aria-hidden="true">🪶</span>
+                <span className="hidden md:inline">{t.woodpecker.openDashboardBtn}</span>
+              </button>
+            )}
             {onOpenMistakeVault && (
               <button
                 type="button"
@@ -1492,6 +1552,24 @@ export function HybridPracticeRunner({
             {isStrictStreakTrial && streakBrokenAt === null && !completed && (
               <p className="rounded-md border border-indigo-400/40 bg-indigo-500/10 px-2 py-1 text-[10px] font-semibold text-indigo-100">
                 {c.endgameStreakZeroHintBanner}
+              </p>
+            )}
+
+            {isClockEconomyModule && (
+              <p
+                data-testid="wp542-clock-economy-banner"
+                className="rounded-md border border-sky-400/45 bg-sky-500/10 px-2 py-1 text-[10px] font-semibold text-sky-100 tabular-nums"
+              >
+                {t.woodpecker.transfer542Banner(`+${formatClock(bankedClockSec)}`)}
+              </p>
+            )}
+
+            {isConversionSparringModule && (
+              <p
+                data-testid="wp544-conversion-sprint-banner"
+                className="rounded-md border border-emerald-400/45 bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-100"
+              >
+                {t.woodpecker.transfer544Banner}
               </p>
             )}
 

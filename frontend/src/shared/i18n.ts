@@ -704,6 +704,35 @@ export interface CopyDictionary {
     resultSprintExemptConfirmed: string;
     resultPenaltyNote: (count: number, pts: number) => string;
     openWoodpeckerFromRoadmapBtn: string;
+    transferSectionAria: string;
+    transferSectionTitle: string;
+    transferSectionSubtitle: string;
+    transfer542Title: string;
+    transfer542Meta: string;
+    transfer542Btn: string;
+    transfer544Title: string;
+    transfer544Meta: string;
+    transfer544Btn: string;
+    transfer545Title: string;
+    transfer545Meta: (rapidCount: number, reviewCount: number, target: number) => string;
+    transfer545Btn: string;
+    transfer546Title: string;
+    transfer546Meta: string;
+    transfer546Btn: string;
+    transfer546GateVerifiedBadge: string;
+    transfer546GateLockedBadge: string;
+    transfer546BossBannerVerified: string;
+    transfer546BossBannerLocked: string;
+    transfer546VerifyCycleBtn: string;
+    transfer546BossClockLabel: (formatted: string) => string;
+    transfer542Banner: (bankedText: string) => string;
+    transfer544Banner: string;
+    transfer545BannerTitle: string;
+    transfer545ProgressLine: (rapidCount: number, reviewCount: number, target: number) => string;
+    transfer545LaunchRapidBtn: string;
+    transferPhase6UnlockedBanner: string;
+    transferOpenPhase6Btn: string;
+    transferBossLessonGateNote: string;
   };
   toasts: {
     signedIn: string;
@@ -811,6 +840,9 @@ export interface CopyDictionary {
     woodpeckerSessionSaved: (score: number, stars: number, sprintExempt: boolean) => string;
     woodpeckerSessionLockedPreview: string;
     woodpeckerSessionError: string;
+    woodpeckerBossClockExpired: string;
+    woodpeckerSegmentTimedOut: string;
+    woodpeckerPhase6Unlocked: (score: number, stars: number) => string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -1868,6 +1900,43 @@ export const COPY: Record<Lang, CopyDictionary> = {
       resultPenaltyNote: (count, pts) =>
         `Anti-guessing deductions: ${count}× <1.5s miss (-${pts} pts).`,
       openWoodpeckerFromRoadmapBtn: '🪶 Open Woodpecker Hub →',
+      transferSectionAria: 'Tier 5.4 Practical Transfer Drills & Graduation Boss',
+      transferSectionTitle: 'Tier 5.4 Practical Transfer & Phase 6 Gate',
+      transferSectionSubtitle:
+        'Convert automated tactical vision into Rapid clock economy, Lv 7 sparring wins, and the 30-puzzle graduation boss.',
+      transfer542Title: 'WP-5.4.2 · Clock Economy Segments',
+      transfer542Meta: '10 × 3:00 timed middlegame segments · >=80% · 0 hints',
+      transfer542Btn: 'Start 3-Min Segments →',
+      transfer544Title: 'WP-5.4.4 · Lv 7 Conversion Sparring',
+      transfer544Meta: '6 winning positions vs Bot Lv7 (~1650) · 5/6 (>=83.3%)',
+      transfer544Btn: 'Start Lv 7 Sparring →',
+      transfer545Title: 'WP-5.4.5 · 8-Game Rapid Audit',
+      transfer545Meta: (rapidCount, reviewCount, target) =>
+        `Rapid ${rapidCount}/${target} · Self-Reviews ${reviewCount}/${target} · 8 audit puzzles`,
+      transfer545Btn: 'Open Rapid Audit →',
+      transfer546Title: 'WP-5.4.6 · Unseen Transfer Boss',
+      transfer546Meta: '30 unseen 1550–1750 puzzles · 10:00 clock · >=85% (26/30) → Phase 6',
+      transfer546Btn: 'Launch Transfer Boss →',
+      transfer546GateVerifiedBadge: 'Cycle 6/7 >=85% Verified ✓',
+      transfer546GateLockedBadge: 'Requires Cycle 6/7 >=85%',
+      transfer546BossBannerVerified:
+        'WP-5.4.6 Unseen Transfer Boss · Cycle 6/7 >=85% verified · Solve 26/30 (>=85%) within 10:00 (0 hints) to unlock Phase 6 & ACH-PH-07.',
+      transfer546BossBannerLocked:
+        'Cycle 6/7 >=85% Gate Locked: complete Cycle 6 (24h) or Cycle 7 (6h) at >=85% first to unlock official Phase 6 graduation & ACH-PH-07.',
+      transfer546VerifyCycleBtn: 'Verify Cycle 6/7 →',
+      transfer546BossClockLabel: (formatted) => `Boss ${formatted}`,
+      transfer542Banner: (bankedText) =>
+        `⏱ WP-5.4.2 Clock Economy · 3:00 per middlegame segment · Banked ${bankedText} · >=80% (8/10)`,
+      transfer544Banner:
+        '⚔ WP-5.4.4 Lv 7 (~1650) Conversion Sprint · Convert 5/6 (>=83.3%) cleanly under 5:00 clock · 0 hints',
+      transfer545BannerTitle: 'WP-5.4.5 · 8-Game Rapid Speed-vs-Calculation Audit',
+      transfer545ProgressLine: (rapidCount, reviewCount, target) =>
+        `STRK-07 Rapid: ${rapidCount}/${target} · STRK-08 Self-Reviews: ${reviewCount}/${target}`,
+      transfer545LaunchRapidBtn: 'Start 10+5 Rapid Audit',
+      transferPhase6UnlockedBanner: 'Phase 6 (Yusupov Mastery School) Unlocked!',
+      transferOpenPhase6Btn: 'Open Phase 6 Roadmap →',
+      transferBossLessonGateNote:
+        'Official Phase 6 & ACH-PH-07 graduation requires BOTH Cycle 6/7 >=85% AND 26/30 (>=85%) in 10:00 with 0 hints.',
     },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
@@ -2026,6 +2095,12 @@ export const COPY: Record<Lang, CopyDictionary> = {
       woodpeckerSessionLockedPreview:
         'Woodpecker batch checkpointed — unlock prior Phase 5 modules for official mastery credit.',
       woodpeckerSessionError: 'Could not submit Woodpecker session — retry to save progress.',
+      woodpeckerBossClockExpired:
+        '10-minute Transfer Boss clock expired — scoring completed puzzles.',
+      woodpeckerSegmentTimedOut:
+        'Segment clock expired — move to the next transfer position.',
+      woodpeckerPhase6Unlocked: (score, stars) =>
+        `WP-5.4.6 Boss mastered (${score}/100, ${stars}★) — Phase 6 (Yusupov) unlocked!`,
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -3086,6 +3161,43 @@ export const COPY: Record<Lang, CopyDictionary> = {
       resultPenaltyNote: (count, pts) =>
         `Штраф за вгадування: ${count}× промах <1.5с (-${pts} б.).`,
       openWoodpeckerFromRoadmapBtn: '🪶 Центр циклів Вудпекера →',
+      transferSectionAria: 'Рівень 5.4: Практичний перенос та фінальний іспит',
+      transferSectionTitle: 'Рівень 5.4 · Практичний перенос і випуск у Етап 6',
+      transferSectionSubtitle:
+        'Перенесіть тактичну інтуїцію в економію часу, спаринг Lv 7 та 30-задачний фінальний іспит.',
+      transfer542Title: 'WP-5.4.2 · Економія годинника',
+      transfer542Meta: '10 × 3:00 міттельшпільних сегментів · >=80% · 0 підказок',
+      transfer542Btn: 'Старт 3-хв сегментів →',
+      transfer544Title: 'WP-5.4.4 · Спаринг реалізації Lv 7',
+      transfer544Meta: '6 виграшних позицій проти Lv7 (~1650) · 5/6 (>=83.3%)',
+      transfer544Btn: 'Старт спарингу Lv 7 →',
+      transfer545Title: 'WP-5.4.5 · Аудит 8 рапід-партій',
+      transfer545Meta: (rapidCount, reviewCount, target) =>
+        `Рапід ${rapidCount}/${target} · Самоаналіз ${reviewCount}/${target} · 8 задач аудиту`,
+      transfer545Btn: 'Відкрити аудит рапіду →',
+      transfer546Title: 'WP-5.4.6 · Бос переносу (нові задачі)',
+      transfer546Meta: '30 нових задач 1550–1750 · 10:00 · >=85% (26/30) → Етап 6',
+      transfer546Btn: 'Запустити Боса переносу →',
+      transfer546GateVerifiedBadge: 'Цикл 6/7 >=85% підтверджено ✓',
+      transfer546GateLockedBadge: 'Потрібен Цикл 6/7 >=85%',
+      transfer546BossBannerVerified:
+        'Бос переносу WP-5.4.6 · Цикл 6/7 >=85% підтверджено · Розвʼяжіть 26/30 (>=85%) за 10:00 (0 підказок) для Етапу 6 та ACH-PH-07.',
+      transfer546BossBannerLocked:
+        'Рубіж Циклу 6/7 >=85% закрито: спершу пройдіть Цикл 6 (24 год) або Цикл 7 (6 год) із >=85% для випуску в Етап 6 та ACH-PH-07.',
+      transfer546VerifyCycleBtn: 'Підтвердити Цикл 6/7 →',
+      transfer546BossClockLabel: (formatted) => `Бос ${formatted}`,
+      transfer542Banner: (bankedText) =>
+        `⏱ WP-5.4.2 Економія часу · 3:00 на сегмент · Заощаджено ${bankedText} · >=80% (8/10)`,
+      transfer544Banner:
+        '⚔ WP-5.4.4 Спаринг Lv 7 (~1650) · Реалізуйте 5/6 (>=83.3%) під таймером 5:00 · 0 підказок',
+      transfer545BannerTitle: 'WP-5.4.5 · Аудит швидкості й розрахунку (8 рапід-партій)',
+      transfer545ProgressLine: (rapidCount, reviewCount, target) =>
+        `STRK-07 Рапід: ${rapidCount}/${target} · STRK-08 Самоаналіз: ${reviewCount}/${target}`,
+      transfer545LaunchRapidBtn: 'Почати Рапід 10+5 для аудиту',
+      transferPhase6UnlockedBanner: 'Етап 6 (Школа майстерності Юсупова) відкрито!',
+      transferOpenPhase6Btn: 'Відкрити Етап 6 у Дорожній карті →',
+      transferBossLessonGateNote:
+        'Офіційний випуск у Етап 6 та відзнака ACH-PH-07 вимагають ОДНОЧАСНО Цикл 6/7 >=85% та 26/30 (>=85%) за 10:00 без підказок.',
     },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
@@ -3245,6 +3357,12 @@ export const COPY: Record<Lang, CopyDictionary> = {
       woodpeckerSessionLockedPreview:
         'Батч Вудпекера збережено — відкрийте попередні модулі Етапу 5 для офіційного заліку.',
       woodpeckerSessionError: 'Не вдалося зберегти сесію Вудпекера — спробуйте ще раз.',
+      woodpeckerBossClockExpired:
+        '10-хвилинний таймер Боса переносу вичерпано — підрахунок результатів.',
+      woodpeckerSegmentTimedOut:
+        'Таймер сегмента вичерпано — переходьте до наступної позиції.',
+      woodpeckerPhase6Unlocked: (score, stars) =>
+        `Боса WP-5.4.6 пройдено (${score}/100, ${stars}★) — Етап 6 (Юсупов) відкрито!`,
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

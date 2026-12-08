@@ -83,6 +83,8 @@ from jodachess.domain.models import (
     WoodpeckerCyclesListResponse,
 )
 from jodachess.domain.progression_gate import (
+    PHASE_5_SINGLE_DAY_GATE_MODULE_ID,
+    PHASE_5_TRANSFER_BOSS_MODULE_ID,
     build_curriculum_phases_response,
     draw_module_exercises,
     find_vault_lookup_candidates,
@@ -98,6 +100,7 @@ from jodachess.domain.streak_engine import (
 )
 from jodachess.domain.woodpecker_engine import (
     build_woodpecker_cycles_list_response,
+    is_single_day_sprint_verified,
     plan_woodpecker_batch,
     resolve_bottleneck_priority_ids,
     validate_cycle_number,
@@ -642,6 +645,22 @@ def _register_api_routes(app: FastAPI) -> None:
             if p4_mastered
             else None
         )
+        p5_single_day_mastered = any(
+            item.module_id == PHASE_5_SINGLE_DAY_GATE_MODULE_ID and item.status == "mastered"
+            for item in stored_progress
+        )
+        needs_wp_cycles_check = (
+            not p5_single_day_mastered
+            and phase_id in {None, "phase_5", "phase_6"}
+            and any(item.phase_id == "phase_5" for item in stored_progress)
+        )
+        wp_single_day_verified = (
+            is_single_day_sprint_verified(
+                container.storage.list_woodpecker_cycles(user.uid)
+            )
+            if needs_wp_cycles_check
+            else p5_single_day_mastered
+        )
         result = build_curriculum_phases_response(
             user.uid,
             catalog,
@@ -649,6 +668,7 @@ def _register_api_routes(app: FastAPI) -> None:
             phase_id_filter=phase_id,
             active_releases=container.settings.active_playable_releases,
             stored_achievements=[ph04_record] if ph04_record is not None else [],
+            woodpecker_single_day_verified=wp_single_day_verified,
         )
         response.headers["X-Catalog-ETag"] = catalog.etag
         response.headers["Cache-Control"] = "private, no-cache"
@@ -691,12 +711,25 @@ def _register_api_routes(app: FastAPI) -> None:
         achievements_by_id = (
             {PHASE_4_BADGE_ID: ph04_record} if ph04_record is not None else {}
         )
+        stored_cycles = None
+        if (
+            module.module_id in WOODPECKER_BOTTLENECK_MODULE_IDS
+            or module.module_id == PHASE_5_TRANSFER_BOSS_MODULE_ID
+            or module.phase_id == "phase_6"
+        ):
+            stored_cycles = container.storage.list_woodpecker_cycles(user.uid)
+        wp_single_day_verified = (
+            is_single_day_sprint_verified(stored_cycles)
+            if stored_cycles is not None
+            else False
+        )
         effective_progress = resolve_effective_module_progress(
             user.uid,
             module,
             catalog,
             progress_by_module,
             achievements_by_id=achievements_by_id,
+            woodpecker_single_day_verified=wp_single_day_verified,
         )
         vault_states = container.storage.list_mistake_vault(
             user.uid,
@@ -704,8 +737,7 @@ def _register_api_routes(app: FastAPI) -> None:
             module_id=module_id,
         )
         priority_ids: list[str] = []
-        if module.module_id in WOODPECKER_BOTTLENECK_MODULE_IDS:
-            stored_cycles = container.storage.list_woodpecker_cycles(user.uid)
+        if module.module_id in WOODPECKER_BOTTLENECK_MODULE_IDS and stored_cycles is not None:
             priority_ids = resolve_bottleneck_priority_ids(
                 stored_cycles,
                 module_id=module.module_id,
@@ -805,6 +837,14 @@ def _register_api_routes(app: FastAPI) -> None:
             if is_replay
             else container.storage.list_achievements(user.uid)
         )
+        target_mod = catalog.modules_by_id.get(payload.module_id)
+        wp_single_day_verified = (
+            is_single_day_sprint_verified(
+                container.storage.list_woodpecker_cycles(user.uid)
+            )
+            if (not is_replay and target_mod is not None and target_mod.phase_id == "phase_5")
+            else False
+        )
         plan = plan_curriculum_session(
             uid=user.uid,
             request=payload,
@@ -814,6 +854,7 @@ def _register_api_routes(app: FastAPI) -> None:
             now_iso=now_iso,
             active_releases=container.settings.active_playable_releases,
             stored_achievements=stored_achievements,
+            woodpecker_single_day_verified=wp_single_day_verified,
         )
         for progress_doc in plan.progress_writes:
             container.storage.upsert_module_progress(progress_doc)
@@ -858,6 +899,7 @@ def _register_api_routes(app: FastAPI) -> None:
                 streak_delta=streak_delta,
                 stored_achievements=stored_achievements,
                 now_iso=now_iso,
+                woodpecker_single_day_verified=wp_single_day_verified,
             )
             if ach_result.writes:
                 container.storage.upsert_achievements(ach_result.writes)

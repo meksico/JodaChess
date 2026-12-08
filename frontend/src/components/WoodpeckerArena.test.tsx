@@ -361,4 +361,111 @@ describe('WoodpeckerArena (#72, REQ-WP-003)', () => {
     expect(screen.getByText(/Prior: 18\.5s/i)).toBeInTheDocument();
     expect(screen.getByText(/Back-rank mate #2/i)).toBeInTheDocument();
   });
+
+  it('renders WP-5.4.6 Unseen Transfer Boss Cycle 6/7 gate, 10:00 clock, ACH-PH-07 badge & Phase 6 unlock (#73)', async () => {
+    const onBadgesUnlocked = vi.fn();
+    const onBackToRoadmap = vi.fn();
+
+    const bossMod: ModuleSpec = {
+      ...makeModule('wp_5_4_6', 'WP-5.4.6', 'PUZZLE_DIAGNOSTIC', 'woodpecker_sprint'),
+      tierCode: '5.4',
+      exitGate: {
+        ruleType: 'woodpecker_sprint',
+        minAccuracyPct: 85,
+        maxHintsAllowed: 0,
+        timeLimitSec: 600,
+        starRubric: { oneStarMin: 70, twoStarMin: 85, threeStarMin: 90 },
+      },
+    };
+
+    const api = {
+      getWoodpeckerCycles: vi.fn(
+        async (): Promise<WoodpeckerCyclesListResponse> => ({
+          cycles: [],
+          activeCycleNumber: null,
+          latestCompletedCycleNumber: 6,
+          recommendedNextCycleNumber: 7,
+          totalCycles: 7,
+          targetWindows: [...WOODPECKER_WINDOW_SPECS],
+          bottleneckQueueIds: [],
+          cycle1BaselineAvgSec: 18,
+          bestSpeedCompressionRatio: 3.1,
+          singleDaySprintVerified: true,
+        }),
+      ),
+      submitCurriculumSession: vi.fn(
+        async (payload: CurriculumSessionCreateRequest): Promise<CurriculumSessionResponse> => ({
+          sessionId: payload.sessionId,
+          moduleId: payload.moduleId,
+          phaseId: 'phase_5',
+          idempotentReplay: false,
+          score100: 100,
+          stars: 3,
+          accuracyPct: 100,
+          passedGate: true,
+          gateReason: 'Exit gate mastered.',
+          progress: { ...makeProgress('wp_5_4_6'), status: 'mastered', stars: 3, bestScore100: 100 },
+          unlockedModuleIds: ['yu_6_1_1'],
+          unlockedPhaseIds: ['phase_6'],
+          mistakeVaultUpdated: [],
+          remedialModuleIds: [],
+          newlyUnlockedBadges: [
+            {
+              badgeId: 'ACH-PH-07',
+              family: 'PHASE_GATE',
+              tierRank: 'MASTER',
+              title: { en: 'Single-Day Woodpecker Sprint', uk: 'Одноденний спринт Вудпекера' },
+              description: { en: 'Pass WP-5.3.6 + WP-5.4.6', uk: 'Пройдіть WP-5.3.6 + WP-5.4.6' },
+              iconKey: 'lightning_master',
+              unlockedAt: '2026-12-08T12:00:00Z',
+            },
+          ],
+          recordedAt: '2026-12-08T12:00:00Z',
+        }),
+      ),
+    } as unknown as ApiPort;
+
+    render(
+      <WoodpeckerArena
+        t={COPY.en}
+        lang="en"
+        phase={PHASE_5}
+        module={bossMod}
+        progress={makeProgress('wp_5_4_6')}
+        exercises={[makeExercise('ex_wp_5_4_6_001', 1, 'wp_5_4_6', 'PUZZLE_DIAGNOSTIC')]}
+        visualAids={{ ...DEFAULT_VISUAL_AIDS, sound: false }}
+        api={api}
+        onChangeTab={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToRoadmap={onBackToRoadmap}
+        onBackToBoard={vi.fn()}
+        onOpenWoodpeckerDashboard={vi.fn()}
+        onProgressUpdated={vi.fn()}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onNotify={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('wp546-cycle-gate-banner')).toHaveAttribute(
+        'data-cycle-gate-verified',
+        'true',
+      );
+    });
+    expect(document.getElementById(ANCHORS.learnArenaTimer)).toHaveTextContent(/Boss 10:00|Boss 09:5/);
+
+    // Solve boss puzzle (a1 -> a8#) & finish
+    fireEvent.click(screen.getByRole('button', { name: 'a1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'a8' }));
+    fireEvent.click(screen.getByRole('button', { name: /Finish & Save/i }));
+
+    await waitFor(() => {
+      expect(onBadgesUnlocked).toHaveBeenCalledTimes(1);
+    });
+    expect(onBadgesUnlocked.mock.calls[0]?.[0]?.[0]?.badgeId).toBe('ACH-PH-07');
+    expect(screen.getByText(/Phase 6 \(Yusupov Mastery School\) Unlocked/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Open Phase 6 Roadmap/i }));
+    expect(onBackToRoadmap).toHaveBeenCalledWith('phase_6');
+  });
 });

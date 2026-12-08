@@ -5,7 +5,12 @@ import {
   formatSolveTimeSec,
   formatWindowDuration,
   getModuleIdForCycle,
+  WOODPECKER_CLOCK_ECONOMY_MODULE_ID,
+  WOODPECKER_CONVERSION_SPARRING_MODULE_ID,
   WOODPECKER_CYCLE1_BATCHES,
+  WOODPECKER_RAPID_AUDIT_MODULE_ID,
+  WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+  WOODPECKER_TRANSFER_BOSS_MODULE_ID,
   WOODPECKER_WINDOW_SPECS,
 } from '../domain/woodpeckerRunner';
 import type { ApiPort } from '../ports/apiPort';
@@ -625,6 +630,113 @@ export function WoodpeckerDashboardView({
                   ))}
                 </div>
               )}
+            </section>
+
+            <section
+              id={ANCHORS.woodpeckerDashboardTransfer}
+              aria-label={w.transferSectionAria}
+              className="flex flex-col gap-2 rounded-xl border border-emerald-500/30 bg-slate-900 p-2.5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h2 className="text-xs font-extrabold text-emerald-200">
+                      🎓 {w.transferSectionTitle}
+                    </h2>
+                    <span
+                      data-testid="woodpecker-transfer-gate-badge"
+                      className={`rounded-full border px-2 py-0.5 text-[9px] font-extrabold ${
+                        data.singleDaySprintVerified
+                          ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-100'
+                          : 'border-amber-400/60 bg-amber-500/15 text-amber-100'
+                      }`}
+                    >
+                      {data.singleDaySprintVerified
+                        ? w.transfer546GateVerifiedBadge
+                        : w.transfer546GateLockedBadge}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-300">{w.transferSectionSubtitle}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <div className="flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[11px] font-extrabold text-sky-200">
+                      {w.transfer542Title}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-slate-300">{w.transfer542Meta}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenModule(WOODPECKER_CLOCK_ECONOMY_MODULE_ID, 'practice')}
+                    className="min-h-[26px] self-start rounded-md border border-sky-400/60 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-100 hover:bg-sky-500/25"
+                  >
+                    {w.transfer542Btn}
+                  </button>
+                </div>
+
+                <div className="flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[11px] font-extrabold text-emerald-200">
+                      {w.transfer544Title}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-slate-300">{w.transfer544Meta}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenModule(WOODPECKER_CONVERSION_SPARRING_MODULE_ID, 'practice')}
+                    className="min-h-[26px] self-start rounded-md border border-emerald-400/60 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-100 hover:bg-emerald-500/25"
+                  >
+                    {w.transfer544Btn}
+                  </button>
+                </div>
+
+                <div className="flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[11px] font-extrabold text-indigo-200">
+                      {w.transfer545Title}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-slate-300 tabular-nums">
+                      {w.transfer545Meta(
+                        Math.min(
+                          WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                          gamificationSummary?.streak.validRapidGamesCount ?? 0,
+                        ),
+                        Math.min(
+                          WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                          gamificationSummary?.streak.validSelfReviewsCount ?? 0,
+                        ),
+                        WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenModule(WOODPECKER_RAPID_AUDIT_MODULE_ID, 'lesson')}
+                    className="min-h-[26px] self-start rounded-md border border-indigo-400/60 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-100 hover:bg-indigo-500/25"
+                  >
+                    {w.transfer545Btn}
+                  </button>
+                </div>
+
+                <div className="flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border border-amber-500/35 bg-slate-950/70 p-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-[11px] font-extrabold text-amber-200">
+                      {w.transfer546Title}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-slate-300">{w.transfer546Meta}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenModule(WOODPECKER_TRANSFER_BOSS_MODULE_ID, 'practice')}
+                    className="min-h-[26px] self-start rounded-md border border-amber-400/70 bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-100 hover:bg-amber-500/30"
+                  >
+                    {w.transfer546Btn}
+                  </button>
+                </div>
+              </div>
             </section>
           </div>
         </div>

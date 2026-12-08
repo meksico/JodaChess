@@ -626,6 +626,14 @@ export function App({
               checkin: 'move12',
             })
           }
+          onStartTransferRapid={() =>
+            navigate({
+              name: 'play',
+              mode: 'rapid_training',
+              tc: '10+5',
+              level: 6,
+            })
+          }
           onOpenSettings={handleOpenSettings}
           onBadgesUnlocked={handleBadgesUnlocked}
           onRefreshGamification={() => void refreshGamificationSummary()}

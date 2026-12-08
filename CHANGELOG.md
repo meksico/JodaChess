@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-08
+
+### Added
+- Enforced the `WP-5.4.6` Cycle 6/7 `>=85%` graduation prerequisite across backend domain and HTTP layers (`is_single_day_sprint_verified` in `woodpecker_engine.py`, `is_phase_5_single_day_verified` / `resolve_effective_module_progress` / `is_phase_unlocked` / `plan_curriculum_session` in `progression_gate.py`, `phase_5_sprint_gate` in `achievement_engine.py`, and cost-gated cycle lookups in `presentation/app.py`) so `WP-5.4.6` (30 unseen puzzles, 10 min, `>=85%` = 26/30, 0 hints) unlocks **Phase 6 (`yu_6_1_1`)** and **`ACH-PH-07`** only once Cycle 6/7 `>=85%` is verified via either `woodpecker_cycles` or `WP-5.3.6` mastery (`#73`, `REQ-WP-004`, `REQ-GAM-003`).
+- Wired all Tier 5.4 Practical Transfer drills into the landscape arena: `WP-5.4.2` 10 × 3:00 timed middlegame clock-economy segments with live per-segment countdown enforcement & banked-time telemetry and `WP-5.4.4` 6 × Lv 7 (~1650) conversion sparring in `HybridPracticeRunner.tsx`; `WP-5.4.5` 8-game Rapid Speed-vs-Calculation Self-Review Audit launcher (`STRK-07`/`STRK-08` counters + `10+5` Rapid Training CTA) in `LessonCardRunner.tsx`, `WoodpeckerArena.tsx`, and `App.tsx`; and `WP-5.4.6` 30-puzzle / 10-min Unseen Transfer Boss countdown enforcement (`applyWoodpeckerModuleTimeout`), Cycle 6/7 gate banner, `ACH-PH-06`/`ACH-PH-07` unlock badges, and Phase 6 graduation celebration in `WoodpeckerArena.tsx` (`#73`, `REQ-WP-004`, `REQ-UX-010`).
+- Added the `woodpecker-dashboard__transfer` BEM landmark (`frontend/src/shared/anchors.ts`) and Tier 5.4 Practical Transfer launch grid inside `/woodpecker` (`WoodpeckerDashboardView.tsx`) with full EN/UK bilingual parity (`frontend/src/shared/i18n.ts`) and stabilized `WoodpeckerArena` hydration so post-session `onProgressUpdated` re-renders never wipe result screens (`#73`, `REQ-UX-010`).
+- Expanded backend (`test_woodpecker_api.py`, `100/100` pytest), Vitest (`42/42` files, `195/195` tests), and 9-viewport Playwright E2E coverage (`frontend/e2e/phase5-woodpecker.spec.ts`, `4/4` passing across all 9 viewports on 6 Phase 5 & Tier 5.4 routes) — completing Feature `#71` and Epic `#67` Phase 5 (`#73`, `REQ-QA-002`).
+
 ## [0.4.2] - 2026-12-08
 
 ### Added
