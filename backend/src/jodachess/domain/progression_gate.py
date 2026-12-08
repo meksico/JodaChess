@@ -12,6 +12,8 @@ from jodachess.domain.catalog_schemas import (
     StarRubric,
 )
 from jodachess.domain.curriculum_catalog import (
+    WOODPECKER_BOTTLENECK_MODULE_IDS,
+    WOODPECKER_FULL_DECK_MODULE_IDS,
     CurriculumCatalog,
     CurriculumPhase,
     CurriculumPhasesResponse,
@@ -634,7 +636,15 @@ def draw_module_exercises(
     draw_count: int | None = None,
 ) -> tuple[list[ExerciseItem], list[str]]:
     """Draw a module's session exercise list, prioritizing due Mistake Vault items."""
-    pool = catalog.exercises_by_module.get(module.module_id, ())
+    pool: tuple[ExerciseItem, ...] = catalog.exercises_by_module.get(module.module_id, ())
+    if not pool and module.module_id in WOODPECKER_FULL_DECK_MODULE_IDS:
+        pool = catalog.list_woodpecker_core_deck()
+    elif not pool and module.module_id in WOODPECKER_BOTTLENECK_MODULE_IDS:
+        # Default fallback order prioritizes higher-difficulty core deck items (Batch C -> B -> A)
+        core_deck = catalog.list_woodpecker_core_deck()
+        pool = tuple(
+            sorted(core_deck, key=lambda ex: (-ex.rating_band, ex.deck_index or 0))
+        )
     if not pool:
         return [], []
     target_count = min(

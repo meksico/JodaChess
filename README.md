@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.4.0` (v0.4.0 MVP 3 GA Active — Phase 5 `woodpecker_cycles` Persistence & API · v0.3.0 MVP 2 Deployed)  
+> **Version:** `0.4.1` (v0.4.0 MVP 3 GA Active — Phase 5 Woodpecker Persistence + 700-Puzzle CC0 Bank · v0.3.0 MVP 2 Deployed)  
 > **Target Audience:** Beginners through intermediate club players (`Unrated → 1550+ Rapid` live in `v0.3.0`; `2100+` in `v0.4.0`).  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 

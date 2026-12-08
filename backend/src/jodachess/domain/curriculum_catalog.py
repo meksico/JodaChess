@@ -96,6 +96,28 @@ OPTIONAL_CATALOG_BUNDLE_FILENAMES: tuple[str, ...] = (
     "exercises_p6_blue.json",
     "exercises_p6_green.json",
 )
+WOODPECKER_CORE_BATCH_MODULE_IDS: dict[str, str] = {
+    "A": "wp_5_1_3",
+    "B": "wp_5_1_4",
+    "C": "wp_5_1_5",
+}
+WOODPECKER_FULL_DECK_MODULE_IDS: frozenset[str] = frozenset(
+    {
+        "wp_5_2_1",
+        "wp_5_2_3",
+        "wp_5_2_4",
+        "wp_5_3_1",
+        "wp_5_3_2",
+        "wp_5_3_4",
+        "wp_5_3_6",
+    }
+)
+WOODPECKER_BOTTLENECK_MODULE_IDS: frozenset[str] = frozenset(
+    {
+        "wp_5_2_2",
+        "wp_5_3_3",
+    }
+)
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
 
@@ -208,6 +230,35 @@ class CurriculumCatalog:
     def list_phase_exercises(self, phase_id: str) -> tuple[ExerciseItem, ...]:
         """Return all exercises belonging to phase_id in catalog order."""
         return tuple(ex for ex in self.exercises if ex.phase_id == phase_id)
+
+    def list_woodpecker_core_deck(
+        self,
+        batch: str | None = None,
+    ) -> tuple[WoodpeckerExerciseSpec, ...]:
+        """Return the ordered 700-puzzle Woodpecker core deck (deckIndex 1..700, #70)."""
+        deck = [
+            ex
+            for ex in self.exercises
+            if isinstance(ex, WoodpeckerExerciseSpec)
+            and ex.deck_index is not None
+            and ex.batch in {"A", "B", "C"}
+            and (batch is None or ex.batch == batch)
+        ]
+        deck.sort(key=lambda item: item.deck_index or 0)
+        return tuple(deck)
+
+    def list_woodpecker_transfer_exercises(
+        self,
+        module_id: str | None = None,
+    ) -> tuple[WoodpeckerExerciseSpec, ...]:
+        """Return unseen Phase 5 transfer/checkpoint/conversion exercises (#70)."""
+        return tuple(
+            ex
+            for ex in self.exercises
+            if isinstance(ex, WoodpeckerExerciseSpec)
+            and ex.batch == "transfer"
+            and (module_id is None or ex.module_id == module_id)
+        )
 
 
 def _compute_catalog_etag(

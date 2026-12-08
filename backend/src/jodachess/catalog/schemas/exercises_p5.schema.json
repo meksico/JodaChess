@@ -277,6 +277,7 @@
           "default": "WOODPECKER_ITEM",
           "enum": [
             "WOODPECKER_ITEM",
+            "PUZZLE_GUIDED",
             "PUZZLE_DIAGNOSTIC",
             "SANDBOX_DRILL"
           ],

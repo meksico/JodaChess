@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import importlib.util
 import json
 import shutil
@@ -19,6 +20,7 @@ from jodachess.domain.catalog_schemas import (
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
     Phase3ExerciseSpec,
+    WoodpeckerExerciseSpec,
 )
 from jodachess.domain.catalog_validator import (
     CANONICAL_SEVEN_IMBALANCES,
@@ -26,8 +28,13 @@ from jodachess.domain.catalog_validator import (
     validate_catalog_directory,
     validate_standard_fen_and_uci_line,
 )
-from jodachess.domain.curriculum_catalog import load_curriculum_catalog_from_dir
+from jodachess.domain.curriculum_catalog import (
+    WOODPECKER_BOTTLENECK_MODULE_IDS,
+    WOODPECKER_FULL_DECK_MODULE_IDS,
+    load_curriculum_catalog_from_dir,
+)
 from jodachess.domain.exceptions import AdapterConfigurationError
+from jodachess.domain.progression_gate import draw_module_exercises
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 SEED_SCRIPT_PATH: Path = REPO_ROOT / "scripts" / "seed_curriculum.py"
@@ -60,12 +67,14 @@ def test_committed_v1_catalog_passes_full_integrity_and_legality_validation() ->
     assert len(adapter.list_modules("phase_5")) == 24
     assert len(adapter.list_modules("phase_6")) == 54
     assert len(adapter.list_badges()) == 32
-    assert len(catalog.lessons) == 96
-    assert len(catalog.exercises) == 623
+    assert len(catalog.lessons) == 120
+    assert len(catalog.exercises) == 1557
     assert "lessons_p3.json" in adapter.loaded_bundles()
     assert "exercises_p3.json" in adapter.loaded_bundles()
     assert "lessons_p4.json" in adapter.loaded_bundles()
     assert "exercises_p4.json" in adapter.loaded_bundles()
+    assert "lessons_p5.json" in adapter.loaded_bundles()
+    assert "exercises_p5.json" in adapter.loaded_bundles()
 
 
 def test_phase1_dual_rule_routing_and_phase2_diagnostic_invariants() -> None:
@@ -487,3 +496,172 @@ def test_phase4_imbalances_catalog_distinct_fens_taxonomy_and_referential_checks
     p4_ex_path.write_text(json.dumps(p4_ex_raw), encoding="utf-8")
     _, dup_errors = validate_catalog_directory(dup_dir)
     assert any("duplicate Phase 4 FEN" in err for err in dup_errors)
+
+
+def test_phase5_woodpecker_catalog_700_deck_transfer_pools_cc0_csv_and_payload_budget(
+    tmp_path: Path,
+) -> None:
+    """Verify Story #70: 24 Phase 5 lessons, 700-puzzle deck, transfer pools, CC0 CSV & budget."""
+    adapter = StaticJsonCatalogAdapter()
+    catalog = adapter.get_catalog()
+
+    # 1. Exact 24 Phase 5 lessons & 934 globally distinct exercises (0 overlap with Phases 2-4)
+    p5_modules = adapter.list_modules("phase_5")
+    assert len(p5_modules) == 24
+    p5_lessons = adapter.list_phase_lessons("phase_5")
+    p5_exercises = [
+        ex for ex in adapter.list_phase_exercises("phase_5")
+        if isinstance(ex, WoodpeckerExerciseSpec)
+    ]
+    assert len(p5_lessons) == 24
+    assert len(p5_exercises) == 934
+    p5_fens = {ex.fen for ex in p5_exercises}
+    assert len(p5_fens) == 934
+
+    prior_fens = {
+        ex.fen
+        for ex in catalog.exercises
+        if ex.phase_id in {"phase_2", "phase_3", "phase_4"}
+    }
+    assert p5_fens.isdisjoint(prior_fens)
+
+    # 2. Exact 700-puzzle core deck (Batch A 1..200, B 201..450, C 451..700) & 234 transfer items
+    core_deck = adapter.list_woodpecker_core_deck()
+    batch_a = adapter.list_woodpecker_core_deck("A")
+    batch_b = adapter.list_woodpecker_core_deck("B")
+    batch_c = adapter.list_woodpecker_core_deck("C")
+    transfer_pool = adapter.list_woodpecker_transfer_exercises()
+    assert len(core_deck) == 700
+    assert [ex.deck_index for ex in core_deck] == list(range(1, 701))
+    assert len(batch_a) == 200 and all(ex.module_id == "wp_5_1_3" for ex in batch_a)
+    assert len(batch_b) == 250 and all(ex.module_id == "wp_5_1_4" for ex in batch_b)
+    assert len(batch_c) == 250 and all(ex.module_id == "wp_5_1_5" for ex in batch_c)
+    assert len(transfer_pool) == 234
+    assert {ex.fen for ex in core_deck}.isdisjoint({ex.fen for ex in transfer_pool})
+
+    # 3. Virtual core-deck resolution for Cycles 2-7 & Bottleneck modules (zero JSON duplication)
+    for mod_id in sorted(WOODPECKER_FULL_DECK_MODULE_IDS | WOODPECKER_BOTTLENECK_MODULE_IDS):
+        mod = catalog.modules_by_id[mod_id]
+        drawn, _ = draw_module_exercises(mod, catalog, [], draw_count=25)
+        assert len(drawn) == 25
+        assert all(isinstance(ex, WoodpeckerExerciseSpec) for ex in drawn)
+
+    # 4. Special Tier 5.3/5.4 transfer, Zwischenzug, Lv 7 conversion, and Boss contracts
+    assert len(adapter.get_exercises("wp_5_3_5")) == 30
+    assert len(adapter.get_exercises("wp_5_4_1")) == 15
+    assert len(adapter.get_exercises("wp_5_4_2")) == 10
+    assert len(adapter.get_exercises("wp_5_4_3")) == 15
+    wp_544 = adapter.get_exercises("wp_5_4_4")
+    assert len(wp_544) == 6
+    assert all(
+        isinstance(ex, WoodpeckerExerciseSpec)
+        and ex.mode == "SANDBOX_DRILL"
+        and ex.rating_band == 1650
+        and ex.sandbox_config is not None
+        and ex.sandbox_config.bot_level == 7
+        for ex in wp_544
+    )
+    assert len(adapter.get_exercises("wp_5_4_5")) == 8
+    wp_546 = adapter.get_exercises("wp_5_4_6")
+    assert len(wp_546) == 30
+    assert all(
+        isinstance(ex, WoodpeckerExerciseSpec)
+        and ex.batch == "transfer"
+        and ex.mode == "PUZZLE_DIAGNOSTIC"
+        and ex.hint_text is None
+        and 1500 <= ex.rating_band <= 1750
+        for ex in wp_546
+    )
+
+    # 5. Compressed payload budget verification (REQ-NFR-001 / REQ-UX-010)
+    p5_les_gz = len(
+        gzip.compress((DEFAULT_STATIC_CATALOG_DIR / "lessons_p5.json").read_bytes(), 9)
+    )
+    p5_ex_gz = len(
+        gzip.compress((DEFAULT_STATIC_CATALOG_DIR / "exercises_p5.json").read_bytes(), 9)
+    )
+    total_gz = sum(
+        len(gzip.compress(p.read_bytes(), 9))
+        for p in DEFAULT_STATIC_CATALOG_DIR.glob("*.json")
+    )
+    assert p5_les_gz < 30 * 1024, f"lessons_p5.json gzip {p5_les_gz} bytes exceeds 30 KB"
+    assert p5_ex_gz < 100 * 1024, f"exercises_p5.json gzip {p5_ex_gz} bytes exceeds 100 KB"
+    assert total_gz < 400 * 1024, f"Total catalog gzip {total_gz} bytes exceeds 400 KB"
+
+    # 6. Deterministic ETag reacts to edits in lessons_p5.json & exercises_p5.json
+    copy_dir = tmp_path / "p5_etag"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, copy_dir)
+    baseline = load_curriculum_catalog_from_dir(copy_dir)
+    assert baseline.etag == catalog.etag
+
+    p5_les_path = copy_dir / "lessons_p5.json"
+    p5_les_raw = json.loads(p5_les_path.read_text(encoding="utf-8"))
+    p5_les_raw["lessons"][0]["title"]["en"] = "Woodpecker Protocol (Updated)"
+    p5_les_path.write_text(json.dumps(p5_les_raw), encoding="utf-8")
+    assert load_curriculum_catalog_from_dir(copy_dir).etag != baseline.etag
+
+    # 7. Validator rejects duplicate FENs in exercises_p5.json
+    dup_dir = tmp_path / "p5_dup_fen"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, dup_dir)
+    p5_ex_path = dup_dir / "exercises_p5.json"
+    p5_ex_raw = json.loads(p5_ex_path.read_text(encoding="utf-8"))
+    p5_ex_raw["exercises"][1]["fen"] = p5_ex_raw["exercises"][0]["fen"]
+    p5_ex_raw["exercises"][1]["playerColor"] = p5_ex_raw["exercises"][0]["playerColor"]
+    p5_ex_path.write_text(json.dumps(p5_ex_raw), encoding="utf-8")
+    _, dup_errors = validate_catalog_directory(dup_dir)
+    assert any("duplicate Phase 5 FEN" in err for err in dup_errors)
+
+    # 8. CC0 Lichess CSV ingestion deterministically populates Phase 5 batches & Zwischenzug pool
+    seed_mod = _load_seed_module()
+    p5_csv = tmp_path / "lichess_p5_sample.csv"
+    p5_csv.write_text(
+        "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl\n"
+        "WPP5A001,6k1/5ppp/p7/8/8/7P/5PP1/3R2K1 b - - 0 25,"
+        "a6a5 d1d8,1180,45,96,1200,backRankMate short,https://lichess.org/p5a\n"
+        "WPP5B001,2r3k1/5ppp/p7/8/8/7P/3R1PP1/3R2K1 b - - 0 25,"
+        "a6a5 d2d8 c8d8 d1d8,1420,45,94,950,deflection backRankMate,https://lichess.org/p5b\n"
+        "WPP5C001,2r1r1k1/5ppp/p7/8/8/7P/4RPP1/4R1K1 b - - 0 25,"
+        "a6a5 e2e8 c8e8 e1e8,1620,45,95,880,backRankMate sacrifice,https://lichess.org/p5c\n"
+        "WPP5ZW01,2r3k1/5ppp/p7/3N4/8/7P/5PP1/6K1 b - - 0 25,"
+        "a6a5 d5e7 g8h8 e7c8,1660,45,97,1100,intermezzo fork,https://lichess.org/p5zw\n",
+        encoding="utf-8",
+    )
+    seeded_dir = tmp_path / "seeded_p5_v1"
+    write_fn = getattr(seed_mod, "write_catalog_bundles")
+    seeded = write_fn(seeded_dir, lichess_csv=p5_csv)
+    assert any(
+        isinstance(ex, WoodpeckerExerciseSpec)
+        and ex.source == "lichess_cc0"
+        and ex.source_puzzle_id == "WPP5A001"
+        and ex.batch == "A"
+        and ex.deck_index == 1
+        for ex in seeded.exercises_by_module["wp_5_1_3"]
+    )
+    assert any(
+        isinstance(ex, WoodpeckerExerciseSpec)
+        and ex.source == "lichess_cc0"
+        and ex.source_puzzle_id == "WPP5B001"
+        and ex.batch == "B"
+        and ex.deck_index == 201
+        for ex in seeded.exercises_by_module["wp_5_1_4"]
+    )
+    assert any(
+        isinstance(ex, WoodpeckerExerciseSpec)
+        and ex.source == "lichess_cc0"
+        and ex.source_puzzle_id == "WPP5C001"
+        and ex.batch == "C"
+        and ex.deck_index == 451
+        for ex in seeded.exercises_by_module["wp_5_1_5"]
+    )
+    assert any(
+        isinstance(ex, WoodpeckerExerciseSpec)
+        and ex.source == "lichess_cc0"
+        and ex.source_puzzle_id == "WPP5ZW01"
+        and ex.batch == "transfer"
+        and ex.deck_index is None
+        for ex in seeded.exercises_by_module["wp_5_4_3"]
+    )
+
+    # Cross-check seeded CSV output with Node chess.js
+    cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
+    assert cross_check_fn(seeded_dir) == []

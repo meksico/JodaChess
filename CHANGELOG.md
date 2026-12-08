@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-08
+
+### Added
+- Authored 24 original bilingual (`EN`/`UK`) Phase 5 Woodpecker Method concept cards (`scripts/phase5_lessons_data.py` → `backend/src/jodachess/catalog/v1/lessons_p5.json`, `13.8 KB` gzip) with verified FIDE-legal interactive `microCheck` puzzles (`#70`, `REQ-WP-002`, `REQ-NFR-004`).
+- Built deterministic pure-Python tactical synthesis & CC0 Lichess Open Puzzle DB CSV ingestion pipeline (`scripts/phase5_exercises_data.py`, `scripts/seed_curriculum.py` → `backend/src/jodachess/catalog/v1/exercises_p5.json`, `31.9 KB` gzip) generating `934` globally distinct, FIDE-legal and tactically verified Phase 5 exercises (`700`-puzzle Core Deck across Batch A `1..200`, Batch B `201..450`, Batch C `451..700` + `234` disjoint unseen `1500–1750` transfer, Zwischenzug, Boss, and `Lv 7` conversion drills) (`#70`, `REQ-WP-002`, `REQ-NFR-004`).
+- Extended `Phase5ExerciseMode` with `PUZZLE_GUIDED` (re-exporting `catalog/schemas/exercises_p5.schema.json`), added zero-read `list_woodpecker_core_deck` / `list_woodpecker_transfer_exercises` helpers to `CurriculumCatalog` and `StaticJsonCatalogAdapter`, and wired virtual full-deck & bottleneck drawing in `progression_gate.py` so Cycles 2–7 reuse the 700-puzzle deck with zero JSON duplication (`288.3 KB` total gzip across 12 bundles, `137.5 ms` cold-start) (`#70`, `REQ-WP-002`, `REQ-NFR-001`).
+- Extended `backend/src/jodachess/domain/catalog_validator.py` and `scripts/seed_curriculum.py` Node `chess.js` cross-checking to verify 100% of all `120` lessons and `1,557` exercises, backed by expanded tests in `test_curriculum_catalog.py`, `test_curriculum_api.py`, and `test_container_and_deploy.py` (`98/98` pytest, `scripts/quality_check.py`) (`#70`, `REQ-NFR-003`).
+
 ## [0.4.0] - 2026-12-08
 
 ### Added

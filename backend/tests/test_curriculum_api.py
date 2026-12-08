@@ -1101,3 +1101,31 @@ def test_phase3_endgame_gates_ach_ph03_ach_ph05_and_phase4_unlock() -> None:
         ex["isDiagnostic"] is True and ex["hintText"] is None
         for ex in res_im446.json()["exercises"]
     )
+
+    # 9. Phase 5 Woodpecker module details serve bilingual lessons + batched core/transfer pools
+    res_wp513 = client.get("/api/curriculum/modules/wp_5_1_3?drawCount=25", headers=headers)
+    assert res_wp513.status_code == 200
+    wp513_body = res_wp513.json()
+    assert len(wp513_body["lessons"]) == 1
+    assert wp513_body["lessons"][0]["contentType"] == "CONCEPT_CARD"
+    assert len(wp513_body["exercises"]) == 25
+    assert wp513_body["exercises"][0]["batch"] == "A"
+    assert wp513_body["exercises"][0]["deckIndex"] == 1
+
+    # Virtual full-deck compression cycle (wp_5_2_1) resolves from core 700-puzzle deck
+    res_wp521 = client.get("/api/curriculum/modules/wp_5_2_1?drawCount=25", headers=headers)
+    assert res_wp521.status_code == 200
+    assert len(res_wp521.json()["lessons"]) == 1
+    assert len(res_wp521.json()["exercises"]) == 25
+    assert res_wp521.json()["exercises"][0]["deckIndex"] == 1
+
+    # Tier 5.4 Lv 7 conversion & unseen Boss endpoints
+    res_wp544 = client.get("/api/curriculum/modules/wp_5_4_4", headers=headers)
+    assert res_wp544.status_code == 200
+    assert len(res_wp544.json()["exercises"]) == 6
+    assert res_wp544.json()["exercises"][0]["sandboxConfig"]["botLevel"] == 7
+
+    res_wp546 = client.get("/api/curriculum/modules/wp_5_4_6", headers=headers)
+    assert res_wp546.status_code == 200
+    assert len(res_wp546.json()["exercises"]) == 30
+    assert all(ex["batch"] == "transfer" for ex in res_wp546.json()["exercises"])

@@ -10,8 +10,12 @@ from jodachess.domain.catalog_schemas import (
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
     Phase3ExerciseSpec,
+    WoodpeckerExerciseSpec,
 )
 from jodachess.domain.curriculum_catalog import (
+    WOODPECKER_BOTTLENECK_MODULE_IDS,
+    WOODPECKER_CORE_BATCH_MODULE_IDS,
+    WOODPECKER_FULL_DECK_MODULE_IDS,
     CurriculumCatalog,
     load_curriculum_catalog_from_dir,
 )
@@ -495,17 +499,22 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
         )
         if abs(w_sum - 1.0) > 0.001:
             errors.append(f"module:{mod.module_id}: skillWeights sum {w_sum:.4f} != 1.0")
-        if mod.playable_in_release in {"v0.2.0", "v0.3.0"}:
+        if mod.playable_in_release in {"v0.2.0", "v0.3.0"} or mod.phase_id == "phase_5":
             mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
             mod_exercises = catalog.exercises_by_module.get(mod.module_id, ())
             if not mod_lessons:
                 errors.append(f"module:{mod.module_id}: missing bilingual LessonBlock")
-            if len(mod_exercises) < mod.session_draw_count:
+            is_virtual_wp_deck = mod.module_id in (
+                WOODPECKER_FULL_DECK_MODULE_IDS | WOODPECKER_BOTTLENECK_MODULE_IDS
+            )
+            if not is_virtual_wp_deck and len(mod_exercises) < mod.session_draw_count:
                 errors.append(
                     f"module:{mod.module_id}: exercise count {len(mod_exercises)} "
                     f"< sessionDrawCount {mod.session_draw_count}"
                 )
-            if mod.phase_id in {"phase_3", "phase_4"}:
+            if mod.phase_id in {"phase_3", "phase_4"} or (
+                mod.phase_id == "phase_5" and not is_virtual_wp_deck
+            ):
                 if len(mod_exercises) < mod.pool_size:
                     errors.append(
                         f"module:{mod.module_id}: exercise count {len(mod_exercises)} "
@@ -522,12 +531,15 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
 
     p3_lesson_count = 0
     p4_lesson_count = 0
+    p5_lesson_count = 0
     for lesson in catalog.lessons:
-        require_both_kings = lesson.phase_id in {"phase_3", "phase_4"}
+        require_both_kings = lesson.phase_id in {"phase_3", "phase_4", "phase_5"}
         if lesson.phase_id == "phase_3":
             p3_lesson_count += 1
         elif lesson.phase_id == "phase_4":
             p4_lesson_count += 1
+        elif lesson.phase_id == "phase_5":
+            p5_lesson_count += 1
         _check_bilingual_and_clean(
             f"lesson:{lesson.lesson_id}.title",
             lesson.title.en,
@@ -568,7 +580,7 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                         require_both_kings=require_both_kings,
                     )
             else:
-                if lesson.phase_id in {"phase_3", "phase_4"}:
+                if lesson.phase_id in {"phase_3", "phase_4", "phase_5"}:
                     errors.append(
                         f"lesson:{lesson.lesson_id}: {lesson.phase_id} lesson requires microCheck"
                     )
@@ -583,14 +595,19 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
         errors.append(f"Expected exactly 24 Phase 3 lessons, found {p3_lesson_count}")
     if p4_lesson_count != 24:
         errors.append(f"Expected exactly 24 Phase 4 lessons, found {p4_lesson_count}")
+    if p5_lesson_count != 24:
+        errors.append(f"Expected exactly 24 Phase 5 lessons, found {p5_lesson_count}")
 
     p1_count = 0
     p3_count = 0
     p4_count = 0
+    p5_count = 0
     p2_fens_by_module: dict[str, set[str]] = {}
     p3_fens_by_module: dict[str, set[str]] = {}
     p4_all_fens: dict[str, str] = {}
     p4_covered_imbalances: set[str] = set()
+    p5_all_fens: dict[str, str] = {}
+    p5_core_deck_indices: dict[int, WoodpeckerExerciseSpec] = {}
     for ex in catalog.exercises:
         _check_bilingual_and_clean(
             f"exercise:{ex.exercise_id}.prompt",
@@ -826,6 +843,86 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                     )
             except ValueError as exc:
                 errors.append(f"exercise:{ex.exercise_id}: {exc}")
+        elif isinstance(ex, WoodpeckerExerciseSpec):
+            p5_count += 1
+            mod = catalog.modules_by_id[ex.module_id]
+            if not (1050 <= ex.rating_band <= 1850):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: Phase 5 ratingBand {ex.rating_band} "
+                    "outside 1050..1850"
+                )
+            if ex.hint_text is not None:
+                if not mod.hints_enabled or mod.is_diagnostic_mix:
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: hintText disallowed on "
+                        f"module '{ex.module_id}'"
+                    )
+                _check_bilingual_and_clean(
+                    f"exercise:{ex.exercise_id}.hintText",
+                    ex.hint_text.en,
+                    ex.hint_text.uk,
+                    errors,
+                )
+            prior_p5_id = p5_all_fens.get(ex.fen)
+            if prior_p5_id is not None:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: duplicate Phase 5 FEN already used by "
+                    f"'{prior_p5_id}'"
+                )
+            else:
+                p5_all_fens[ex.fen] = ex.exercise_id
+
+            if ex.batch in {"A", "B", "C"}:
+                expected_mod = WOODPECKER_CORE_BATCH_MODULE_IDS[ex.batch]
+                if ex.module_id != expected_mod:
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: batch '{ex.batch}' must belong to "
+                        f"module '{expected_mod}' (got '{ex.module_id}')"
+                    )
+                if ex.deck_index is None:
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: batch '{ex.batch}' missing deckIndex"
+                    )
+                else:
+                    p5_core_deck_indices[ex.deck_index] = ex
+                    bounds = {"A": (1, 200), "B": (201, 450), "C": (451, 700)}[ex.batch]
+                    if not (bounds[0] <= ex.deck_index <= bounds[1]):
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: deckIndex {ex.deck_index} outside "
+                            f"batch '{ex.batch}' range {bounds[0]}..{bounds[1]}"
+                        )
+            elif ex.deck_index is not None:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: transfer batch exercise must omit deckIndex"
+                )
+
+            try:
+                board = _MiniChessBoard.from_fen(ex.fen, require_both_kings=True)
+                if board.turn != ex.player_color:
+                    raise ValueError(
+                        f"FEN turn '{board.turn}' does not match "
+                        f"playerColor '{ex.player_color}'"
+                    )
+                if ex.mode == "SANDBOX_DRILL":
+                    scfg = ex.sandbox_config
+                    assert scfg is not None
+                    if scfg.engine_type != "standard_8x8":
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: Phase 5 sandbox drill must use "
+                            "engineType='standard_8x8'"
+                        )
+                else:
+                    sol = ex.solution_tree
+                    assert sol is not None
+                    validate_standard_fen_and_uci_line(
+                        ex.fen,
+                        sol.uci_moves,
+                        alt_first_moves=sol.alt_winning_moves,
+                        expected_player_color=ex.player_color,
+                        require_both_kings=True,
+                    )
+            except ValueError as exc:
+                errors.append(f"exercise:{ex.exercise_id}: {exc}")
 
     if p1_count != 24:
         errors.append(f"Expected exactly 24 Phase 1 exercises, found {p1_count}")
@@ -833,6 +930,13 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
         errors.append(f"Expected at least 218 Phase 3 exercises, found {p3_count}")
     if p4_count < 277:
         errors.append(f"Expected at least 277 Phase 4 exercises, found {p4_count}")
+    if p5_count < 934:
+        errors.append(f"Expected at least 934 Phase 5 exercises, found {p5_count}")
+    if set(p5_core_deck_indices.keys()) != set(range(1, 701)):
+        errors.append(
+            "Phase 5 core Woodpecker deck must cover exact deckIndex 1..700 "
+            f"(found {len(p5_core_deck_indices)} items)"
+        )
     missing_p4_imbs = CANONICAL_SEVEN_IMBALANCES - p4_covered_imbalances
     if missing_p4_imbs:
         errors.append(
@@ -934,6 +1038,62 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                 f"module:im_4_4_6: Boss exam missing canonical imbalances "
                 f"{sorted(missing_boss_imbs)}"
             )
+
+    # Special Phase 5 Woodpecker transfer & Lv 7 conversion contracts (REQ-WP-002 / REQ-WP-004)
+    p5_unseen_band_modules: dict[str, int] = {
+        "wp_5_3_5": 30,
+        "wp_5_4_1": 15,
+        "wp_5_4_3": 15,
+        "wp_5_4_5": 8,
+        "wp_5_4_6": 30,
+    }
+    for mod_id, expected_n in p5_unseen_band_modules.items():
+        items = [
+            ex
+            for ex in catalog.exercises_by_module.get(mod_id, ())
+            if isinstance(ex, WoodpeckerExerciseSpec)
+        ]
+        if len(items) < expected_n:
+            errors.append(
+                f"module:{mod_id}: expected >= {expected_n} unseen transfer items, "
+                f"found {len(items)}"
+            )
+        for ex in items:
+            if ex.batch != "transfer":
+                errors.append(f"exercise:{ex.exercise_id}: {mod_id} requires batch='transfer'")
+            if not (1500 <= ex.rating_band <= 1750):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: {mod_id} ratingBand {ex.rating_band} "
+                    "outside 1500..1750"
+                )
+            if ex.mode != "PUZZLE_DIAGNOSTIC" or ex.hint_text is not None:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: {mod_id} requires zero-hint PUZZLE_DIAGNOSTIC"
+                )
+
+    wp_542 = [
+        ex
+        for ex in catalog.exercises_by_module.get("wp_5_4_2", ())
+        if isinstance(ex, WoodpeckerExerciseSpec)
+    ]
+    if len(wp_542) != 10:
+        errors.append(f"module:wp_5_4_2: expected 10 Clock Economy setups, found {len(wp_542)}")
+    for ex in wp_542:
+        if ex.sandbox_config is None or ex.sandbox_config.bot_level < 6:
+            errors.append(f"exercise:{ex.exercise_id}: wp_5_4_2 requires SANDBOX_DRILL botLevel>=6")
+
+    wp_544 = [
+        ex
+        for ex in catalog.exercises_by_module.get("wp_5_4_4", ())
+        if isinstance(ex, WoodpeckerExerciseSpec)
+    ]
+    if len(wp_544) != 6:
+        errors.append(f"module:wp_5_4_4: expected 6 Lv 7 Conversion setups, found {len(wp_544)}")
+    for ex in wp_544:
+        if ex.sandbox_config is None or ex.sandbox_config.bot_level != 7:
+            errors.append(f"exercise:{ex.exercise_id}: wp_5_4_4 requires SANDBOX_DRILL botLevel=7")
+        if ex.rating_band != 1650:
+            errors.append(f"exercise:{ex.exercise_id}: wp_5_4_4 requires ratingBand=1650")
 
     if len(catalog.badges) != 32:
         errors.append(f"Expected exactly 32 badges, found {len(catalog.badges)}")

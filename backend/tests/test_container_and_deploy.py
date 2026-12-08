@@ -215,10 +215,12 @@ def test_pyproject_package_data_covers_v030_static_catalog_bundles() -> None:
         "catalog/v1/lessons_p1_p2.json",
         "catalog/v1/lessons_p3.json",
         "catalog/v1/lessons_p4.json",
+        "catalog/v1/lessons_p5.json",
         "catalog/v1/exercises_p1.json",
         "catalog/v1/exercises_p2.json",
         "catalog/v1/exercises_p3.json",
         "catalog/v1/exercises_p4.json",
+        "catalog/v1/exercises_p5.json",
     }
     missing = expected_v030_bundles - bundled_files
     assert not missing, f"Missing static catalog wheel assets: {sorted(missing)}"

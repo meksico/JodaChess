@@ -5,7 +5,11 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from jodachess.domain.catalog_schemas import ExerciseMode
+from jodachess.domain.catalog_schemas import (
+    ExerciseMode,
+    WoodpeckerBatch,
+    WoodpeckerExerciseSpec,
+)
 from jodachess.domain.curriculum_catalog import (
     AchievementDefinition,
     CurriculumCatalog,
@@ -111,3 +115,17 @@ class StaticJsonCatalogAdapter:
     def list_phase_exercises(self, phase_id: str) -> tuple[ExerciseItem, ...]:
         """Return all exercises belonging to phaseId in catalog order."""
         return self._catalog.list_phase_exercises(phase_id)
+
+    def list_woodpecker_core_deck(
+        self,
+        batch: WoodpeckerBatch | None = None,
+    ) -> tuple[WoodpeckerExerciseSpec, ...]:
+        """Return the ordered 700-puzzle Woodpecker core deck (0 Firestore reads, #70)."""
+        return self._catalog.list_woodpecker_core_deck(batch=batch)
+
+    def list_woodpecker_transfer_exercises(
+        self,
+        module_id: str | None = None,
+    ) -> tuple[WoodpeckerExerciseSpec, ...]:
+        """Return unseen Phase 5 transfer/checkpoint/conversion items (0 Firestore reads)."""
+        return self._catalog.list_woodpecker_transfer_exercises(module_id=module_id)

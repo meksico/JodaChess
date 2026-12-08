@@ -23,6 +23,8 @@ from phase3_exercises_data import build_phase3_exercises  # noqa: E402
 from phase3_lessons_data import build_phase3_lessons  # noqa: E402
 from phase4_exercises_data import build_phase4_exercises  # noqa: E402
 from phase4_lessons_data import build_phase4_lessons  # noqa: E402
+from phase5_exercises_data import build_phase5_exercises  # noqa: E402
+from phase5_lessons_data import build_phase5_lessons  # noqa: E402
 
 from jodachess.domain.catalog_schemas import (  # noqa: E402
     AchievementDefinitionSpec,
@@ -36,6 +38,7 @@ from jodachess.domain.catalog_schemas import (  # noqa: E402
     ExercisesPhase2CatalogFile,
     ExercisesPhase3CatalogFile,
     ExercisesPhase4CatalogFile,
+    ExercisesPhase5CatalogFile,
     GateRule,
     LessonBlockSpec,
     LessonBoardState,
@@ -66,7 +69,7 @@ from jodachess.domain.curriculum_catalog import (  # noqa: E402
 )
 from jodachess.domain.models import ArrowHint  # noqa: E402
 
-CATALOG_REVISION: str = "2026-12-07.v2"
+CATALOG_REVISION: str = "2026-12-08.v1"
 DEFAULT_OUTPUT_DIR: Path = BACKEND_SRC / "jodachess" / "catalog" / "v1"
 
 # Curated Phase 1 specifications (24 Mini-Games, exact Dual-Rule routing from plan §4).
@@ -3416,9 +3419,11 @@ def generate_catalog(
     ExercisesPhase3CatalogFile,
     LessonsCatalogFile,
     ExercisesPhase4CatalogFile,
+    LessonsCatalogFile,
+    ExercisesPhase5CatalogFile,
     CurriculumCatalog,
 ]:
-    """Generate and validate all 10 static JSON catalog models in memory."""
+    """Generate and validate all 12 static JSON catalog models in memory."""
     p2_bank = _build_verified_phase2_puzzle_bank()
     _fix_tactical_edge_cases(p2_bank)
     if lichess_csv is not None:
@@ -3434,6 +3439,17 @@ def generate_catalog(
     exercises_p3_file = build_phase3_exercises(CATALOG_REVISION)
     lessons_p4_file = build_phase4_lessons(CATALOG_REVISION)
     exercises_p4_file = build_phase4_exercises(CATALOG_REVISION)
+    prior_fens: set[str] = {
+        *(ex.fen for ex in exercises_p2_file.exercises),
+        *(ex.fen for ex in exercises_p3_file.exercises),
+        *(ex.fen for ex in exercises_p4_file.exercises),
+    }
+    lessons_p5_file = build_phase5_lessons(CATALOG_REVISION)
+    exercises_p5_file = build_phase5_exercises(
+        CATALOG_REVISION,
+        lichess_csv=lichess_csv,
+        excluded_fens=prior_fens,
+    )
 
     catalog = build_curriculum_catalog(
         phases_file=phases_file,
@@ -3442,9 +3458,10 @@ def generate_catalog(
         exercises_p1_file=exercises_p1_file,
         exercises_p2_file=exercises_p2_file,
         badges_file=badges_file,
-        extra_lesson_files=(lessons_p3_file, lessons_p4_file),
+        extra_lesson_files=(lessons_p3_file, lessons_p4_file, lessons_p5_file),
         exercises_p3_file=exercises_p3_file,
         exercises_p4_file=exercises_p4_file,
+        exercises_p5_file=exercises_p5_file,
         loaded_bundles=(
             "phases.json",
             "modules.json",
@@ -3456,6 +3473,8 @@ def generate_catalog(
             "exercises_p3.json",
             "lessons_p4.json",
             "exercises_p4.json",
+            "lessons_p5.json",
+            "exercises_p5.json",
         ),
     )
     return (
@@ -3469,6 +3488,8 @@ def generate_catalog(
         exercises_p3_file,
         lessons_p4_file,
         exercises_p4_file,
+        lessons_p5_file,
+        exercises_p5_file,
         catalog,
     )
 
@@ -3478,7 +3499,7 @@ def write_catalog_bundles(
     *,
     lichess_csv: Path | None = None,
 ) -> CurriculumCatalog:
-    """Generate, validate, and write all 10 deterministic static JSON catalog bundles."""
+    """Generate, validate, and write all 12 deterministic static JSON catalog bundles."""
     (
         phases_file,
         modules_file,
@@ -3490,6 +3511,8 @@ def write_catalog_bundles(
         exercises_p3_file,
         lessons_p4_file,
         exercises_p4_file,
+        lessons_p5_file,
+        exercises_p5_file,
         catalog,
     ) = generate_catalog(lichess_csv=lichess_csv)
 
@@ -3510,6 +3533,8 @@ def write_catalog_bundles(
         "exercises_p3.json": exercises_p3_file.model_dump(by_alias=True),
         "lessons_p4.json": lessons_p4_file.model_dump(by_alias=True),
         "exercises_p4.json": exercises_p4_file.model_dump(by_alias=True),
+        "lessons_p5.json": lessons_p5_file.model_dump(by_alias=True),
+        "exercises_p5.json": exercises_p5_file.model_dump(by_alias=True),
     }
     for filename, payload in files.items():
         target = output_dir / filename
@@ -3687,6 +3712,55 @@ if (fs.existsSync(p4ExPath)) {
   }
 }
 
+let checkedP5Lessons = 0;
+const p5LessonsPath = path.join(dir, 'lessons_p5.json');
+if (fs.existsSync(p5LessonsPath)) {
+  const lessonsP5 = JSON.parse(fs.readFileSync(p5LessonsPath, 'utf8'));
+  for (const les of lessonsP5.lessons) {
+    checkedP5Lessons += 1;
+    try {
+      new Chess(les.boardState.initialFen);
+      if (les.microCheck) {
+        for (const uci of les.microCheck.validUciMoves) {
+          playUci(new Chess(les.boardState.initialFen), uci);
+        }
+      }
+    } catch (e) {
+      errors.push(`lesson_p5:${les.lessonId}: ${e.message}`);
+    }
+  }
+}
+
+let checkedP5Exercises = 0;
+const p5SeenFens = new Set();
+const p5ExPath = path.join(dir, 'exercises_p5.json');
+if (fs.existsSync(p5ExPath)) {
+  const p5 = JSON.parse(fs.readFileSync(p5ExPath, 'utf8'));
+  for (const ex of p5.exercises) {
+    checkedP5Exercises += 1;
+    try {
+      const c = new Chess(ex.fen);
+      if (p5SeenFens.has(ex.fen)) {
+        throw new Error('duplicate Phase 5 FEN');
+      }
+      p5SeenFens.add(ex.fen);
+      if (c.turn() !== ex.playerColor) {
+        throw new Error(`turn ${c.turn()} !== playerColor ${ex.playerColor}`);
+      }
+      if (ex.solutionTree) {
+        for (const uci of ex.solutionTree.uciMoves) {
+          playUci(c, uci);
+        }
+        for (const alt of (ex.solutionTree.altWinningMoves || [])) {
+          playUci(new Chess(ex.fen), alt);
+        }
+      }
+    } catch (e) {
+      errors.push(`p5:${ex.exerciseId}: ${e.message}`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error(JSON.stringify(errors));
   process.exit(1);
@@ -3698,6 +3772,8 @@ console.log(JSON.stringify({
   checkedP3Exercises,
   checkedP4Lessons,
   checkedP4Exercises,
+  checkedP5Lessons,
+  checkedP5Exercises,
 }));
 """
     proc = subprocess.run(

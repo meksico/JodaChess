@@ -54,6 +54,7 @@ Phase4ExerciseMode = Literal[
 ]
 Phase5ExerciseMode = Literal[
     "WOODPECKER_ITEM",
+    "PUZZLE_GUIDED",
     "PUZZLE_DIAGNOSTIC",
     "SANDBOX_DRILL",
 ]
