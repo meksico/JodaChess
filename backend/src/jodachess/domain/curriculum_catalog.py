@@ -42,6 +42,7 @@ from jodachess.domain.catalog_schemas import (
     SandboxConfig,
     SkillWeights5D,
     WoodpeckerExerciseSpec,
+    YusupovColorTier,
 )
 from jodachess.domain.exceptions import AdapterConfigurationError
 from jodachess.domain.models import (
@@ -260,6 +261,29 @@ class CurriculumCatalog:
             and (module_id is None or ex.module_id == module_id)
         )
 
+    def list_phase6_exams(
+        self,
+        *,
+        color_tier: YusupovColorTier | None = None,
+        book_number: int | None = None,
+    ) -> tuple[ExamExerciseSpec, ...]:
+        """Return ordered Phase 6 LESSON_EXAM exercises filtered by tier/book (#78)."""
+        items = [
+            ex
+            for ex in self.exercises
+            if isinstance(ex, ExamExerciseSpec)
+            and (color_tier is None or ex.color_tier == color_tier)
+            and (book_number is None or ex.book_number == book_number)
+        ]
+        items.sort(
+            key=lambda item: (
+                item.book_number,
+                self.modules_by_id[item.module_id].order,
+                item.exam_slot,
+            )
+        )
+        return tuple(items)
+
 
 def _compute_catalog_etag(
     schema_version: str,
@@ -417,6 +441,11 @@ def build_curriculum_catalog(
                 f"Exercise '{ex.exercise_id}' mode '{ex.mode}' is not declared on "
                 f"module '{target_mod.module_id}' ({sorted(allowed_modes)})."
             )
+        if isinstance(ex, ExamExerciseSpec) and ex.color_tier != target_mod.sub_tier:
+            raise AdapterConfigurationError(
+                f"Exercise '{ex.exercise_id}' colorTier '{ex.color_tier}' does not match "
+                f"module '{target_mod.module_id}' subTier '{target_mod.sub_tier}'."
+            )
         solution_tree = getattr(ex, "solution_tree", None)
         if isinstance(solution_tree, PuzzleSolutionTree):
             remedial_id = solution_tree.remedial_module_id
@@ -429,7 +458,12 @@ def build_curriculum_catalog(
         exercises_by_module_lists.setdefault(ex.module_id, []).append(ex)
 
     exercises_by_module = {
-        mid: tuple(items) for mid, items in exercises_by_module_lists.items()
+        mid: tuple(
+            sorted(items, key=lambda item: item.exam_slot)
+            if items and all(isinstance(item, ExamExerciseSpec) for item in items)
+            else items
+        )
+        for mid, items in exercises_by_module_lists.items()
     }
     ordered_badges = tuple(sorted(badges_file.badges, key=lambda item: item.order))
     badges_by_id = {badge.badge_id: badge for badge in ordered_badges}

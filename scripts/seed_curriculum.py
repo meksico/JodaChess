@@ -25,6 +25,8 @@ from phase4_exercises_data import build_phase4_exercises  # noqa: E402
 from phase4_lessons_data import build_phase4_lessons  # noqa: E402
 from phase5_exercises_data import build_phase5_exercises  # noqa: E402
 from phase5_lessons_data import build_phase5_lessons  # noqa: E402
+from phase6_exercises_data import build_phase6_orange_and_blue_exercises  # noqa: E402
+from phase6_lessons_data import build_phase6_lessons  # noqa: E402
 
 from jodachess.domain.catalog_schemas import (  # noqa: E402
     AchievementDefinitionSpec,
@@ -39,6 +41,7 @@ from jodachess.domain.catalog_schemas import (  # noqa: E402
     ExercisesPhase3CatalogFile,
     ExercisesPhase4CatalogFile,
     ExercisesPhase5CatalogFile,
+    ExercisesPhase6CatalogFile,
     GateRule,
     LessonBlockSpec,
     LessonBoardState,
@@ -69,7 +72,7 @@ from jodachess.domain.curriculum_catalog import (  # noqa: E402
 )
 from jodachess.domain.models import ArrowHint  # noqa: E402
 
-CATALOG_REVISION: str = "2026-12-08.v1"
+CATALOG_REVISION: str = "2026-12-08.v2"
 DEFAULT_OUTPUT_DIR: Path = BACKEND_SRC / "jodachess" / "catalog" / "v1"
 
 # Curated Phase 1 specifications (24 Mini-Games, exact Dual-Rule routing from plan §4).
@@ -3421,9 +3424,12 @@ def generate_catalog(
     ExercisesPhase4CatalogFile,
     LessonsCatalogFile,
     ExercisesPhase5CatalogFile,
+    LessonsCatalogFile,
+    ExercisesPhase6CatalogFile,
+    ExercisesPhase6CatalogFile,
     CurriculumCatalog,
 ]:
-    """Generate and validate all 12 static JSON catalog models in memory."""
+    """Generate and validate all 15 static JSON catalog models in memory."""
     p2_bank = _build_verified_phase2_puzzle_bank()
     _fix_tactical_edge_cases(p2_bank)
     if lichess_csv is not None:
@@ -3450,6 +3456,17 @@ def generate_catalog(
         lichess_csv=lichess_csv,
         excluded_fens=prior_fens,
     )
+    prior_p1_to_p5_fens: set[str] = prior_fens | {
+        ex.fen for ex in exercises_p5_file.exercises
+    }
+    lessons_p6_file = build_phase6_lessons(CATALOG_REVISION)
+    exercises_p6_orange_file, exercises_p6_blue_file = (
+        build_phase6_orange_and_blue_exercises(
+            CATALOG_REVISION,
+            lichess_csv=lichess_csv,
+            excluded_fens=prior_p1_to_p5_fens,
+        )
+    )
 
     catalog = build_curriculum_catalog(
         phases_file=phases_file,
@@ -3458,10 +3475,16 @@ def generate_catalog(
         exercises_p1_file=exercises_p1_file,
         exercises_p2_file=exercises_p2_file,
         badges_file=badges_file,
-        extra_lesson_files=(lessons_p3_file, lessons_p4_file, lessons_p5_file),
+        extra_lesson_files=(
+            lessons_p3_file,
+            lessons_p4_file,
+            lessons_p5_file,
+            lessons_p6_file,
+        ),
         exercises_p3_file=exercises_p3_file,
         exercises_p4_file=exercises_p4_file,
         exercises_p5_file=exercises_p5_file,
+        exercises_p6_files=(exercises_p6_orange_file, exercises_p6_blue_file),
         loaded_bundles=(
             "phases.json",
             "modules.json",
@@ -3475,6 +3498,9 @@ def generate_catalog(
             "exercises_p4.json",
             "lessons_p5.json",
             "exercises_p5.json",
+            "lessons_p6.json",
+            "exercises_p6_orange.json",
+            "exercises_p6_blue.json",
         ),
     )
     return (
@@ -3490,6 +3516,9 @@ def generate_catalog(
         exercises_p4_file,
         lessons_p5_file,
         exercises_p5_file,
+        lessons_p6_file,
+        exercises_p6_orange_file,
+        exercises_p6_blue_file,
         catalog,
     )
 
@@ -3499,7 +3528,7 @@ def write_catalog_bundles(
     *,
     lichess_csv: Path | None = None,
 ) -> CurriculumCatalog:
-    """Generate, validate, and write all 12 deterministic static JSON catalog bundles."""
+    """Generate, validate, and write all 15 deterministic static JSON catalog bundles."""
     (
         phases_file,
         modules_file,
@@ -3513,6 +3542,9 @@ def write_catalog_bundles(
         exercises_p4_file,
         lessons_p5_file,
         exercises_p5_file,
+        lessons_p6_file,
+        exercises_p6_orange_file,
+        exercises_p6_blue_file,
         catalog,
     ) = generate_catalog(lichess_csv=lichess_csv)
 
@@ -3535,6 +3567,9 @@ def write_catalog_bundles(
         "exercises_p4.json": exercises_p4_file.model_dump(by_alias=True),
         "lessons_p5.json": lessons_p5_file.model_dump(by_alias=True),
         "exercises_p5.json": exercises_p5_file.model_dump(by_alias=True),
+        "lessons_p6.json": lessons_p6_file.model_dump(by_alias=True),
+        "exercises_p6_orange.json": exercises_p6_orange_file.model_dump(by_alias=True),
+        "exercises_p6_blue.json": exercises_p6_blue_file.model_dump(by_alias=True),
     }
     for filename, payload in files.items():
         target = output_dir / filename
@@ -3761,6 +3796,64 @@ if (fs.existsSync(p5ExPath)) {
   }
 }
 
+let checkedP6Lessons = 0;
+const p6LessonsPath = path.join(dir, 'lessons_p6.json');
+if (fs.existsSync(p6LessonsPath)) {
+  const lessonsP6 = JSON.parse(fs.readFileSync(p6LessonsPath, 'utf8'));
+  for (const les of lessonsP6.lessons) {
+    checkedP6Lessons += 1;
+    try {
+      new Chess(les.boardState.initialFen);
+      if (les.microCheck) {
+        for (const uci of les.microCheck.validUciMoves) {
+          playUci(new Chess(les.boardState.initialFen), uci);
+        }
+      }
+    } catch (e) {
+      errors.push(`lesson_p6:${les.lessonId}: ${e.message}`);
+    }
+  }
+}
+
+let checkedP6Exercises = 0;
+const p6SeenFens = new Set();
+for (const p6Name of [
+  'exercises_p6_orange.json',
+  'exercises_p6_blue.json',
+  'exercises_p6_green.json',
+]) {
+  const p6ExPath = path.join(dir, p6Name);
+  if (!fs.existsSync(p6ExPath)) continue;
+  const p6 = JSON.parse(fs.readFileSync(p6ExPath, 'utf8'));
+  for (const ex of p6.exercises) {
+    checkedP6Exercises += 1;
+    try {
+      const c = new Chess(ex.fen);
+      if (p6SeenFens.has(ex.fen)) {
+        throw new Error('duplicate Phase 6 FEN');
+      }
+      p6SeenFens.add(ex.fen);
+      if (c.turn() !== ex.playerColor) {
+        throw new Error(`turn ${c.turn()} !== playerColor ${ex.playerColor}`);
+      }
+      for (const uci of ex.solutionTree.uciMoves) {
+        playUci(c, uci);
+      }
+      for (const alt of (ex.solutionTree.altWinningMoves || [])) {
+        playUci(new Chess(ex.fen), alt);
+      }
+      for (const pline of (ex.partialCreditLines || [])) {
+        const pc = new Chess(ex.fen);
+        for (const uci of pline.uciMoves) {
+          playUci(pc, uci);
+        }
+      }
+    } catch (e) {
+      errors.push(`p6:${ex.exerciseId}: ${e.message}`);
+    }
+  }
+}
+
 if (errors.length) {
   console.error(JSON.stringify(errors));
   process.exit(1);
@@ -3774,6 +3867,8 @@ console.log(JSON.stringify({
   checkedP4Exercises,
   checkedP5Lessons,
   checkedP5Exercises,
+  checkedP6Lessons,
+  checkedP6Exercises,
 }));
 """
     proc = subprocess.run(

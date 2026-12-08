@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from jodachess.domain.catalog_schemas import (
+    ExamExerciseSpec,
     ImbalanceExerciseSpec,
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
@@ -25,7 +26,18 @@ _UCI_RE: re.Pattern[str] = re.compile(r"^([a-h])([1-8])([a-h])([1-8])([qrbn])?$"
 _FORBIDDEN_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("placeholder marker", re.compile(r"\b(TODO|TBD|FIXME|Lorem ipsum|placeholder)\b", re.I)),
     ("copyright notice", re.compile(r"All rights reserved|©\s*19|©\s*20", re.I)),
+    ("publisher copyright leak", re.compile(r"\b(Quality Chess|ISBN[\s:-]*97[89])\b", re.I)),
 )
+_PHASE6_TIER_RATING_BOUNDS: dict[str, tuple[int, int]] = {
+    "Orange": (1500, 1700),
+    "Blue": (1800, 1950),
+    "Green": (1950, 2350),
+}
+_PHASE6_TIER_BOOK_BOUNDS: dict[str, tuple[int, int]] = {
+    "Orange": (1, 3),
+    "Blue": (4, 6),
+    "Green": (7, 9),
+}
 _VALID_PIECES: frozenset[str] = frozenset("PNBRQKpnbrqk")
 CANONICAL_SEVEN_IMBALANCES: frozenset[str] = frozenset(
     {
@@ -499,6 +511,10 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
         )
         if abs(w_sum - 1.0) > 0.001:
             errors.append(f"module:{mod.module_id}: skillWeights sum {w_sum:.4f} != 1.0")
+        if mod.phase_id == "phase_6":
+            mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
+            if not mod_lessons:
+                errors.append(f"module:{mod.module_id}: missing bilingual Phase 6 LessonBlock")
         if mod.playable_in_release in {"v0.2.0", "v0.3.0"} or mod.phase_id == "phase_5":
             mod_lessons = catalog.lessons_by_module.get(mod.module_id, ())
             mod_exercises = catalog.exercises_by_module.get(mod.module_id, ())
@@ -532,14 +548,17 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
     p3_lesson_count = 0
     p4_lesson_count = 0
     p5_lesson_count = 0
+    p6_lesson_count = 0
     for lesson in catalog.lessons:
-        require_both_kings = lesson.phase_id in {"phase_3", "phase_4", "phase_5"}
+        require_both_kings = lesson.phase_id in {"phase_3", "phase_4", "phase_5", "phase_6"}
         if lesson.phase_id == "phase_3":
             p3_lesson_count += 1
         elif lesson.phase_id == "phase_4":
             p4_lesson_count += 1
         elif lesson.phase_id == "phase_5":
             p5_lesson_count += 1
+        elif lesson.phase_id == "phase_6":
+            p6_lesson_count += 1
         _check_bilingual_and_clean(
             f"lesson:{lesson.lesson_id}.title",
             lesson.title.en,
@@ -552,6 +571,10 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
             lesson.body_markdown.uk,
             errors,
         )
+        if lesson.phase_id == "phase_6" and not lesson.board_state.arrows:
+            errors.append(
+                f"lesson:{lesson.lesson_id}: Phase 6 lesson requires verified board arrows"
+            )
         try:
             mc = lesson.micro_check
             if mc is not None:
@@ -580,7 +603,7 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                         require_both_kings=require_both_kings,
                     )
             else:
-                if lesson.phase_id in {"phase_3", "phase_4", "phase_5"}:
+                if lesson.phase_id in {"phase_3", "phase_4", "phase_5", "phase_6"}:
                     errors.append(
                         f"lesson:{lesson.lesson_id}: {lesson.phase_id} lesson requires microCheck"
                     )
@@ -597,17 +620,21 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
         errors.append(f"Expected exactly 24 Phase 4 lessons, found {p4_lesson_count}")
     if p5_lesson_count != 24:
         errors.append(f"Expected exactly 24 Phase 5 lessons, found {p5_lesson_count}")
+    if p6_lesson_count != 54:
+        errors.append(f"Expected exactly 54 Phase 6 lessons, found {p6_lesson_count}")
 
     p1_count = 0
     p3_count = 0
     p4_count = 0
     p5_count = 0
+    p6_count_by_tier: dict[str, int] = {"Orange": 0, "Blue": 0, "Green": 0}
     p2_fens_by_module: dict[str, set[str]] = {}
     p3_fens_by_module: dict[str, set[str]] = {}
     p4_all_fens: dict[str, str] = {}
     p4_covered_imbalances: set[str] = set()
     p5_all_fens: dict[str, str] = {}
     p5_core_deck_indices: dict[int, WoodpeckerExerciseSpec] = {}
+    p6_all_fens: dict[str, str] = {}
     for ex in catalog.exercises:
         _check_bilingual_and_clean(
             f"exercise:{ex.exercise_id}.prompt",
@@ -923,6 +950,146 @@ def validate_catalog(catalog: CurriculumCatalog) -> list[str]:
                     )
             except ValueError as exc:
                 errors.append(f"exercise:{ex.exercise_id}: {exc}")
+        elif isinstance(ex, ExamExerciseSpec):
+            p6_count_by_tier[ex.color_tier] = p6_count_by_tier.get(ex.color_tier, 0) + 1
+            mod = catalog.modules_by_id[ex.module_id]
+            if ex.color_tier != mod.sub_tier:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: colorTier '{ex.color_tier}' does not match "
+                    f"module '{ex.module_id}' subTier '{mod.sub_tier}'"
+                )
+            low_r, high_r = _PHASE6_TIER_RATING_BOUNDS[ex.color_tier]
+            if not (low_r <= ex.rating_band <= high_r):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: Phase 6 {ex.color_tier} ratingBand "
+                    f"{ex.rating_band} outside {low_r}..{high_r}"
+                )
+            low_b, high_b = _PHASE6_TIER_BOOK_BOUNDS[ex.color_tier]
+            if not (low_b <= ex.book_number <= high_b):
+                errors.append(
+                    f"exercise:{ex.exercise_id}: Phase 6 {ex.color_tier} bookNumber "
+                    f"{ex.book_number} outside {low_b}..{high_b}"
+                )
+            prior_p6_id = p6_all_fens.get(ex.fen)
+            if prior_p6_id is not None:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: duplicate Phase 6 FEN already used by "
+                    f"'{prior_p6_id}'"
+                )
+            else:
+                p6_all_fens[ex.fen] = ex.exercise_id
+            try:
+                validate_standard_fen_and_uci_line(
+                    ex.fen,
+                    ex.solution_tree.uci_moves,
+                    alt_first_moves=ex.solution_tree.alt_winning_moves,
+                    expected_player_color=ex.player_color,
+                    require_both_kings=True,
+                )
+                for p_idx, pline in enumerate(ex.partial_credit_lines, start=1):
+                    _check_bilingual_and_clean(
+                        f"exercise:{ex.exercise_id}.partialCreditLines[{p_idx}].note",
+                        pline.note.en,
+                        pline.note.uk,
+                        errors,
+                    )
+                    validate_standard_fen_and_uci_line(
+                        ex.fen,
+                        pline.uci_moves,
+                        expected_player_color=ex.player_color,
+                        require_both_kings=True,
+                    )
+                    if pline.uci_moves == ex.solution_tree.uci_moves:
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: partialCreditLines[{p_idx}] "
+                            "duplicates main solutionTree.uciMoves"
+                        )
+                    if (
+                        len(pline.uci_moves) == 1
+                        and pline.uci_moves[0] in ex.solution_tree.alt_winning_moves
+                    ):
+                        errors.append(
+                            f"exercise:{ex.exercise_id}: partialCreditLines[{p_idx}] "
+                            "duplicates solutionTree.altWinningMoves"
+                        )
+            except ValueError as exc:
+                errors.append(f"exercise:{ex.exercise_id}: {exc}")
+
+    # Verify Phase 6 FEN disjointness from Phases 2-5
+    prior_phase_fens: set[str] = (
+        {fen for fset in p2_fens_by_module.values() for fen in fset}
+        | {fen for fset in p3_fens_by_module.values() for fen in fset}
+        | set(p4_all_fens.keys())
+        | set(p5_all_fens.keys())
+    )
+    for fen, ex_id in p6_all_fens.items():
+        if fen in prior_phase_fens:
+            errors.append(
+                f"exercise:{ex_id}: Phase 6 FEN overlaps with an earlier Phase 2-5 puzzle"
+            )
+
+    # Verify Phase 6 Orange & Blue (and Green when loaded) module exam contracts (#78)
+    for tier_name in ("Orange", "Blue"):
+        if p6_count_by_tier.get(tier_name, 0) != 252:
+            errors.append(
+                f"Phase 6 {tier_name} tier: expected exactly 252 exam items, "
+                f"found {p6_count_by_tier.get(tier_name, 0)}"
+            )
+    enforced_p6_tiers: set[str] = {"Orange", "Blue"}
+    if p6_count_by_tier.get("Green", 0) > 0:
+        enforced_p6_tiers.add("Green")
+        if p6_count_by_tier["Green"] != 252:
+            errors.append(
+                f"Phase 6 Green tier: expected exactly 252 exam items, "
+                f"found {p6_count_by_tier['Green']}"
+            )
+    for mod in catalog.modules_by_phase.get("phase_6", ()):
+        if mod.sub_tier not in enforced_p6_tiers:
+            continue
+        items = [
+            ex
+            for ex in catalog.exercises_by_module.get(mod.module_id, ())
+            if isinstance(ex, ExamExerciseSpec)
+        ]
+        mod_idx = int(mod.code.split(".")[-1])
+        is_synthesis = mod_idx in {6, 12, 18}
+        expected_n = 24 if is_synthesis else 12
+        expected_max_pts = 1 if is_synthesis else 2
+        if len(items) != expected_n:
+            errors.append(
+                f"module:{mod.module_id}: expected {expected_n} Phase 6 exam items, "
+                f"found {len(items)}"
+            )
+            continue
+        slots = [ex.exam_slot for ex in items]
+        if slots != list(range(1, expected_n + 1)):
+            errors.append(
+                f"module:{mod.module_id}: expected examSlots 1..{expected_n}, got {slots}"
+            )
+        for ex in items:
+            if ex.max_points != expected_max_pts:
+                errors.append(
+                    f"exercise:{ex.exercise_id}: expected maxPoints={expected_max_pts}, "
+                    f"got {ex.max_points}"
+                )
+            if is_synthesis:
+                if ex.partial_credit_lines:
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: 24-puzzle synthesis item must not "
+                        "include partialCreditLines"
+                    )
+                rem_id = ex.solution_tree.remedial_module_id
+                if rem_id is None or not rem_id.startswith("yu_6_"):
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: 24-puzzle synthesis item requires "
+                        "Phase 6 remedialModuleId"
+                    )
+            else:
+                if not ex.partial_credit_lines:
+                    errors.append(
+                        f"exercise:{ex.exercise_id}: 12-puzzle chapter exam requires at "
+                        "least one 1-pt partialCreditLines entry"
+                    )
 
     if p1_count != 24:
         errors.append(f"Expected exactly 24 Phase 1 exercises, found {p1_count}")

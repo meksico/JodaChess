@@ -6,9 +6,11 @@ import logging
 from pathlib import Path
 
 from jodachess.domain.catalog_schemas import (
+    ExamExerciseSpec,
     ExerciseMode,
     WoodpeckerBatch,
     WoodpeckerExerciseSpec,
+    YusupovColorTier,
 )
 from jodachess.domain.curriculum_catalog import (
     AchievementDefinition,
@@ -129,3 +131,15 @@ class StaticJsonCatalogAdapter:
     ) -> tuple[WoodpeckerExerciseSpec, ...]:
         """Return unseen Phase 5 transfer/checkpoint/conversion items (0 Firestore reads)."""
         return self._catalog.list_woodpecker_transfer_exercises(module_id=module_id)
+
+    def list_phase6_exams(
+        self,
+        *,
+        color_tier: YusupovColorTier | None = None,
+        book_number: int | None = None,
+    ) -> tuple[ExamExerciseSpec, ...]:
+        """Return ordered Phase 6 LESSON_EXAM items by color tier / book (0 Firestore reads)."""
+        return self._catalog.list_phase6_exams(
+            color_tier=color_tier,
+            book_number=book_number,
+        )

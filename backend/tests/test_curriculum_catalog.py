@@ -16,6 +16,7 @@ from jodachess.adapters.static_catalog import (
     StaticJsonCatalogAdapter,
 )
 from jodachess.domain.catalog_schemas import (
+    ExamExerciseSpec,
     ImbalanceExerciseSpec,
     Phase1ExerciseSpec,
     Phase2ExerciseSpec,
@@ -34,7 +35,14 @@ from jodachess.domain.curriculum_catalog import (
     load_curriculum_catalog_from_dir,
 )
 from jodachess.domain.exceptions import AdapterConfigurationError
-from jodachess.domain.progression_gate import draw_module_exercises
+from jodachess.domain.models import (
+    CurriculumExerciseAttempt,
+    CurriculumSessionCreateRequest,
+)
+from jodachess.domain.progression_gate import (
+    compute_session_metrics,
+    draw_module_exercises,
+)
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 SEED_SCRIPT_PATH: Path = REPO_ROOT / "scripts" / "seed_curriculum.py"
@@ -67,14 +75,17 @@ def test_committed_v1_catalog_passes_full_integrity_and_legality_validation() ->
     assert len(adapter.list_modules("phase_5")) == 24
     assert len(adapter.list_modules("phase_6")) == 54
     assert len(adapter.list_badges()) == 32
-    assert len(catalog.lessons) == 120
-    assert len(catalog.exercises) == 1557
+    assert len(catalog.lessons) == 174
+    assert len(catalog.exercises) == 2061
     assert "lessons_p3.json" in adapter.loaded_bundles()
     assert "exercises_p3.json" in adapter.loaded_bundles()
     assert "lessons_p4.json" in adapter.loaded_bundles()
     assert "exercises_p4.json" in adapter.loaded_bundles()
     assert "lessons_p5.json" in adapter.loaded_bundles()
     assert "exercises_p5.json" in adapter.loaded_bundles()
+    assert "lessons_p6.json" in adapter.loaded_bundles()
+    assert "exercises_p6_orange.json" in adapter.loaded_bundles()
+    assert "exercises_p6_blue.json" in adapter.loaded_bundles()
 
 
 def test_phase1_dual_rule_routing_and_phase2_diagnostic_invariants() -> None:
@@ -663,5 +674,226 @@ def test_phase5_woodpecker_catalog_700_deck_transfer_pools_cc0_csv_and_payload_b
     )
 
     # Cross-check seeded CSV output with Node chess.js
+    cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
+    assert cross_check_fn(seeded_dir) == []
+
+
+def test_phase6_yusupov_lessons_and_orange_blue_exam_catalog(
+    tmp_path: Path,
+) -> None:
+    """Verify Story #78: 54 Phase 6 lessons, 504 Orange/Blue exams, partial credit & CI."""
+    adapter = StaticJsonCatalogAdapter()
+    catalog = adapter.get_catalog()
+
+    # 1. All 54 Phase 6 modules have bilingual master-concept cards with verified microChecks
+    p6_modules = adapter.list_modules("phase_6")
+    assert len(p6_modules) == 54
+    p6_lessons = adapter.list_phase_lessons("phase_6")
+    assert len(p6_lessons) == 54
+    concept_cards = sum(1 for les in p6_lessons if les.content_type == "CONCEPT_CARD")
+    annotated_cards = sum(1 for les in p6_lessons if les.content_type == "ANNOTATED_GAME")
+    assert (concept_cards, annotated_cards) == (45, 9)
+    for mod in p6_modules:
+        mod_lessons = adapter.get_lessons(mod.module_id)
+        assert len(mod_lessons) == 1
+        assert mod_lessons[0].micro_check is not None
+        assert mod_lessons[0].board_state.arrows
+
+    # 2. Exact 252 Orange (Books 1-3) + 252 Blue (Books 4-6) = 504 globally distinct exams
+    orange_exams = adapter.list_phase6_exams(color_tier="Orange")
+    blue_exams = adapter.list_phase6_exams(color_tier="Blue")
+    all_p6_exams = adapter.list_phase6_exams()
+    assert len(orange_exams) == 252
+    assert len(blue_exams) == 252
+    assert len(all_p6_exams) == 504
+    assert len(adapter.list_phase6_exams(book_number=1)) == 84
+    assert len(adapter.list_phase6_exams(book_number=6)) == 84
+
+    p6_fens = {ex.fen for ex in all_p6_exams}
+    assert len(p6_fens) == 504
+    prior_fens = {
+        ex.fen
+        for ex in catalog.exercises
+        if ex.phase_id in {"phase_2", "phase_3", "phase_4", "phase_5"}
+    }
+    assert p6_fens.isdisjoint(prior_fens)
+
+    # 3. Verify 12-puzzle 2-pt partial-credit chapters & 24-puzzle 1-pt synthesis exams
+    for mod in p6_modules:
+        if mod.sub_tier not in {"Orange", "Blue"}:
+            continue
+        mod_exs = [
+            ex for ex in adapter.get_exercises(mod.module_id) if isinstance(ex, ExamExerciseSpec)
+        ]
+        mod_idx = int(mod.code.split(".")[-1])
+        if mod_idx in {6, 12, 18}:
+            assert len(mod_exs) == 24
+            assert [ex.exam_slot for ex in mod_exs] == list(range(1, 25))
+            for ex in mod_exs:
+                assert ex.max_points == 1
+                assert ex.solution_tree.max_points == 1
+                assert ex.partial_credit_lines == []
+                assert ex.solution_tree.remedial_module_id in catalog.modules_by_id
+        else:
+            assert len(mod_exs) == 12
+            assert [ex.exam_slot for ex in mod_exs] == list(range(1, 13))
+            for ex in mod_exs:
+                assert ex.max_points == 2
+                assert ex.solution_tree.max_points == 2
+                assert len(ex.partial_credit_lines) >= 1
+                assert ex.partial_credit_lines[0].awarded_points == 1
+
+    # 4. Live scoring integration: 2/2 main line, 1/2 partial credit, 0/2 miss + remedial link
+    yu_611 = catalog.modules_by_id["yu_6_1_1"]
+    yu_611_exs = [
+        ex for ex in adapter.get_exercises("yu_6_1_1") if isinstance(ex, ExamExerciseSpec)
+    ]
+    attempts_611: list[CurriculumExerciseAttempt] = []
+    for idx, ex in enumerate(yu_611_exs):
+        if idx < 8:
+            # 8 x 2 pts = 16 pts
+            attempts_611.append(
+                CurriculumExerciseAttempt(
+                    exercise_id=ex.exercise_id,
+                    solved=True,
+                    solve_time_ms=15_000,
+                    submitted_uci_moves=list(ex.solution_tree.uci_moves),
+                )
+            )
+        elif idx < 10:
+            # 2 x 1 pt partial credit = 2 pts (total 18/24 -> pass!)
+            attempts_611.append(
+                CurriculumExerciseAttempt(
+                    exercise_id=ex.exercise_id,
+                    solved=False,
+                    mistakes_count=1,
+                    solve_time_ms=18_000,
+                    submitted_uci_moves=list(ex.partial_credit_lines[0].uci_moves),
+                )
+            )
+        else:
+            # 2 x 0 pts
+            attempts_611.append(
+                CurriculumExerciseAttempt(
+                    exercise_id=ex.exercise_id,
+                    solved=False,
+                    mistakes_count=2,
+                    solve_time_ms=20_000,
+                    submitted_uci_moves=["a1a1"],
+                )
+            )
+    req_611 = CurriculumSessionCreateRequest(
+        session_id="sess-p6-catalog-partial",
+        module_id="yu_6_1_1",
+        duration_sec=1800,
+        attempts=attempts_611,
+    )
+    metrics_611 = compute_session_metrics(yu_611, req_611, catalog)
+    assert metrics_611.exam_points_earned == 18
+    assert metrics_611.exam_points_max == 24
+    assert metrics_611.score_100 == 75
+
+    yu_616 = catalog.modules_by_id["yu_6_1_6"]
+    yu_616_exs = [
+        ex for ex in adapter.get_exercises("yu_6_1_6") if isinstance(ex, ExamExerciseSpec)
+    ]
+    attempts_616 = [
+        CurriculumExerciseAttempt(
+            exercise_id=ex.exercise_id,
+            solved=(idx > 0),
+            mistakes_count=(0 if idx > 0 else 1),
+            solve_time_ms=15_000,
+            submitted_uci_moves=(
+                list(ex.solution_tree.uci_moves) if idx > 0 else ["a1a1"]
+            ),
+        )
+        for idx, ex in enumerate(yu_616_exs)
+    ]
+    metrics_616 = compute_session_metrics(
+        yu_616,
+        CurriculumSessionCreateRequest(
+            session_id="sess-p6-synth-remedial",
+            module_id="yu_6_1_6",
+            duration_sec=3600,
+            attempts=attempts_616,
+        ),
+        catalog,
+    )
+    assert metrics_616.exam_points_earned == 23
+    assert yu_616_exs[0].solution_tree.remedial_module_id in metrics_616.remedial_module_ids
+
+    # 5. Compressed payload budgets remain lean (< 400 KB total)
+    p6_les_gz = len(
+        gzip.compress((DEFAULT_STATIC_CATALOG_DIR / "lessons_p6.json").read_bytes(), 9)
+    )
+    p6_or_gz = len(
+        gzip.compress(
+            (DEFAULT_STATIC_CATALOG_DIR / "exercises_p6_orange.json").read_bytes(), 9
+        )
+    )
+    p6_bl_gz = len(
+        gzip.compress(
+            (DEFAULT_STATIC_CATALOG_DIR / "exercises_p6_blue.json").read_bytes(), 9
+        )
+    )
+    assert p6_les_gz < 40 * 1024
+    assert p6_or_gz < 30 * 1024
+    assert p6_bl_gz < 30 * 1024
+
+    # 6. ETag reacts to edits in lessons_p6.json & exercises_p6_orange.json
+    copy_dir = tmp_path / "p6_etag"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, copy_dir)
+    baseline = load_curriculum_catalog_from_dir(copy_dir)
+    assert baseline.etag == catalog.etag
+
+    p6_les_path = copy_dir / "lessons_p6.json"
+    p6_les_raw = json.loads(p6_les_path.read_text(encoding="utf-8"))
+    p6_les_raw["lessons"][0]["title"]["en"] = "Build Up 1: Candidate Moves (Updated)"
+    p6_les_path.write_text(json.dumps(p6_les_raw), encoding="utf-8")
+    assert load_curriculum_catalog_from_dir(copy_dir).etag != baseline.etag
+
+    # 7. Validator rejects duplicate Phase 6 FEN, copyright leaks & illegal partial-credit UCI
+    bad_dir = tmp_path / "p6_bad"
+    shutil.copytree(DEFAULT_STATIC_CATALOG_DIR, bad_dir)
+    p6_or_path = bad_dir / "exercises_p6_orange.json"
+    p6_or_raw = json.loads(p6_or_path.read_text(encoding="utf-8"))
+    p6_or_raw["exercises"][1]["fen"] = p6_or_raw["exercises"][0]["fen"]
+    p6_or_raw["exercises"][1]["playerColor"] = p6_or_raw["exercises"][0]["playerColor"]
+    p6_or_raw["exercises"][2]["partialCreditLines"][0]["uciMoves"] = ["a1h8"]
+    p6_or_raw["exercises"][3]["prompt"]["en"] = "Quality Chess ISBN 978-1906552"
+    p6_or_path.write_text(json.dumps(p6_or_raw), encoding="utf-8")
+    _, bad_errors = validate_catalog_directory(bad_dir)
+    assert any("duplicate Phase 6 FEN" in err for err in bad_errors)
+    assert any("publisher copyright leak" in err for err in bad_errors)
+    assert any(p6_or_raw["exercises"][2]["exerciseId"] in err for err in bad_errors)
+
+    # 8. CC0 Lichess CSV ingestion populates Phase 6 Orange & Blue slots & passes chess.js
+    seed_mod = _load_seed_module()
+    p6_csv = tmp_path / "lichess_p6_sample.csv"
+    p6_csv.write_text(
+        "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl\n"
+        "P6OR0001,6k1/5ppp/p7/8/8/7P/3R1PP1/4R1K1 b - - 0 28,"
+        "a6a5 e1e8,1560,45,96,1200,backRankMate short,https://lichess.org/p6or\n"
+        "P6BL0001,2r3k1/5ppp/p7/8/8/7P/3R1PP1/3R2K1 b - - 0 28,"
+        "a6a5 d2d8 c8d8 d1d8,1860,45,95,900,deflection backRankMate,https://lichess.org/p6bl\n",
+        encoding="utf-8",
+    )
+    seeded_dir = tmp_path / "seeded_p6_v1"
+    write_fn = getattr(seed_mod, "write_catalog_bundles")
+    seeded = write_fn(seeded_dir, lichess_csv=p6_csv)
+    assert any(
+        isinstance(ex, ExamExerciseSpec)
+        and ex.source == "lichess_cc0"
+        and ex.source_puzzle_id == "P6OR0001"
+        and ex.color_tier == "Orange"
+        for ex in seeded.exercises
+    )
+    assert any(
+        isinstance(ex, ExamExerciseSpec)
+        and ex.source == "lichess_cc0"
+        and ex.source_puzzle_id == "P6BL0001"
+        and ex.color_tier == "Blue"
+        for ex in seeded.exercises
+    )
     cross_check_fn = getattr(seed_mod, "cross_check_with_chessjs")
     assert cross_check_fn(seeded_dir) == []

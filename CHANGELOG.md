@@ -2,6 +2,14 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.5] - 2026-12-08
+
+### Added
+- Authored all `54` original bilingual (`EN`/`UK`) Phase 6 Soviet/Yusupov master-concept lesson cards (`scripts/phase6_lessons_data.py` → `backend/src/jodachess/catalog/v1/lessons_p6.json`, `31.1 KB` gzip, `45` `CONCEPT_CARD` chapter cards + `9` `ANNOTATED_GAME` Book/Tier synthesis cards) with verified standard 8×8 FENs, square highlights, green arrows, and 1-move interactive `microCheck` drills across Books 1–9 (`YU-6.1.1..6.3.18`) (`#78`, `REQ-YUS-002`, `REQ-NFR-004`).
+- Built deterministic verified exam generator and optional CC0 Lichess CSV ingestor (`scripts/phase6_exercises_data.py` → `backend/src/jodachess/catalog/v1/exercises_p6_orange.json` & `exercises_p6_blue.json`, `11.3 KB` gzip each, `504` globally distinct FENs with zero overlap against Phases 2–5) covering all `36` Orange (`1500–1700`, Books 1–3) and Blue (`1800–1950`, Books 4–6) modules: `30 × 12`-puzzle `2`-pt chapter exams with FIDE-verified `1`-pt `partialCreditLines` secondary UCI moves and `6 × 24`-puzzle `1`-pt synthesis/tier-final exams with targeted Phase 6 `remedialModuleId` mappings (`#78`, `REQ-YUS-002`, `REQ-NFR-002`, `REQ-NFR-004`).
+- Extended `backend/src/jodachess/domain/curriculum_catalog.py` and `adapters/static_catalog.py` with `list_phase6_exams(color_tier, book_number)`, canonical `examSlot` ordering per module, and `colorTier == subTier` referential enforcement; extended `domain/catalog_validator.py` and `scripts/seed_curriculum.py` (including Node `chess.js` cross-verification of all Phase 6 lessons, main lines, and `partialCreditLines`, plus publisher copyright leak guards) (`#78`, `REQ-YUS-002`, `REQ-NFR-004`).
+- Expanded `backend/tests/test_curriculum_catalog.py` and `backend/tests/test_container_and_deploy.py` to verify all `174` lessons, `2,061` exercises (`342.0 KB` total gzip across `15` static bundles), live `2/2` / `1/2` / `0/2` `progression_gate` partial-credit grading, synthesis remedial linking, negative validator checks, CC0 CSV ingestion, and Node `chess.js` parity (`109/109` pytest, `scripts/quality_check.py`) (`#78`, `REQ-YUS-002`).
+
 ## [0.4.4] - 2026-12-08
 
 ### Added
