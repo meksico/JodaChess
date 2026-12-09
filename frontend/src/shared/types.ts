@@ -799,6 +799,35 @@ export type WoodpeckerPuzzleExerciseSpec = Phase5ExerciseSpec & {
   solutionTree: PuzzleSolutionTree;
 };
 
+export type YusupovColorTier = 'Orange' | 'Blue' | 'Green';
+
+export interface ExamPartialCreditLine {
+  uciMoves: string[];
+  awardedPoints: number;
+  note: LocalizedText;
+}
+
+export interface ExamExerciseSpec {
+  exerciseId: string;
+  moduleId: string;
+  phaseId: 'phase_6';
+  mode: 'LESSON_EXAM';
+  source: 'lichess_cc0' | 'jodachess_original';
+  sourcePuzzleId?: string | null;
+  colorTier: YusupovColorTier;
+  bookNumber: number;
+  examSlot: number;
+  fen: string;
+  playerColor: 'w' | 'b';
+  themeTags: string[];
+  ratingBand: number;
+  maxPoints: 1 | 2;
+  prompt: LocalizedText;
+  timeLimitSec?: number | null;
+  solutionTree: PuzzleSolutionTree;
+  partialCreditLines: ExamPartialCreditLine[];
+}
+
 export type ImbalanceExerciseSpec = Phase4ExerciseSpec & {
   mode: 'IMBALANCE_TAGGER';
   imbalanceConfig: ImbalanceTaggerConfig;
@@ -830,7 +859,20 @@ export type CurriculumExerciseItem =
   | Phase2ExerciseSpec
   | Phase3ExerciseSpec
   | Phase4ExerciseSpec
-  | Phase5ExerciseSpec;
+  | Phase5ExerciseSpec
+  | ExamExerciseSpec;
+
+export function isExamExercise(
+  exercise: CurriculumExerciseItem,
+): exercise is ExamExerciseSpec {
+  return (
+    exercise.phaseId === 'phase_6' &&
+    exercise.mode === 'LESSON_EXAM' &&
+    'solutionTree' in exercise &&
+    exercise.solutionTree !== null &&
+    exercise.solutionTree !== undefined
+  );
+}
 
 export function isWoodpeckerExercise(
   exercise: CurriculumExerciseItem,
@@ -928,6 +970,7 @@ export interface CurriculumExerciseAttempt {
   flaggedForVault?: boolean;
   pointsEarned?: number | null;
   maxPoints?: number | null;
+  submittedUciMoves?: string[] | null;
   movesPlayed?: number | null;
   parMoves?: number | null;
 }
@@ -1028,6 +1071,52 @@ export interface WoodpeckerCyclesListResponse {
   singleDaySprintVerified: boolean;
 }
 
+export type ExamSessionStatus = 'in_progress' | 'submitted' | 'expired';
+
+export interface ExamSessionAnswer {
+  uciMoves: string[];
+  partialPoints: number;
+  timeSpentSec: number;
+  submittedAt: string;
+}
+
+export interface UserExamSession {
+  id: string;
+  uid: string;
+  moduleId: string;
+  phaseId: 'phase_6';
+  status: ExamSessionStatus;
+  totalLimitSec: number;
+  remainingSec: number;
+  answersByExerciseId: Record<string, ExamSessionAnswer>;
+  startedAt: string;
+  updatedAt: string;
+}
+
+export interface ExamSessionUpsertRequest {
+  remainingSec: number;
+  answersByExerciseId: Record<string, ExamSessionAnswer>;
+  status?: ExamSessionStatus;
+  resetSession?: boolean;
+}
+
+export interface ExamSessionResponse {
+  moduleId: string;
+  phaseId: 'phase_6';
+  exists: boolean;
+  totalLimitSec: number;
+  cooldownActive: boolean;
+  cooldownUntil?: string | null;
+  cooldownRemainingSec: number;
+  resetBlockModuleIds: string[];
+  session: UserExamSession | null;
+}
+
+export interface ExamSessionDeleteResponse {
+  moduleId: string;
+  deleted: boolean;
+}
+
 export interface CurriculumSessionResponse {
   sessionId: string;
   moduleId: string;
@@ -1036,9 +1125,13 @@ export interface CurriculumSessionResponse {
   score100: number;
   stars: number;
   accuracyPct: number;
+  examPointsEarned?: number | null;
+  examPointsMax?: number | null;
   passedGate: boolean;
   gateReason: string;
   progress: UserModuleProgress;
+  cooldownUntil?: string | null;
+  resetModuleIds?: string[];
   unlockedModuleIds: string[];
   unlockedPhaseIds: string[];
   mistakeVaultUpdated: UserExerciseState[];

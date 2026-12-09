@@ -8,6 +8,9 @@ import type {
   CurriculumPhasesResponse,
   CurriculumSessionCreateRequest,
   CurriculumSessionResponse,
+  ExamSessionDeleteResponse,
+  ExamSessionResponse,
+  ExamSessionUpsertRequest,
   FeedbackPulseRequest,
   FeedbackPulseResponse,
   FeedbackReactionRequest,
@@ -62,6 +65,30 @@ export class CurriculumGateLockedError extends Error {
   }
 }
 
+export interface ExamCooldownDetails {
+  moduleId?: string;
+  moduleCode?: string;
+  cooldownUntil?: string | null;
+  cooldownRemainingSec?: number;
+  cooldownRemainingDays?: number;
+  resetBlockModuleIds?: string[];
+}
+
+export class ExamCooldownActiveError extends Error {
+  readonly status = 403;
+  readonly code = 'EXAM_COOLDOWN_ACTIVE';
+  readonly details: ExamCooldownDetails;
+
+  constructor(
+    message = 'This Mastery Exam is currently in cooldown.',
+    details: ExamCooldownDetails = {},
+  ) {
+    super(message);
+    this.name = 'ExamCooldownActiveError';
+    this.details = details;
+  }
+}
+
 export interface ApiPort {
   getMe(): Promise<UserSession>;
   patchMe(payload: UserProfilePatchRequest): Promise<UserSession>;
@@ -90,4 +117,10 @@ export interface ApiPort {
     cycleNumber: number,
     payload: WoodpeckerBatchCreateRequest,
   ): Promise<WoodpeckerBatchResponse>;
+  getExamSession?(moduleId: string): Promise<ExamSessionResponse>;
+  putExamSession?(
+    moduleId: string,
+    payload: ExamSessionUpsertRequest,
+  ): Promise<ExamSessionResponse>;
+  deleteExamSession?(moduleId: string): Promise<ExamSessionDeleteResponse>;
 }

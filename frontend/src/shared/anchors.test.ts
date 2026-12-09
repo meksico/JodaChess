@@ -61,6 +61,10 @@ describe('ANCHORS registry (RULE-BEM-ID)', () => {
     expect(ANCHORS.learnArenaWoodpecker).toBe('learn-arena__woodpecker');
     expect(ANCHORS.learnArenaWoodpeckerStatus).toBe('learn-arena__woodpecker-status');
     expect(ANCHORS.learnArenaWoodpeckerBatchBar).toBe('learn-arena__woodpecker-batch-bar');
+    expect(ANCHORS.learnArenaExam).toBe('learn-arena__exam');
+    expect(ANCHORS.learnArenaExamNav).toBe('learn-arena__exam-nav');
+    expect(ANCHORS.learnArenaExamBreakdown).toBe('learn-arena__exam-breakdown');
+    expect(ANCHORS.examCooldownBanner).toBe('exam-cooldown-banner');
     expect(ANCHORS.learnArenaPuzzle).toBe('learn-arena__puzzle');
     expect(ANCHORS.learnArenaPuzzleStatus).toBe('learn-arena__puzzle-status');
     expect(ANCHORS.learnArenaTimer).toBe('learn-arena__timer');

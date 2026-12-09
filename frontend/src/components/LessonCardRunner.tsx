@@ -4,6 +4,16 @@ import type { ArrowHint, SquareCoord } from '../domain/chessTypes';
 import { requiresHybridEndgameRunner } from '../domain/endgameJudge';
 import { requiresImbalanceTaggerRunner } from '../domain/imbalanceTagger';
 import {
+  collectModuleRemedialLinks,
+  computeCooldownRemainingSecFromIso,
+  formatCooldownCountdown,
+  formatModuleCodeFromId,
+  getYusupovBookInfo,
+  requiresLessonExamArena,
+  YUSUPOV_ANNOTATED_GAMES_REQUIRED,
+  YUSUPOV_GRAND_GRAD_MODULE_ID,
+} from '../domain/lessonExam';
+import {
   requiresWoodpeckerArena,
   WOODPECKER_RAPID_AUDIT_MODULE_ID,
   WOODPECKER_RAPID_AUDIT_TARGET_GAMES,
@@ -26,6 +36,7 @@ import type { CopyDictionary } from '../shared/i18n';
 import { isReleasePlayable } from '../shared/releases';
 import type { LearnTab, PhaseId, WoodpeckerCycleNumber } from '../shared/routes';
 import {
+  isExamExercise,
   isPuzzleExercise,
   isSandboxExercise,
   isWoodpeckerExercise,
@@ -42,6 +53,7 @@ import { BoardArrowsOverlay } from './BoardArrowsOverlay';
 import { FatigueBanner } from './FatigueBanner';
 import { HybridPracticeRunner } from './HybridPracticeRunner';
 import { ImbalanceTaggerArena } from './ImbalanceTaggerArena';
+import { LessonExamArena } from './LessonExamArena';
 import { MiniGameArena } from './MiniGameArena';
 import { PuzzleArena } from './PuzzleArena';
 import { WoodpeckerArena } from './WoodpeckerArena';
@@ -338,21 +350,37 @@ export function LessonCardRunner({
     onNotify(t.toasts.lessonBoardReset, 'info');
   };
 
+  const useLessonExamRunner = useMemo(
+    () =>
+      tab === 'practice' &&
+      detail !== null &&
+      requiresLessonExamArena(detail.module, detail.exercises),
+    [detail, tab],
+  );
+
+  const examExercises = useMemo(
+    () =>
+      detail !== null ? detail.exercises.filter(isExamExercise) : [],
+    [detail],
+  );
+
   const useImbalanceRunner = useMemo(
     () =>
       tab === 'practice' &&
       detail !== null &&
+      !useLessonExamRunner &&
       requiresImbalanceTaggerRunner(detail.exercises),
-    [detail, tab],
+    [detail, tab, useLessonExamRunner],
   );
 
   const useWoodpeckerRunner = useMemo(
     () =>
       tab === 'practice' &&
       detail !== null &&
+      !useLessonExamRunner &&
       !useImbalanceRunner &&
       requiresWoodpeckerArena(detail.module, detail.exercises),
-    [detail, tab, useImbalanceRunner],
+    [detail, tab, useImbalanceRunner, useLessonExamRunner],
   );
 
   const woodpeckerExercises = useMemo(
@@ -411,6 +439,32 @@ export function LessonCardRunner({
   const handleProgressUpdated = (nextProgress: UserModuleProgress) => {
     setDetail((prev) => (prev ? { ...prev, progress: nextProgress } : prev));
   };
+
+  if (useLessonExamRunner && examExercises.length > 0) {
+    return (
+      <LessonExamArena
+        t={t}
+        lang={lang}
+        phase={phase}
+        module={mod}
+        progress={progress}
+        exercises={examExercises}
+        visualAids={visualAids}
+        api={api}
+        gamificationSummary={gamificationSummary}
+        onChangeTab={onChangeTab}
+        onToggleLang={onToggleLang}
+        onBackToRoadmap={onBackToRoadmap}
+        onBackToBoard={onBackToBoard}
+        onOpenModule={onOpenModule}
+        onOpenSettings={onOpenSettings}
+        onProgressUpdated={handleProgressUpdated}
+        onBadgesUnlocked={onBadgesUnlocked}
+        onRefreshGamification={onRefreshGamification}
+        onNotify={onNotify}
+      />
+    );
+  }
 
   if (useImbalanceRunner) {
     return (
@@ -925,6 +979,75 @@ export function LessonCardRunner({
                       </button>
                     )}
                   </section>
+                )}
+
+                {mod.phaseId === 'phase_6' &&
+                  progress.status === 'cooldown' &&
+                  computeCooldownRemainingSecFromIso(progress.cooldownUntil) > 0 && (
+                    <section
+                      id={ANCHORS.examCooldownBanner}
+                      aria-label={t.exam.cooldownBannerAria}
+                      className="flex flex-col gap-1.5 rounded-xl border border-amber-400/70 bg-amber-500/15 p-2.5 text-[11px]"
+                    >
+                      <div className="font-extrabold text-amber-100">
+                        ⏳{' '}
+                        {t.exam.lessonCooldownTitle(
+                          formatCooldownCountdown(
+                            computeCooldownRemainingSecFromIso(progress.cooldownUntil),
+                            lang,
+                          ),
+                        )}
+                      </div>
+                      <p className="text-[10px] text-amber-100/90">{t.exam.lessonCooldownDesc}</p>
+                      {onOpenModule && (
+                        <div className="flex flex-wrap items-center gap-1">
+                          {collectModuleRemedialLinks(examExercises, mod)
+                            .slice(0, 5)
+                            .map((remId) => (
+                              <button
+                                key={remId}
+                                type="button"
+                                onClick={() => onOpenModule(remId, 'lesson')}
+                                className="min-h-[24px] rounded border border-sky-400/60 bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-100 hover:bg-sky-500/30"
+                              >
+                                {t.exam.breakdownRemedialBtn(formatModuleCodeFromId(remId))}
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                {mod.moduleId === YUSUPOV_GRAND_GRAD_MODULE_ID && (
+                  <section
+                    data-testid="yu6318-grand-grad-card"
+                    aria-label={t.exam.lessonGrandGradTitle}
+                    className="flex flex-col gap-1 rounded-xl border border-emerald-400/60 bg-emerald-500/10 p-2.5 text-[11px]"
+                  >
+                    <div className="font-extrabold text-emerald-100">
+                      🎓 {t.exam.lessonGrandGradTitle}
+                    </div>
+                    <p className="text-[10px] font-semibold text-slate-200">
+                      {t.exam.lessonGrandGradDesc(
+                        gamificationSummary?.streak.validSelfReviewsCount ?? 0,
+                        YUSUPOV_ANNOTATED_GAMES_REQUIRED,
+                      )}
+                    </p>
+                  </section>
+                )}
+
+                {mod.phaseId === 'phase_6' && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 font-extrabold text-slate-200">
+                      {t.exam.bookTierBadge(
+                        getYusupovBookInfo(mod).bookNumber,
+                        t.exam.colorTierLabels[getYusupovBookInfo(mod).colorTier],
+                      )}
+                    </span>
+                    <span className="rounded border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 font-bold text-rose-200">
+                      {t.exam.zeroHintsBadge}
+                    </span>
+                  </div>
                 )}
 
                 {activeLesson.microCheck && (

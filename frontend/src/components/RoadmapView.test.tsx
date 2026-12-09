@@ -315,4 +315,154 @@ describe('RoadmapView (#38, #50)', () => {
       .filter((btn) => (btn as HTMLButtonElement).disabled);
     expect(disabledBtns.length).toBe(1);
   });
+
+  it('renders Phase 6 Orange / Blue / Green Color-Tier grouping, filter pills, cooldown chip, and ACH-PH-08 Graduation indicator (#81)', async () => {
+    const user = userEvent.setup();
+    const futureCooldown = new Date(Date.now() + 21 * 86400 * 1000).toISOString();
+    const phase6Sample: CurriculumPhasesResponse = {
+      ...SAMPLE_PHASES,
+      activeReleases: ['v0.2.0', 'v0.3.0', 'v0.4.0'],
+      phases: SAMPLE_PHASES.phases.map((item) =>
+        item.phase.phaseId !== 'phase_6'
+          ? item
+          : {
+              ...item,
+              unlocked: true,
+              totalModules: 3,
+              playableModules: 3,
+              masteredModules: 1,
+              earnedStars: 3,
+              maxStars: 9,
+              modules: [
+                {
+                  module: {
+                    moduleId: 'yu_6_1_1',
+                    code: 'YU-6.1.1',
+                    phaseId: 'phase_6',
+                    tierCode: '6.1',
+                    order: 1,
+                    title: { en: 'Mating Motifs', uk: 'Матові мотиви' },
+                    objective: { en: 'Score >=17/24.', uk: 'Наберіть >=17/24.' },
+                    subTier: 'Orange',
+                    playableInRelease: 'v0.4.0',
+                    primaryMode: 'LESSON_EXAM',
+                    isDiagnosticMix: true,
+                    hintsEnabled: false,
+                    sessionDrawCount: 12,
+                    poolSize: 12,
+                    skillWeights: { material: 0.2, tactics: 0.3, calculation: 0.2, kingSafety: 0.15, tempo: 0.15 },
+                    exitGate: { ruleType: 'exam_points', minExamPoints: 17, starRubric: { oneStarMin: 54, twoStarMin: 71, threeStarMin: 88 } },
+                  },
+                  progress: {
+                    uid: 'u',
+                    moduleId: 'yu_6_1_1',
+                    phaseId: 'phase_6',
+                    status: 'mastered',
+                    bestScore100: 92,
+                    stars: 3,
+                    currentStreak: 1,
+                    bestStreak: 1,
+                    attemptsCount: 1,
+                    updatedAt: '',
+                  },
+                },
+                {
+                  module: {
+                    moduleId: 'yu_6_2_6',
+                    code: 'YU-6.2.6',
+                    phaseId: 'phase_6',
+                    tierCode: '6.2',
+                    order: 24,
+                    title: { en: 'Book 4 Synthesis', uk: 'Синтез Книги 4' },
+                    objective: { en: 'Score >=17/24.', uk: 'Наберіть >=17/24.' },
+                    subTier: 'Blue',
+                    playableInRelease: 'v0.4.0',
+                    primaryMode: 'LESSON_EXAM',
+                    isDiagnosticMix: true,
+                    hintsEnabled: false,
+                    sessionDrawCount: 24,
+                    poolSize: 24,
+                    skillWeights: { material: 0.2, tactics: 0.3, calculation: 0.2, kingSafety: 0.15, tempo: 0.15 },
+                    exitGate: { ruleType: 'exam_points', minExamPoints: 17, starRubric: { oneStarMin: 54, twoStarMin: 71, threeStarMin: 88 } },
+                  },
+                  progress: {
+                    uid: 'u',
+                    moduleId: 'yu_6_2_6',
+                    phaseId: 'phase_6',
+                    status: 'cooldown',
+                    cooldownUntil: futureCooldown,
+                    bestScore100: 63,
+                    stars: 1,
+                    currentStreak: 0,
+                    bestStreak: 0,
+                    attemptsCount: 1,
+                    updatedAt: '',
+                  },
+                },
+                {
+                  module: {
+                    moduleId: 'yu_6_3_18',
+                    code: 'YU-6.3.18',
+                    phaseId: 'phase_6',
+                    tierCode: '6.3',
+                    order: 54,
+                    title: { en: 'Grand Graduation Exam', uk: 'Великий випускний іспит' },
+                    objective: { en: 'Score >=18/24.', uk: 'Наберіть >=18/24.' },
+                    subTier: 'Green',
+                    playableInRelease: 'v0.4.0',
+                    primaryMode: 'LESSON_EXAM',
+                    isDiagnosticMix: true,
+                    hintsEnabled: false,
+                    sessionDrawCount: 24,
+                    poolSize: 24,
+                    skillWeights: { material: 0.2, tactics: 0.3, calculation: 0.2, kingSafety: 0.15, tempo: 0.15 },
+                    exitGate: { ruleType: 'exam_points', minExamPoints: 18, starRubric: { oneStarMin: 58, twoStarMin: 75, threeStarMin: 88 } },
+                  },
+                  progress: {
+                    uid: 'u',
+                    moduleId: 'yu_6_3_18',
+                    phaseId: 'phase_6',
+                    status: 'unlocked',
+                    bestScore100: 0,
+                    stars: 0,
+                    currentStreak: 0,
+                    bestStreak: 0,
+                    attemptsCount: 0,
+                    updatedAt: '',
+                  },
+                },
+              ],
+            },
+      ),
+    };
+    const api = createMockApi({ getCurriculumPhases: vi.fn(async () => phase6Sample) });
+
+    render(
+      <RoadmapView
+        t={COPY.en}
+        lang="en"
+        selectedPhase="phase_6"
+        api={api}
+        activeReleases={['v0.2.0', 'v0.3.0', 'v0.4.0']}
+        onSelectPhase={vi.fn()}
+        onOpenModule={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToBoard={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('phase6-graduation-indicator')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('phase6-color-tier-strip')).toBeInTheDocument();
+    expect(document.querySelector('[data-color-tier-group="Orange"]')).not.toBeNull();
+    expect(document.querySelector('[data-color-tier-group="Blue"]')).not.toBeNull();
+    expect(document.querySelector('[data-color-tier-group="Green"]')).not.toBeNull();
+    expect(screen.getByText(/Cooldown 20d|Cooldown 21d/i)).toBeInTheDocument();
+
+    // Filter to Green Tier -> hides Orange & Blue groups cleanly
+    await user.click(screen.getByRole('button', { name: /^Green \(0\/1\)$/i }));
+    expect(document.querySelector('[data-color-tier-group="Orange"]')).toBeNull();
+    expect(document.querySelector('[data-color-tier-group="Green"]')).not.toBeNull();
+  });
 });

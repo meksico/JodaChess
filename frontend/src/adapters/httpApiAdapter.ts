@@ -3,7 +3,9 @@ import {
   AuthForbiddenError,
   AuthUnauthorizedError,
   CurriculumGateLockedError,
+  ExamCooldownActiveError,
   type ApiPort,
+  type ExamCooldownDetails,
 } from '../ports/apiPort';
 import type { AuthPort } from '../ports/authPort';
 import { defaultAuthAdapter } from './firebaseAuthAdapter';
@@ -11,6 +13,10 @@ import {
   buildDemoGamificationSummary,
   DEFAULT_USER_SETTINGS,
 } from '../domain/gamification';
+import {
+  buildOfflineExamSessionResponse,
+  upsertOfflineExamSession,
+} from '../domain/lessonExam';
 import {
   applyOfflineWoodpeckerBatch,
   buildOfflineWoodpeckerList,
@@ -28,6 +34,9 @@ import type {
   CurriculumPhaseSummary,
   CurriculumSessionCreateRequest,
   CurriculumSessionResponse,
+  ExamSessionDeleteResponse,
+  ExamSessionResponse,
+  ExamSessionUpsertRequest,
   FeedbackEventItem,
   FeedbackPulseRequest,
   FeedbackPulseResponse,
@@ -47,6 +56,7 @@ import type {
   PulseDistribution,
   PulseRating,
   ReactionCounts,
+  UserExamSession,
   UserProfilePatchRequest,
   UserSession,
   UserSettings,
@@ -304,6 +314,7 @@ export class HttpApiAdapter implements ApiPort {
   private readonly auth?: AuthPort;
   private readonly localGames = new Map<string, GameSummary>();
   private readonly localWoodpeckerCycles = new Map<number, WoodpeckerCycleRecord>();
+  private readonly localExamSessions = new Map<string, UserExamSession>();
   private localSettings: UserSettings = { ...DEFAULT_USER_SETTINGS };
   private localSettingsConfigured = false;
 
@@ -858,13 +869,24 @@ export class HttpApiAdapter implements ApiPort {
     }
     if (response.status === 403) {
       let detail = 'This curriculum module is locked until prior gates are cleared.';
+      let code: string | undefined;
+      let details: ExamCooldownDetails | undefined;
       try {
-        const body = (await response.json()) as { detail?: string };
+        const body = (await response.json()) as {
+          detail?: string;
+          code?: string;
+          details?: ExamCooldownDetails;
+        };
         if (body.detail) {
           detail = body.detail;
         }
+        code = body.code;
+        details = body.details;
       } catch {
         // Keep default detail
+      }
+      if (code === 'EXAM_COOLDOWN_ACTIVE') {
+        throw new ExamCooldownActiveError(detail, details ?? {});
       }
       throw new CurriculumGateLockedError(detail);
     }
@@ -921,6 +943,121 @@ export class HttpApiAdapter implements ApiPort {
       throw new Error(detail);
     }
     return (await response.json()) as WoodpeckerBatchResponse;
+  }
+
+  async getExamSession(moduleId: string): Promise<ExamSessionResponse> {
+    let response: Response;
+    try {
+      response = await this.authorizedFetch(
+        `/api/curriculum/exams/${encodeURIComponent(moduleId)}/session`,
+      );
+    } catch {
+      return buildOfflineExamSessionResponse(moduleId, this.localExamSessions);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (response.status === 403) {
+      let detail = 'This curriculum module is locked until prior gates are cleared.';
+      try {
+        const body = (await response.json()) as { detail?: string };
+        if (body.detail) {
+          detail = body.detail;
+        }
+      } catch {
+        // Keep default detail
+      }
+      throw new CurriculumGateLockedError(detail);
+    }
+    if (!response.ok) {
+      throw new Error(`Exam session fetch failed (${response.status})`);
+    }
+    return (await response.json()) as ExamSessionResponse;
+  }
+
+  async putExamSession(
+    moduleId: string,
+    payload: ExamSessionUpsertRequest,
+  ): Promise<ExamSessionResponse> {
+    let response: Response;
+    try {
+      response = await this.authorizedFetch(
+        `/api/curriculum/exams/${encodeURIComponent(moduleId)}/session`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        },
+      );
+    } catch {
+      return upsertOfflineExamSession(moduleId, payload, this.localExamSessions);
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (response.status === 403) {
+      let detail = 'This curriculum module is locked until prior gates are cleared.';
+      let code: string | undefined;
+      let details: ExamCooldownDetails | undefined;
+      try {
+        const body = (await response.json()) as {
+          detail?: string;
+          code?: string;
+          details?: ExamCooldownDetails;
+        };
+        if (body.detail) {
+          detail = body.detail;
+        }
+        code = body.code;
+        details = body.details;
+      } catch {
+        // Keep default detail
+      }
+      if (code === 'EXAM_COOLDOWN_ACTIVE') {
+        throw new ExamCooldownActiveError(detail, details ?? {});
+      }
+      throw new CurriculumGateLockedError(detail);
+    }
+    if (!response.ok) {
+      throw new Error(`Exam session checkpoint failed (${response.status})`);
+    }
+    return (await response.json()) as ExamSessionResponse;
+  }
+
+  async deleteExamSession(moduleId: string): Promise<ExamSessionDeleteResponse> {
+    let response: Response;
+    try {
+      response = await this.authorizedFetch(
+        `/api/curriculum/exams/${encodeURIComponent(moduleId)}/session`,
+        {
+          method: 'DELETE',
+        },
+      );
+    } catch {
+      const deleted = this.localExamSessions.delete(moduleId);
+      return { moduleId, deleted };
+    }
+
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (response.status === 403) {
+      let detail = 'This curriculum module is locked until prior gates are cleared.';
+      try {
+        const body = (await response.json()) as { detail?: string };
+        if (body.detail) {
+          detail = body.detail;
+        }
+      } catch {
+        // Keep default detail
+      }
+      throw new CurriculumGateLockedError(detail);
+    }
+    if (!response.ok) {
+      throw new Error(`Exam session delete failed (${response.status})`);
+    }
+    return (await response.json()) as ExamSessionDeleteResponse;
   }
 }
 

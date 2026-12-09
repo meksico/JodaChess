@@ -2,6 +2,15 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.7] - 2026-12-09
+
+### Added
+- Built pure Phase 6 Yusupov Mastery Exam domain engine (`frontend/src/domain/lessonExam.ts`) mirroring `progression_gate.py` (`0/1/2` partial credit on 12-puzzle chapter exams, `0/1` on 24-puzzle synthesis exams, `>=17/24` / `>=18/24` + 10 annotated Rapid games for `YU-6.3.18`, `21d`/`30d` cooldowns, mandatory block resets on `<=12/24` / `<=13/24`, multi-ply UCI auto-replies without mid-exam spoilers, resumable session hydration, and Orange/Blue/Green + Books 1–9 grouping helpers) (`#81`, `REQ-YUS-003`, `REQ-GAM-003`).
+- Registered canonical BEM landmarks `learn-arena__exam`, `learn-arena__exam-nav`, `learn-arena__exam-breakdown`, and `exam-cooldown-banner` in `frontend/src/shared/anchors.ts`; extended `frontend/src/shared/types.ts`, `ports/apiPort.ts` (`ExamCooldownActiveError`, `getExamSession`, `putExamSession`, `deleteExamSession`), and `adapters/httpApiAdapter.ts` (`GET/PUT/DELETE /api/curriculum/exams/{moduleId}/session` + `403 EXAM_COOLDOWN_ACTIVE` handling with offline fallback); added 100% bilingual `EN`/`UK` copy in `frontend/src/shared/i18n.ts` (`#81`, `REQ-YUS-003`, `REQ-UX-010`).
+- Built zero-hint `frontend/src/components/LessonExamArena.tsx` wired into `LessonCardRunner.tsx`: 60–180 minute resumable clock synced to `PUT /api/curriculum/exams/{moduleId}/session`, `1..12`/`1..24` question navigator, active `21d`/`30d` `#exam-cooldown-banner` with countdown & clickable remedial lesson links, post-exam 24-point partial-credit breakdown with board inspection & remedial links, mandatory 4-chapter/block reset notice on `<=12/24`, and `ACH-PH-08` celebration toast (`#81`, `REQ-YUS-003`, `REQ-GAM-003`).
+- Upgraded `frontend/src/components/RoadmapView.tsx` with Phase 6 Orange / Blue / Green Color-Tier grouping, Books 1–9 sub-groups, color-tier filter strip, active cooldown countdown chips, and `ACH-PH-08` Grand Graduation readiness indicator (`54` modules, `YU-6.3.18 >= 18/24`, `10` annotated Rapid games) — completing Feature `#80` & Epic `#74` (`#81`, `REQ-YUS-003`, `REQ-GAM-003`).
+- Verified with `eslint-plugin-jsx-a11y` strict (`--max-warnings 0`), TypeScript strict (`tsc --noEmit`), Vitest (`44` files / `205` tests including `lessonExam.test.ts` replaying all `756` Phase 6 catalog exams to `24/24`, `LessonExamArena.test.tsx`, `RoadmapView.test.tsx`, `anchors.test.ts`), Playwright 9-viewport E2E (`frontend/e2e/phase6-yusupov.spec.ts` + `roadmap-lessons.spec.ts`, `15/15` passing with zero bounding-box overflow), `scripts/quality_check.py`, and `pytest` (`110/110`) (`#81`, `REQ-YUS-003`, `REQ-UX-010`).
+
 ## [0.4.6] - 2026-12-08
 
 ### Added

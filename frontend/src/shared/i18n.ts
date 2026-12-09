@@ -26,6 +26,7 @@ import type {
   Persona,
   VariantEngineType,
   VisualAidsState,
+  YusupovColorTier,
 } from './types';
 import type { MiniGameOutcomeReason } from '../domain/miniGameEngine';
 
@@ -734,6 +735,82 @@ export interface CopyDictionary {
     transferOpenPhase6Btn: string;
     transferBossLessonGateNote: string;
   };
+  exam: {
+    arenaAria: string;
+    boardAria: string;
+    navigatorAria: string;
+    breakdownAria: string;
+    cooldownBannerAria: string;
+    zeroHintsBadge: string;
+    clockLabel: (formatted: string) => string;
+    resumedSessionBadge: string;
+    bookTierBadge: (bookNumber: number, tierLabel: string) => string;
+    synthesisExamBadge: string;
+    grandGradBadge: string;
+    colorTierLabels: Record<YusupovColorTier, string>;
+    colorTierTitles: Record<YusupovColorTier, string>;
+    colorTierBooksLabel: (startBook: number, endBook: number) => string;
+    colorTierFilterAll: string;
+    colorTierFilterAria: string;
+    bookGroupHeader: (bookNumber: number) => string;
+    grandGradRoadmapTitle: string;
+    grandGradRoadmapModules: (mastered: number, total: number) => string;
+    grandGradRoadmapExam: (passed: boolean) => string;
+    grandGradRoadmapRapid: (done: number, required: number) => string;
+    grandGradUnlockedBadge: string;
+    grandGradPendingBadge: string;
+    progressBadge: (answered: number, total: number) => string;
+    questionSlotTitle: (slot: number, total: number, maxPts: number) => string;
+    questionNavBtnAria: (slot: number, statusText: string) => string;
+    navStatusAnswered: string;
+    navStatusInProgress: string;
+    navStatusUnanswered: string;
+    navStatusPoints: (earned: number, max: number) => string;
+    answerRecordedBanner: (uciLine: string) => string;
+    continueLineBanner: (playerSan: string, replySan: string) => string;
+    unansweredPromptHint: string;
+    clearAnswerBtn: string;
+    prevQuestionBtn: string;
+    nextQuestionBtn: string;
+    saveCheckpointBtn: string;
+    savingCheckpointBtn: string;
+    resetSessionBtn: string;
+    submitExamBtn: (answered: number, total: number) => string;
+    submittingExamBtn: string;
+    cooldownBannerTitle: (days: number) => string;
+    cooldownCountdownLine: (countdown: string, unlockDate: string) => string;
+    cooldownExplanation: (passPts: number, partialMin: number) => string;
+    cooldownRemedialHeading: string;
+    cooldownReviewLessonBtn: string;
+    cooldownRoadmapChip: (countdown: string) => string;
+    resultPassedTitle: string;
+    resultPassedPendingRapidTitle: string;
+    resultCooldownTitle: (days: number) => string;
+    resultResetTitle: string;
+    pointsHeadline: (earned: number, max: number, score100: number) => string;
+    creditSplitLine: (fullCount: number, partialCount: number, zeroCount: number) => string;
+    resetNoticeTitle: string;
+    resetNoticeBody: (count: number, partialMin: number) => string;
+    resetStartFromBtn: (code: string) => string;
+    grandGradPendingRapidNote: (done: number, required: number) => string;
+    grandGradAchievedBanner: string;
+    breakdownHeading: string;
+    breakdownRowPoints: (earned: number, max: number) => string;
+    breakdownSubmittedLabel: string;
+    breakdownSolutionLabel: string;
+    breakdownUnansweredLabel: string;
+    breakdownInspectBtn: string;
+    breakdownRemedialBtn: (code: string) => string;
+    lockedPreviewNote: string;
+    retrySubmitBtn: string;
+    retakeExamBtn: string;
+    nextModuleBtn: string;
+    backToRoadmapBtn: string;
+    lessonCooldownTitle: (countdown: string) => string;
+    lessonCooldownDesc: string;
+    lessonGrandGradTitle: string;
+    lessonGrandGradDesc: (done: number, required: number) => string;
+  };
   toasts: {
     signedIn: string;
     signedInGoogle: (email: string) => string;
@@ -843,6 +920,17 @@ export interface CopyDictionary {
     woodpeckerBossClockExpired: string;
     woodpeckerSegmentTimedOut: string;
     woodpeckerPhase6Unlocked: (score: number, stars: number) => string;
+    examCheckpointSaved: (answered: number, total: number) => string;
+    examCheckpointError: string;
+    examSessionReset: string;
+    examClockExpired: string;
+    examPassed: (points: number, maxPoints: number, stars: number) => string;
+    examCooldownApplied: (points: number, maxPoints: number, days: number) => string;
+    examBlockResetApplied: (points: number, maxPoints: number, resetCount: number) => string;
+    examGrandGradPendingRapid: (points: number, maxPoints: number) => string;
+    examCooldownBlocked: (countdown: string) => string;
+    examLockedPreview: string;
+    examSubmitError: string;
     routeNotices: Record<RouteNoticeKey, string>;
   };
 }
@@ -1938,6 +2026,103 @@ export const COPY: Record<Lang, CopyDictionary> = {
       transferBossLessonGateNote:
         'Official Phase 6 & ACH-PH-07 graduation requires BOTH Cycle 6/7 >=85% AND 26/30 (>=85%) in 10:00 with 0 hints.',
     },
+    exam: {
+      arenaAria: 'Phase 6 Yusupov Mastery Exam Arena',
+      boardAria: 'Mastery exam chessboard',
+      navigatorAria: 'Exam question navigator',
+      breakdownAria: 'Post-exam 24-point partial-credit breakdown',
+      cooldownBannerAria: 'Active exam cooldown lockout notice',
+      zeroHintsBadge: '0 Hints · Exam',
+      clockLabel: (formatted) => `Exam ${formatted}`,
+      resumedSessionBadge: 'Resumed checkpoint',
+      bookTierBadge: (bookNumber, tierLabel) => `Book ${bookNumber} · ${tierLabel}`,
+      synthesisExamBadge: '24-Item Synthesis (1 pt/item)',
+      grandGradBadge: 'Grand Graduation · >=18/24 + 10 Rapid',
+      colorTierLabels: {
+        Orange: 'Orange',
+        Blue: 'Blue',
+        Green: 'Green',
+      },
+      colorTierTitles: {
+        Orange: 'Orange Tier · Build Up Your Chess (Books 1–3)',
+        Blue: 'Blue Tier · Boost Your Chess (Books 4–6)',
+        Green: 'Green Tier · Chess Evolution (Books 7–9)',
+      },
+      colorTierBooksLabel: (startBook, endBook) => `Books ${startBook}–${endBook}`,
+      colorTierFilterAll: 'All Tiers (54)',
+      colorTierFilterAria: 'Filter Phase 6 by Yusupov Color Tier',
+      bookGroupHeader: (bookNumber) => `Book ${bookNumber}`,
+      grandGradRoadmapTitle: 'ACH-PH-08 · Yusupov Mastery School Graduation',
+      grandGradRoadmapModules: (mastered, total) => `Modules ${mastered}/${total}`,
+      grandGradRoadmapExam: (passed) =>
+        passed ? 'YU-6.3.18 (>=18/24) ✓' : 'YU-6.3.18 (>=18/24) pending',
+      grandGradRoadmapRapid: (done, required) => `Annotated Rapid ${done}/${required}`,
+      grandGradUnlockedBadge: 'ACH-PH-08 Unlocked ✓',
+      grandGradPendingBadge: 'In Progress',
+      progressBadge: (answered, total) => `${answered}/${total} answered`,
+      questionSlotTitle: (slot, total, maxPts) =>
+        `Question ${slot}/${total} · Max ${maxPts} pt${maxPts === 1 ? '' : 's'}`,
+      questionNavBtnAria: (slot, statusText) => `Question ${slot} — ${statusText}`,
+      navStatusAnswered: 'Answered',
+      navStatusInProgress: 'In progress',
+      navStatusUnanswered: 'Unanswered',
+      navStatusPoints: (earned, max) => `${earned}/${max} pts`,
+      answerRecordedBanner: (uciLine) =>
+        `Answer recorded (${uciLine}). Use navigator or Clear to revise before grading.`,
+      continueLineBanner: (playerSan, replySan) =>
+        `Played ${playerSan} · Opponent replied ${replySan} — enter the follow-up move.`,
+      unansweredPromptHint:
+        'Calculate your complete line and play the move on the board (0 hints; no spoilers until grading).',
+      clearAnswerBtn: 'Clear Answer',
+      prevQuestionBtn: '← Prev',
+      nextQuestionBtn: 'Next →',
+      saveCheckpointBtn: 'Save Checkpoint',
+      savingCheckpointBtn: 'Saving…',
+      resetSessionBtn: 'Reset Draft',
+      submitExamBtn: (answered, total) => `Submit Exam (${answered}/${total})`,
+      submittingExamBtn: 'Grading 24-Pt Exam…',
+      cooldownBannerTitle: (days) => `Exam Cooldown Active (${days}-Day Lockout)`,
+      cooldownCountdownLine: (countdown, unlockDate) =>
+        `Unlocks in ${countdown} (until ${unlockDate}).`,
+      cooldownExplanation: (passPts, partialMin) =>
+        `Partial exam scores (${partialMin}–${passPts - 1}/24) enforce a mandatory study cooldown before retaking. Review remedial lessons below to come back sharp.`,
+      cooldownRemedialHeading: 'Recommended Remedial Study',
+      cooldownReviewLessonBtn: 'Review This Lesson Card →',
+      cooldownRoadmapChip: (countdown) => `Cooldown ${countdown}`,
+      resultPassedTitle: 'Mastery Exam Passed!',
+      resultPassedPendingRapidTitle: 'Exam Score Passed — Complete 10 Annotated Rapid Games',
+      resultCooldownTitle: (days) => `Partial Credit — ${days}-Day Cooldown Applied`,
+      resultResetTitle: 'Below Partial Threshold — Mandatory Block Reset',
+      pointsHeadline: (earned, max, score100) => `${earned} / ${max} pts (${score100}/100)`,
+      creditSplitLine: (fullCount, partialCount, zeroCount) =>
+        `Full: ${fullCount} · Partial: ${partialCount} · Zero: ${zeroCount}`,
+      resetNoticeTitle: 'Mandatory 4-Chapter / Block Reset Triggered',
+      resetNoticeBody: (count, partialMin) =>
+        `Score fell below ${partialMin}/24. ${count} module(s) in this study block have been reset so you can rebuild full tactical accuracy.`,
+      resetStartFromBtn: (code) => `Restart from ${code} →`,
+      grandGradPendingRapidNote: (done, required) =>
+        `Your YU-6.3.18 exam met >=18/24, with no cooldown penalty! Complete ${required - done} more annotated Rapid game(s) (${done}/${required}) to unlock ACH-PH-08.`,
+      grandGradAchievedBanner: 'ACH-PH-08 Mastery School Graduate Unlocked!',
+      breakdownHeading: '24-Point Partial-Credit Breakdown',
+      breakdownRowPoints: (earned, max) => `${earned}/${max} pt${max === 1 ? '' : 's'}`,
+      breakdownSubmittedLabel: 'Your line',
+      breakdownSolutionLabel: 'Model line',
+      breakdownUnansweredLabel: 'Unanswered',
+      breakdownInspectBtn: 'Inspect',
+      breakdownRemedialBtn: (code) => `Study ${code}`,
+      lockedPreviewNote:
+        'Exam scored locally in preview — clear prior modules to record official Phase 6 mastery.',
+      retrySubmitBtn: 'Retry Grading',
+      retakeExamBtn: 'Retake Exam',
+      nextModuleBtn: 'Next Module →',
+      backToRoadmapBtn: '← Phase 6 Roadmap',
+      lessonCooldownTitle: (countdown) => `Exam in Cooldown (${countdown} remaining)`,
+      lessonCooldownDesc:
+        'Review this concept card and remedial chapters while the cooldown window elapses.',
+      lessonGrandGradTitle: 'YU-6.3.18 · Grand Graduation Dual Gate',
+      lessonGrandGradDesc: (done, required) =>
+        `Requires >=18/24 on the 180-minute 24-puzzle exam AND ${done}/${required} annotated Rapid games (STRK-08) for ACH-PH-08.`,
+    },
     toasts: {
       signedIn: 'Signed in as local tester (offline dev mode).',
       signedInGoogle: (email) => `Signed in with Google as ${email}.`,
@@ -2101,6 +2286,24 @@ export const COPY: Record<Lang, CopyDictionary> = {
         'Segment clock expired — move to the next transfer position.',
       woodpeckerPhase6Unlocked: (score, stars) =>
         `WP-5.4.6 Boss mastered (${score}/100, ${stars}★) — Phase 6 (Yusupov) unlocked!`,
+      examCheckpointSaved: (answered, total) =>
+        `Exam checkpoint saved (${answered}/${total} answered).`,
+      examCheckpointError: 'Could not sync exam checkpoint — local progress kept.',
+      examSessionReset: 'Saved exam draft cleared — starting fresh.',
+      examClockExpired: 'Exam timer reached 00:00:00 — submitting answers for 24-pt grading.',
+      examPassed: (points, maxPoints, stars) =>
+        `Mastery Exam passed: ${points}/${maxPoints} pts (${stars}★)!`,
+      examCooldownApplied: (points, maxPoints, days) =>
+        `Partial exam score (${points}/${maxPoints} pts) — ${days}-day cooldown applied.`,
+      examBlockResetApplied: (points, maxPoints, resetCount) =>
+        `Exam score ${points}/${maxPoints} pts — mandatory reset applied to ${resetCount} module(s).`,
+      examGrandGradPendingRapid: (points, maxPoints) =>
+        `YU-6.3.18 exam passed (${points}/${maxPoints} pts)! Finish 10 annotated Rapid games for ACH-PH-08.`,
+      examCooldownBlocked: (countdown) =>
+        `Exam is locked in cooldown (${countdown} remaining).`,
+      examLockedPreview:
+        'Exam scored locally in preview — unlock prior Phase 6 modules for official mastery.',
+      examSubmitError: 'Could not grade exam — retry submission to save your score.',
       routeNotices: {
         invalidEtude: 'Unknown etude ID — loaded Etude 1 instead.',
         missingGame: 'Scorecard game was not found — returned to Play Arena.',
@@ -3199,6 +3402,103 @@ export const COPY: Record<Lang, CopyDictionary> = {
       transferBossLessonGateNote:
         'Офіційний випуск у Етап 6 та відзнака ACH-PH-07 вимагають ОДНОЧАСНО Цикл 6/7 >=85% та 26/30 (>=85%) за 10:00 без підказок.',
     },
+    exam: {
+      arenaAria: 'Арена іспиту Етапу 6 (Школа Юсупова)',
+      boardAria: 'Шахівниця іспиту майстерності',
+      navigatorAria: 'Навігатор питань іспиту',
+      breakdownAria: 'Післяіспитова 24-бальна розбивка з частковим заліком',
+      cooldownBannerAria: 'Банер активного періоду очікування іспиту',
+      zeroHintsBadge: '0 підказок · Іспит',
+      clockLabel: (formatted) => `Іспит ${formatted}`,
+      resumedSessionBadge: 'Сесію відновлено',
+      bookTierBadge: (bookNumber, tierLabel) => `Книга ${bookNumber} · ${tierLabel}`,
+      synthesisExamBadge: 'Синтез 24 задачі (1 б./задача)',
+      grandGradBadge: 'Великий випуск · >=18/24 + 10 рапідів',
+      colorTierLabels: {
+        Orange: 'Помаранчевий',
+        Blue: 'Синій',
+        Green: 'Зелений',
+      },
+      colorTierTitles: {
+        Orange: 'Помаранчевий рівень · Фундамент майстерності (Книги 1–3)',
+        Blue: 'Синій рівень · Підсилення гри (Книги 4–6)',
+        Green: 'Зелений рівень · Еволюція майстерності (Книги 7–9)',
+      },
+      colorTierBooksLabel: (startBook, endBook) => `Книги ${startBook}–${endBook}`,
+      colorTierFilterAll: 'Усі рівні (54)',
+      colorTierFilterAria: 'Фільтрувати Етап 6 за колірним рівнем Юсупова',
+      bookGroupHeader: (bookNumber) => `Книга ${bookNumber}`,
+      grandGradRoadmapTitle: 'ACH-PH-08 · Випуск зі Школи майстерності Юсупова',
+      grandGradRoadmapModules: (mastered, total) => `Модулі ${mastered}/${total}`,
+      grandGradRoadmapExam: (passed) =>
+        passed ? 'YU-6.3.18 (>=18/24) ✓' : 'YU-6.3.18 (>=18/24) очікується',
+      grandGradRoadmapRapid: (done, required) => `Анотовані рапіди ${done}/${required}`,
+      grandGradUnlockedBadge: 'ACH-PH-08 Отримано ✓',
+      grandGradPendingBadge: 'У процесі',
+      progressBadge: (answered, total) => `${answered}/${total} відповід.`,
+      questionSlotTitle: (slot, total, maxPts) =>
+        `Питання ${slot}/${total} · Макс. ${maxPts} б.`,
+      questionNavBtnAria: (slot, statusText) => `Питання ${slot} — ${statusText}`,
+      navStatusAnswered: 'Відповідь записано',
+      navStatusInProgress: 'У процесі',
+      navStatusUnanswered: 'Без відповіді',
+      navStatusPoints: (earned, max) => `${earned}/${max} б.`,
+      answerRecordedBanner: (uciLine) =>
+        `Відповідь записано (${uciLine}). Перейдіть до іншого питання або очистьте хід до здачі.`,
+      continueLineBanner: (playerSan, replySan) =>
+        `Зіграно ${playerSan} · Відповідь ${replySan} — введіть продовження варіанта.`,
+      unansweredPromptHint:
+        'Порахуйте повний варіант і зіграйте хід на дошці (0 підказок; оцінювання після здачі).',
+      clearAnswerBtn: 'Очистити хід',
+      prevQuestionBtn: '← Назад',
+      nextQuestionBtn: 'Далі →',
+      saveCheckpointBtn: 'Зберегти паузу',
+      savingCheckpointBtn: 'Збереження…',
+      resetSessionBtn: 'Скинути чернетку',
+      submitExamBtn: (answered, total) => `Здати іспит (${answered}/${total})`,
+      submittingExamBtn: 'Перевірка 24-бального іспиту…',
+      cooldownBannerTitle: (days) => `Іспит на паузі (${days}-денне блокування)`,
+      cooldownCountdownLine: (countdown, unlockDate) =>
+        `Відкриється через ${countdown} (до ${unlockDate}).`,
+      cooldownExplanation: (passPts, partialMin) =>
+        `Частковий результат (${partialMin}–${passPts - 1}/24) запускає обовʼязкову паузу на повторення. Опрацюйте рекомендовані модулі нижче перед перескладанням.`,
+      cooldownRemedialHeading: 'Рекомендовані уроки для повторення',
+      cooldownReviewLessonBtn: 'Повторити картку уроку →',
+      cooldownRoadmapChip: (countdown) => `Пауза ${countdown}`,
+      resultPassedTitle: 'Іспит майстерності складено!',
+      resultPassedPendingRapidTitle: 'Бал іспиту складено — завершіть 10 анотованих рапідів',
+      resultCooldownTitle: (days) => `Частковий залік — пауза ${days} днів`,
+      resultResetTitle: 'Нижче порогу часткового заліку — скидання блоку',
+      pointsHeadline: (earned, max, score100) => `${earned} / ${max} б. (${score100}/100)`,
+      creditSplitLine: (fullCount, partialCount, zeroCount) =>
+        `Повний: ${fullCount} · Частковий: ${partialCount} · Нуль: ${zeroCount}`,
+      resetNoticeTitle: 'Спрацювало обовʼязкове скидання блоку глав',
+      resetNoticeBody: (count, partialMin) =>
+        `Результат нижчий за ${partialMin}/24. Скинуто ${count} модул(ів) цього блоку для повторного глибокого опрацювання.`,
+      resetStartFromBtn: (code) => `Почати заново з ${code} →`,
+      grandGradPendingRapidNote: (done, required) =>
+        `Іспит YU-6.3.18 набрав >=18/24 без штрафу паузи! Завершіть ще ${required - done} анотованих рапід-партій (${done}/${required}) для ACH-PH-08.`,
+      grandGradAchievedBanner: 'Відзнаку ACH-PH-08 «Випускник Школи майстерності» отримано!',
+      breakdownHeading: '24-бальна розбивка з частковим заліком',
+      breakdownRowPoints: (earned, max) => `${earned}/${max} б.`,
+      breakdownSubmittedLabel: 'Ваш варіант',
+      breakdownSolutionLabel: 'Еталон',
+      breakdownUnansweredLabel: 'Без відповіді',
+      breakdownInspectBtn: 'Огляд',
+      breakdownRemedialBtn: (code) => `Повторити ${code}`,
+      lockedPreviewNote:
+        'Іспит оцінено локально у попередньому перегляді — відкрийте попередні модулі для офіційного заліку.',
+      retrySubmitBtn: 'Повторити здачу',
+      retakeExamBtn: 'Перескласти іспит',
+      nextModuleBtn: 'Наступний модуль →',
+      backToRoadmapBtn: '← Етап 6 у карті',
+      lessonCooldownTitle: (countdown) => `Іспит на паузі (залишилось ${countdown})`,
+      lessonCooldownDesc:
+        'Повторіть цю картку теорії та суміжні розділи, доки триває вікно очікування.',
+      lessonGrandGradTitle: 'YU-6.3.18 · Подвійний шлюз Великого випуску',
+      lessonGrandGradDesc: (done, required) =>
+        `Потрібно >=18/24 на 180-хвилинному іспиті (24 задачі) ТА ${done}/${required} анотованих рапід-партій (STRK-08) для ACH-PH-08.`,
+    },
     toasts: {
       signedIn: 'Вхід виконано як локальний тестер (офлайн-режим).',
       signedInGoogle: (email) => `Вхід через Google виконано: ${email}.`,
@@ -3363,6 +3663,24 @@ export const COPY: Record<Lang, CopyDictionary> = {
         'Таймер сегмента вичерпано — переходьте до наступної позиції.',
       woodpeckerPhase6Unlocked: (score, stars) =>
         `Боса WP-5.4.6 пройдено (${score}/100, ${stars}★) — Етап 6 (Юсупов) відкрито!`,
+      examCheckpointSaved: (answered, total) =>
+        `Чекпоїнт іспиту збережено (${answered}/${total} відповідей).`,
+      examCheckpointError: 'Не вдалося синхронізувати чекпоїнт іспиту — чернетку збережено локально.',
+      examSessionReset: 'Збережену чернетку іспиту очищено.',
+      examClockExpired: 'Час іспиту вичерпано (00:00:00) — передаємо відповіді на 24-бальну перевірку.',
+      examPassed: (points, maxPoints, stars) =>
+        `Іспит майстерності складено: ${points}/${maxPoints} б. (${stars}★)!`,
+      examCooldownApplied: (points, maxPoints, days) =>
+        `Частковий результат (${points}/${maxPoints} б.) — застосовано ${days}-денну паузу.`,
+      examBlockResetApplied: (points, maxPoints, resetCount) =>
+        `Результат іспиту ${points}/${maxPoints} б. — скинуто ${resetCount} модул(ів) блоку.`,
+      examGrandGradPendingRapid: (points, maxPoints) =>
+        `Іспит YU-6.3.18 складено (${points}/${maxPoints} б.)! Дограйте 10 анотованих рапідів для ACH-PH-08.`,
+      examCooldownBlocked: (countdown) =>
+        `Іспит заблоковано на паузі (залишилось ${countdown}).`,
+      examLockedPreview:
+        'Іспит оцінено локально — відкрийте попередні модулі Етапу 6 для офіційного заліку.',
+      examSubmitError: 'Не вдалося перевірити іспит — повторіть відправку.',
       routeNotices: {
         invalidEtude: 'Невідомий номер етюду — відкрито Етюд 1.',
         missingGame: 'Партію не знайдено — повернення на ігрову арену.',

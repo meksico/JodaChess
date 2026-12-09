@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  computeCooldownRemainingSecFromIso,
+  formatCooldownCountdown,
+  getYusupovBookInfo,
+  groupPhase6ByColorTier,
+  YUSUPOV_ANNOTATED_GAMES_REQUIRED,
+  YUSUPOV_GRADUATION_BADGE_ID,
+  YUSUPOV_GRAND_GRAD_MODULE_ID,
+  YUSUPOV_TOTAL_PHASE6_MODULES,
+} from '../domain/lessonExam';
 import type { ApiPort } from '../ports/apiPort';
 import { ANCHORS } from '../shared/anchors';
 import type { CopyDictionary } from '../shared/i18n';
@@ -12,6 +22,7 @@ import type {
   Lang,
   ModuleProgressStatus,
   ModuleWithProgress,
+  YusupovColorTier,
 } from '../shared/types';
 import { FatigueBanner } from './FatigueBanner';
 import { StreakHudPill } from './StreakHudPill';
@@ -40,6 +51,30 @@ const STATUS_BADGE_CLASSES: Record<ModuleProgressStatus, string> = {
   unlocked: 'border-indigo-400/60 bg-indigo-500/20 text-indigo-200',
   cooldown: 'border-amber-400/60 bg-amber-500/20 text-amber-200',
   locked: 'border-slate-600 bg-slate-800 text-slate-400',
+};
+
+const COLOR_TIER_CARD_STYLES: Record<
+  YusupovColorTier,
+  { container: string; pill: string; heading: string; activeBtn: string }
+> = {
+  Orange: {
+    container: 'border-orange-400/45 bg-orange-500/5',
+    pill: 'border-orange-400/60 bg-orange-500/20 text-orange-100',
+    heading: 'text-orange-200',
+    activeBtn: 'border-orange-400 bg-orange-500/25 text-orange-50',
+  },
+  Blue: {
+    container: 'border-sky-400/45 bg-sky-500/5',
+    pill: 'border-sky-400/60 bg-sky-500/20 text-sky-100',
+    heading: 'text-sky-200',
+    activeBtn: 'border-sky-400 bg-sky-500/25 text-sky-50',
+  },
+  Green: {
+    container: 'border-emerald-400/45 bg-emerald-500/5',
+    pill: 'border-emerald-400/60 bg-emerald-500/20 text-emerald-100',
+    heading: 'text-emerald-200',
+    activeBtn: 'border-emerald-400 bg-emerald-500/25 text-emerald-50',
+  },
 };
 
 function StarMeter({ stars, label }: { stars: number; label: string }) {
@@ -106,6 +141,7 @@ export function RoadmapView({
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<boolean>(false);
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const [selectedColorTier, setSelectedColorTier] = useState<YusupovColorTier | 'all'>('all');
 
   const loadPhases = useCallback(async () => {
     setLoading(true);
@@ -153,6 +189,51 @@ export function RoadmapView({
     () => (activePhaseSummary ? groupModulesByTier(activePhaseSummary.modules) : []),
     [activePhaseSummary],
   );
+
+  const isPhase6 = activePhaseSummary?.phase.phaseId === 'phase_6';
+
+  const phase6ColorTierGroups = useMemo(
+    () => (isPhase6 && activePhaseSummary ? groupPhase6ByColorTier(activePhaseSummary.modules) : []),
+    [activePhaseSummary, isPhase6],
+  );
+
+  const visiblePhase6ColorTierGroups = useMemo(
+    () =>
+      selectedColorTier === 'all'
+        ? phase6ColorTierGroups
+        : phase6ColorTierGroups.filter((group) => group.colorTier === selectedColorTier),
+    [phase6ColorTierGroups, selectedColorTier],
+  );
+
+  const phase6GraduationStats = useMemo(() => {
+    if (!isPhase6 || !activePhaseSummary) {
+      return null;
+    }
+    const grandMod = activePhaseSummary.modules.find(
+      (entry) => entry.module.moduleId === YUSUPOV_GRAND_GRAD_MODULE_ID,
+    );
+    const grandExamPassed = grandMod?.progress.status === 'mastered';
+    const rapidDone = Math.min(
+      YUSUPOV_ANNOTATED_GAMES_REQUIRED,
+      gamificationSummary?.streak.validSelfReviewsCount ?? 0,
+    );
+    const achPh08 = gamificationSummary?.achievements.find(
+      (item) => item.badgeId === YUSUPOV_GRADUATION_BADGE_ID,
+    );
+    const graduated = Boolean(achPh08?.unlocked) || (
+      activePhaseSummary.masteredModules >= YUSUPOV_TOTAL_PHASE6_MODULES &&
+      grandExamPassed &&
+      rapidDone >= YUSUPOV_ANNOTATED_GAMES_REQUIRED
+    );
+    return {
+      masteredModules: activePhaseSummary.masteredModules,
+      totalModules: activePhaseSummary.totalModules || YUSUPOV_TOTAL_PHASE6_MODULES,
+      grandExamPassed,
+      rapidDone,
+      rapidRequired: YUSUPOV_ANNOTATED_GAMES_REQUIRED,
+      graduated,
+    };
+  }, [activePhaseSummary, gamificationSummary, isPhase6]);
 
   // Keep a valid focused module inside the active phase for #roadmap-drawer__module-card
   const inspectedModule: ModuleWithProgress | null = useMemo(() => {
@@ -432,6 +513,58 @@ export function RoadmapView({
                   </button>
                 </div>
               )}
+
+              {phase6GraduationStats && (
+                <div
+                  data-testid="phase6-graduation-indicator"
+                  data-graduated={phase6GraduationStats.graduated ? 'true' : 'false'}
+                  className={`mt-2 flex flex-col gap-1.5 rounded-lg border p-2 text-[10px] ${
+                    phase6GraduationStats.graduated
+                      ? 'border-emerald-400/70 bg-emerald-500/15'
+                      : 'border-indigo-400/40 bg-indigo-500/10'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-extrabold text-slate-50">
+                      🎓 {t.exam.grandGradRoadmapTitle}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[9px] font-extrabold ${
+                        phase6GraduationStats.graduated
+                          ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-100'
+                          : 'border-slate-600 bg-slate-800 text-slate-200'
+                      }`}
+                    >
+                      {phase6GraduationStats.graduated
+                        ? t.exam.grandGradUnlockedBadge
+                        : t.exam.grandGradPendingBadge}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 font-bold tabular-nums">
+                    <span className="rounded bg-slate-900/90 px-1.5 py-0.5 text-slate-200">
+                      {t.exam.grandGradRoadmapModules(
+                        phase6GraduationStats.masteredModules,
+                        phase6GraduationStats.totalModules,
+                      )}
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 ${
+                        phase6GraduationStats.grandExamPassed
+                          ? 'bg-emerald-500/25 text-emerald-100'
+                          : 'bg-slate-900/90 text-slate-300'
+                      }`}
+                    >
+                      {t.exam.grandGradRoadmapExam(phase6GraduationStats.grandExamPassed)}
+                    </span>
+                    <span className="rounded bg-slate-900/90 px-1.5 py-0.5 text-sky-200">
+                      {t.exam.grandGradRoadmapRapid(
+                        phase6GraduationStats.rapidDone,
+                        phase6GraduationStats.rapidRequired,
+                      )}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {inspectedModule && (
@@ -560,99 +693,289 @@ export function RoadmapView({
               </article>
             )}
 
-            <div className="flex flex-col gap-2.5">
-              {tierGroups.map((tier) => (
+            {isPhase6 && phase6ColorTierGroups.length > 0 ? (
+              <div className="flex flex-col gap-2.5">
                 <div
-                  key={tier.tierCode}
-                  className="flex flex-col gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/50 p-2"
+                  role="group"
+                  aria-label={t.exam.colorTierFilterAria}
+                  data-testid="phase6-color-tier-strip"
+                  className="flex flex-wrap items-center gap-1.5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-[11px] font-extrabold tracking-wide text-slate-200 uppercase">
-                      {c.tierLabel(tier.tierCode)}
-                    </h3>
-                    <span className="text-[10px] font-semibold text-slate-400">
-                      {tier.masteredCount}/{tier.items.length}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={selectedColorTier === 'all'}
+                    onClick={() => setSelectedColorTier('all')}
+                    className={`min-h-[26px] rounded-md border px-2 py-0.5 text-[10px] font-extrabold ${
+                      selectedColorTier === 'all'
+                        ? 'border-sky-400 bg-sky-500/25 text-sky-50'
+                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'
+                    }`}
+                  >
+                    {t.exam.colorTierFilterAll}
+                  </button>
+                  {phase6ColorTierGroups.map((group) => {
+                    const styles = COLOR_TIER_CARD_STYLES[group.colorTier];
+                    const isActive = selectedColorTier === group.colorTier;
+                    return (
+                      <button
+                        key={group.colorTier}
+                        type="button"
+                        aria-pressed={isActive}
+                        data-color-tier-filter={group.colorTier}
+                        onClick={() => setSelectedColorTier(group.colorTier)}
+                        className={`min-h-[26px] rounded-md border px-2 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                          isActive
+                            ? styles.activeBtn
+                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'
+                        }`}
+                      >
+                        {t.exam.colorTierLabels[group.colorTier]} ({group.masteredCount}/
+                        {group.items.length})
+                      </button>
+                    );
+                  })}
+                </div>
 
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {tier.items.map((entry) => {
-                      const { module: mod, progress } = entry;
-                      const isSelected = inspectedModule?.module.moduleId === mod.moduleId;
-                      const isPlayableMod = isReleasePlayable(
-                        mod.playableInRelease,
-                        resolvedActiveReleases,
-                      );
-                      return (
-                        <div
-                          key={mod.moduleId}
-                          className={`flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border p-2 transition-colors ${
-                            isSelected
-                              ? 'border-sky-400 bg-sky-500/10'
-                              : 'border-slate-800 bg-slate-900 hover:border-slate-700'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => setSelectedModuleId(mod.moduleId)}
-                            className="flex w-full min-w-0 flex-col gap-1 text-left"
+                {visiblePhase6ColorTierGroups.map((group) => {
+                  const styles = COLOR_TIER_CARD_STYLES[group.colorTier];
+                  return (
+                    <section
+                      key={group.colorTier}
+                      data-color-tier-group={group.colorTier}
+                      aria-label={t.exam.colorTierTitles[group.colorTier]}
+                      className={`flex flex-col gap-2 rounded-xl border p-2 ${styles.container}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${styles.pill}`}
                           >
-                            <div className="flex min-w-0 items-center justify-between gap-1">
-                              <span className="truncate text-[10px] font-extrabold text-sky-300">
-                                {mod.code} · {mod.subTier}
-                              </span>
-                              <StarMeter
-                                stars={progress.stars}
-                                label={c.starsAria(progress.stars)}
-                              />
-                            </div>
-                            <span className="line-clamp-2 text-[11px] leading-snug font-bold text-slate-100">
-                              {mod.title[lang]}
-                            </span>
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span
-                                className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${
-                                  !isPlayableMod
-                                    ? 'border-amber-400/40 bg-amber-500/15 text-amber-200'
-                                    : STATUS_BADGE_CLASSES[progress.status]
-                                }`}
-                              >
-                                {!isPlayableMod
-                                  ? c.comingInRelease(mod.playableInRelease)
-                                  : c.statusLabels[progress.status]}
-                              </span>
-                              {mod.isDiagnosticMix && (
-                                <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
-                                  {c.diagnosticNoHintsBadge}
-                                </span>
-                              )}
-                            </div>
-                          </button>
+                            {t.exam.colorTierLabels[group.colorTier]}
+                          </span>
+                          <h3 className={`text-[11px] font-extrabold ${styles.heading}`}>
+                            {t.exam.colorTierTitles[group.colorTier]}
+                          </h3>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5 text-[10px] font-bold text-slate-300 tabular-nums">
+                          <span>
+                            {c.eloBandLabel(group.eloBand[0], group.eloBand[1])}
+                          </span>
+                          <span>
+                            {group.masteredCount}/{group.items.length}
+                          </span>
+                          <span className="text-amber-300">
+                            ★ {group.earnedStars}/{group.maxStars}
+                          </span>
+                        </div>
+                      </div>
 
-                          {isPlayableMod && (
+                      <div className="flex flex-col gap-2">
+                        {group.books.map((book) => (
+                          <div
+                            key={book.bookNumber}
+                            data-book-group={book.bookNumber}
+                            className="flex flex-col gap-1.5 rounded-lg border border-slate-800/80 bg-slate-950/60 p-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2 px-0.5">
+                              <h4 className="text-[10px] font-extrabold tracking-wide text-slate-300 uppercase">
+                                {t.exam.bookGroupHeader(book.bookNumber)}
+                              </h4>
+                              <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                                {book.masteredCount}/{book.items.length}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                              {book.items.map((entry) => {
+                                const { module: mod, progress } = entry;
+                                const isSelected =
+                                  inspectedModule?.module.moduleId === mod.moduleId;
+                                const isPlayableMod = isReleasePlayable(
+                                  mod.playableInRelease,
+                                  resolvedActiveReleases,
+                                );
+                                const bInfo = getYusupovBookInfo(mod);
+                                const cdRem =
+                                  progress.status === 'cooldown'
+                                    ? computeCooldownRemainingSecFromIso(progress.cooldownUntil)
+                                    : 0;
+                                return (
+                                  <div
+                                    key={mod.moduleId}
+                                    className={`flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border p-2 transition-colors ${
+                                      isSelected
+                                        ? 'border-sky-400 bg-sky-500/10'
+                                        : 'border-slate-800 bg-slate-900 hover:border-slate-700'
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      aria-pressed={isSelected}
+                                      onClick={() => setSelectedModuleId(mod.moduleId)}
+                                      className="flex w-full min-w-0 flex-col gap-1 text-left"
+                                    >
+                                      <div className="flex min-w-0 items-center justify-between gap-1">
+                                        <span className="truncate text-[10px] font-extrabold text-sky-300">
+                                          {mod.code} · {t.exam.colorTierLabels[bInfo.colorTier]}
+                                        </span>
+                                        <StarMeter
+                                          stars={progress.stars}
+                                          label={c.starsAria(progress.stars)}
+                                        />
+                                      </div>
+                                      <span className="line-clamp-2 text-[11px] leading-snug font-bold text-slate-100">
+                                        {mod.title[lang]}
+                                      </span>
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <span
+                                          className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+                                            !isPlayableMod
+                                              ? 'border-amber-400/40 bg-amber-500/15 text-amber-200'
+                                              : STATUS_BADGE_CLASSES[progress.status]
+                                          }`}
+                                        >
+                                          {!isPlayableMod
+                                            ? c.comingInRelease(mod.playableInRelease)
+                                            : progress.status === 'cooldown' && cdRem > 0
+                                              ? t.exam.cooldownRoadmapChip(
+                                                  formatCooldownCountdown(cdRem, lang),
+                                                )
+                                              : c.statusLabels[progress.status]}
+                                        </span>
+                                        {bInfo.isGrandGraduation ? (
+                                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-200">
+                                            🎓 18/24
+                                          </span>
+                                        ) : bInfo.isSynthesisExam ? (
+                                          <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[9px] font-bold text-indigo-200">
+                                            24-Q
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    </button>
+
+                                    {isPlayableMod && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenModule(mod.moduleId, 'lesson')}
+                                        aria-label={`${mod.code} ${mod.title[lang]} — ${
+                                          progress.status === 'locked'
+                                            ? c.previewLessonBtn
+                                            : c.openLessonBtn
+                                        }`}
+                                        className="min-h-[24px] w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:border-emerald-500/60 hover:bg-slate-700"
+                                      >
+                                        {progress.status === 'locked'
+                                          ? c.previewLessonBtn
+                                          : c.openLessonBtn}
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                {tierGroups.map((tier) => (
+                  <div
+                    key={tier.tierCode}
+                    className="flex flex-col gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/50 p-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[11px] font-extrabold tracking-wide text-slate-200 uppercase">
+                        {c.tierLabel(tier.tierCode)}
+                      </h3>
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        {tier.masteredCount}/{tier.items.length}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {tier.items.map((entry) => {
+                        const { module: mod, progress } = entry;
+                        const isSelected = inspectedModule?.module.moduleId === mod.moduleId;
+                        const isPlayableMod = isReleasePlayable(
+                          mod.playableInRelease,
+                          resolvedActiveReleases,
+                        );
+                        return (
+                          <div
+                            key={mod.moduleId}
+                            className={`flex min-w-0 flex-col justify-between gap-1.5 rounded-lg border p-2 transition-colors ${
+                              isSelected
+                                ? 'border-sky-400 bg-sky-500/10'
+                                : 'border-slate-800 bg-slate-900 hover:border-slate-700'
+                            }`}
+                          >
                             <button
                               type="button"
-                              onClick={() => onOpenModule(mod.moduleId, 'lesson')}
-                              aria-label={`${mod.code} ${mod.title[lang]} — ${
-                                progress.status === 'locked'
-                                  ? c.previewLessonBtn
-                                  : c.openLessonBtn
-                              }`}
-                              className="min-h-[24px] w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:border-emerald-500/60 hover:bg-slate-700"
+                              aria-pressed={isSelected}
+                              onClick={() => setSelectedModuleId(mod.moduleId)}
+                              className="flex w-full min-w-0 flex-col gap-1 text-left"
                             >
-                              {progress.status === 'locked'
-                                ? c.previewLessonBtn
-                                : c.openLessonBtn}
+                              <div className="flex min-w-0 items-center justify-between gap-1">
+                                <span className="truncate text-[10px] font-extrabold text-sky-300">
+                                  {mod.code} · {mod.subTier}
+                                </span>
+                                <StarMeter
+                                  stars={progress.stars}
+                                  label={c.starsAria(progress.stars)}
+                                />
+                              </div>
+                              <span className="line-clamp-2 text-[11px] leading-snug font-bold text-slate-100">
+                                {mod.title[lang]}
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+                                    !isPlayableMod
+                                      ? 'border-amber-400/40 bg-amber-500/15 text-amber-200'
+                                      : STATUS_BADGE_CLASSES[progress.status]
+                                  }`}
+                                >
+                                  {!isPlayableMod
+                                    ? c.comingInRelease(mod.playableInRelease)
+                                    : c.statusLabels[progress.status]}
+                                </span>
+                                {mod.isDiagnosticMix && (
+                                  <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-bold text-rose-200">
+                                    {c.diagnosticNoHintsBadge}
+                                  </span>
+                                )}
+                              </div>
                             </button>
-                          )}
-                        </div>
-                      );
-                    })}
+
+                            {isPlayableMod && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenModule(mod.moduleId, 'lesson')}
+                                aria-label={`${mod.code} ${mod.title[lang]} — ${
+                                  progress.status === 'locked'
+                                    ? c.previewLessonBtn
+                                    : c.openLessonBtn
+                                }`}
+                                className="min-h-[24px] w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:border-emerald-500/60 hover:bg-slate-700"
+                              >
+                                {progress.status === 'locked'
+                                  ? c.previewLessonBtn
+                                  : c.openLessonBtn}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}
