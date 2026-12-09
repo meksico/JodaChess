@@ -62,7 +62,7 @@ async function assertZeroOverflowAndBounds(page: Page) {
 }
 
 test.describe('Curriculum Roadmap Drawer, Deep-Link Routes & Interactive Lesson Cards (#38)', () => {
-  test('navigates /roadmap phases, verifies 6 phases & 4 tiers + Coming in v0.3.0, and supports Back/Forward + Escape', async ({
+  test('navigates /roadmap phases, verifies 6 phases & 4 tiers + Phase 5 playable at v0.4.0 GA, and supports Back/Forward + Escape', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 844, height: 390 });
@@ -85,12 +85,13 @@ test.describe('Curriculum Roadmap Drawer, Deep-Link Routes & Interactive Lesson 
       page.locator(`#${ANCHORS.roadmapDrawerTierList}`).getByText(/EG-3\.3\.6/i).first(),
     ).toBeVisible();
 
-    // Switch to Phase 5 (Coming in v0.4.0)
+    // Switch to Phase 5 (playable at v0.4.0 GA, #85: no "Coming in" gating remains)
     await page.getByRole('button', { name: /Phase 5: Woodpecker/i }).click();
     await expect(page).toHaveURL(/\/roadmap\?phase=phase_5$/);
     await expect(
-      page.locator(`#${ANCHORS.roadmapDrawerTierList}`).getByText(/Coming in v0\.4\.0/i).first(),
+      page.locator(`#${ANCHORS.roadmapDrawerTierList}`).getByText(/WP-5\.1\.1/i).first(),
     ).toBeVisible();
+    await expect(page.getByText(/Coming in v0\.4\.0/i)).toHaveCount(0);
 
     // Browser Back/Forward parity
     await page.goBack();

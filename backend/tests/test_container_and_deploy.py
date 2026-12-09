@@ -190,7 +190,7 @@ def test_deploy_script_syntax_and_dry_run_europe_west1_guardrails() -> None:
     unescaped = out.replace("\\", "")
     assert "ADMIN_EMAILS=owner@example.com,admin2@example.com" in unescaped
     assert "--set-env-vars=^|^APP_ENV=production|AUTH_PROVIDER=firebase" in unescaped
-    assert "ACTIVE_PLAYABLE_RELEASES=v0.2.0,v0.3.0" in unescaped
+    assert "ACTIVE_PLAYABLE_RELEASES=v0.2.0,v0.3.0,v0.4.0" in unescaped
 
 
 def test_pyproject_package_data_covers_v030_static_catalog_bundles() -> None:

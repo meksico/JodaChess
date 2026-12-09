@@ -672,9 +672,31 @@ def test_configurable_multi_release_gates_enable_v030_and_block_v040(
     _write_catalog_bundles(tmp_path, build_bootstrap_catalog())
     headers = {"Authorization": "Bearer dev:releases@jodachess.org"}
 
-    # 1. Default Settings enable v0.2.0 + v0.3.0, keeping v0.4.0 blocked (403)
+    # 0. GA default (#85): Settings enable all three releases (v0.2.0 + v0.3.0 + v0.4.0)
+    ga_client = _make_app_client(InMemoryStorageAdapter(), catalog_dir=tmp_path)
+    ga_body = ga_client.get("/api/curriculum/phases", headers=headers).json()
+    assert ga_body["activeReleases"] == ["v0.2.0", "v0.3.0", "v0.4.0"]
+    ga_p5 = next(p for p in ga_body["phases"] if p["phase"]["phaseId"] == "phase_5")
+    assert ga_p5["playableModules"] == ga_p5["totalModules"] > 0
+
+    # 1. Pre-GA pinned Settings enable v0.2.0 + v0.3.0, keeping v0.4.0 blocked (403)
     storage_default = InMemoryStorageAdapter()
-    client_default = _make_app_client(storage_default, catalog_dir=tmp_path)
+    pre_ga_settings = Settings(
+        catalog_dir=tmp_path,
+        active_playable_releases=frozenset({"v0.2.0", "v0.3.0"}),
+    )
+    client_default = TestClient(
+        create_app(
+            settings=pre_ga_settings,
+            container=AppContainer(
+                settings=pre_ga_settings,
+                auth=DevAuthAdapter(),
+                storage=storage_default,
+                coach=DeterministicCoachAdapter(),
+                catalog=StaticJsonCatalogAdapter(catalog_dir=tmp_path),
+            ),
+        )
+    )
     res_phases = client_default.get("/api/curriculum/phases", headers=headers)
     assert res_phases.status_code == 200
     body = res_phases.json()

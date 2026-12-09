@@ -18,7 +18,7 @@ STORAGE_PROVIDER="${STORAGE_PROVIDER:-firestore}"
 COACH_PROVIDER="${COACH_PROVIDER:-gemini}"
 GEMINI_MODEL="${GEMINI_MODEL:-gemini-3.5-flash-lite}"
 GEMINI_SECRET_NAME="${GEMINI_SECRET_NAME:-jodachess-gemini-api-key}"
-ACTIVE_PLAYABLE_RELEASES="${ACTIVE_PLAYABLE_RELEASES:-v0.2.0,v0.3.0}"
+ACTIVE_PLAYABLE_RELEASES="${ACTIVE_PLAYABLE_RELEASES:-v0.2.0,v0.3.0,v0.4.0}"
 
 FIREBASE_WEB_API_KEY="${FIREBASE_WEB_API_KEY:-}"
 FIREBASE_AUTH_DOMAIN="${FIREBASE_AUTH_DOMAIN:-}"
@@ -67,7 +67,7 @@ Optional Environment Variables:
   AUTH_PROVIDER          firebase (default) | dev
   STORAGE_PROVIDER       firestore (default) | memory
   COACH_PROVIDER         gemini (default) | deterministic
-  ACTIVE_PLAYABLE_RELEASES Comma-separated playable releases (default: v0.2.0,v0.3.0)
+  ACTIVE_PLAYABLE_RELEASES Comma-separated playable releases (default: v0.2.0,v0.3.0,v0.4.0)
 
 See docs/DEPLOY.md for Secret Manager, Firebase Authorized Domains, and $1/$5 budget alerts.
 EOF

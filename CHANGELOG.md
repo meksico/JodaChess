@@ -2,6 +2,16 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.9] - 2026-12-09
+
+### Changed
+- Activated `v0.4.0` in the default `ACTIVE_PLAYABLE_RELEASES` (`backend/src/jodachess/domain/progression_gate.py`, `frontend/src/shared/releases.ts`, `.env.example`, `scripts/deploy_cloud_run.sh`) so all `6` phases / `174` modules are playable at GA (`#85`, `REQ-INFRA-001`).
+- Bumped unified SemVer to `0.4.9` across backend, frontend, `pyproject.toml`, `.env.example`, `SRS.md`, `README.md`, and `ARCHITECTURE.md` (`#85`).
+
+### Added
+- Extended `frontend/e2e/production-monolith.spec.ts` (`/api/health` version parity, `174/174` playable modules, Phase 5/6 module payloads, new deep-links, `9`-viewport zero-overflow audit of `/roadmap?phase=phase_6`, `/woodpecker`, `/profile/diary`) (`#85`, `REQ-QA-002`).
+- Pre-GA `v0.2.0 + v0.3.0` pinned-release gating regression and GA default assertions in `backend/tests/test_curriculum_api.py`; GA default release check in `backend/tests/test_container_and_deploy.py` (`#85`).
+
 ## [0.4.8] - 2026-12-09
 
 ### Added

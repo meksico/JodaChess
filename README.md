@@ -1,6 +1,6 @@
 # JodaChess — The Open-Mind AI Chess Coach
 
-> **Version:** `0.4.8` (v0.4.0 MVP 3 GA Active — Story `#84` Annotated Rapid Diary `/profile/diary`, Per-Phase Lazy Catalog Caching & 32-Badge E2E Verification Complete · Epic `#74` Phase 6 Yusupov & Epic `#67` Phase 5 Woodpecker Complete · v0.3.0 MVP 2 Deployed)  
+> **Version:** `0.4.9` (v0.4.0 MVP 3 GA Release Candidate — Story `#85` all 6 phases / 174 modules playable, 9-viewport audit; Story `#84` Annotated Rapid Diary `/profile/diary`, Per-Phase Lazy Catalog Caching & 32-Badge E2E Verification Complete · Epic `#74` Phase 6 Yusupov & Epic `#67` Phase 5 Woodpecker Complete · v0.3.0 MVP 2 Deployed)  
 > **Target Audience:** Beginners through intermediate club players (`Unrated → 1550+ Rapid` live in `v0.3.0`; `2100+` in `v0.4.0`).  
 > **Deployment Target:** Google Cloud Run (`europe-west1` Always-Free) + Firebase Auth + Firestore.
 

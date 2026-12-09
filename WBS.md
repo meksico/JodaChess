@@ -33,7 +33,7 @@
 
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
-1. **Active Target (`READY` — Final Story for `v0.4.0` MVP 3 GA · `5 SP` remaining):**
+1. **Active Target (`IN PROGRESS` — code & gates complete in `v0.4.9`, Cloud Run deploy pending operator go-ahead — Final Story for `v0.4.0` MVP 3 GA · `5 SP` remaining):**
    - [`#85`](https://github.com/meksico/JodaChess/issues/85) — **Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship `v0.4.0` GA to Cloud Run** (`5 SP`, `P2`, Feature `#83`, Epic `#82`, `v0.4.0`)
 2. **Last Completed (`DONE` — `60/65 SP` in `v0.4.0` · Story `#84` Complete):**
    - [`#84`](https://github.com/meksico/JodaChess/issues/84) — **Add `/profile/diary` Annotated Rapid Journal, Optimize Per-Phase Catalog Caching & Verify All 32 Badges** (`5 SP`, `P2`, Feature `#83`, Epic `#82`, `v0.4.0` — shipped `v0.4.8`)
@@ -138,7 +138,7 @@
 | [`#82`](https://github.com/meksico/JodaChess/issues/82) | **[EPIC] Full-Curriculum Analytics, Bundle Optimization & v0.4.0 GA Production Release** | Epic | P2 - Medium | Σ 10 | IN PROGRESS | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
 | [`#83`](https://github.com/meksico/JodaChess/issues/83) | **[FEAT] Annotated Diary, Lazy Catalog Optimization & v0.4.0 Cloud Run GA Rollout** *(Parent: #82)* | Feature | P2 - Medium | Σ 10 | IN PROGRESS | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
 | [`#84`](https://github.com/meksico/JodaChess/issues/84) | Add /profile/diary Annotated Rapid Journal, Optimize Per-Phase Catalog Caching & Verify All 32 Badges *(Parent: #83)* | Story | P2 - Medium | 5 | DONE | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
-| [`#85`](https://github.com/meksico/JodaChess/issues/85) | Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship v0.4.0 GA to Cloud Run *(Parent: #83)* | Story | P2 - Medium | 5 | READY | — | v0.4.0 |
+| [`#85`](https://github.com/meksico/JodaChess/issues/85) | Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship v0.4.0 GA to Cloud Run *(Parent: #83)* | Story | P2 - Medium | 5 | IN PROGRESS | — | v0.4.0 |
 
 ---
 

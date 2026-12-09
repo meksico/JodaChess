@@ -66,7 +66,9 @@ YUSUPOV_GRAND_GRAD_COOLDOWN_DAYS: int = 30
 YUSUPOV_DEFAULT_TIME_LIMIT_SEC: int = 3600
 EXAM_COOLDOWN_ERROR_CODE: str = "EXAM_COOLDOWN_ACTIVE"
 SUPPORTED_RELEASE_TAGS: tuple[ReleaseTag, ...] = ("v0.2.0", "v0.3.0", "v0.4.0")
-ACTIVE_PLAYABLE_RELEASES: frozenset[ReleaseTag] = frozenset({"v0.2.0", "v0.3.0"})
+ACTIVE_PLAYABLE_RELEASES: frozenset[ReleaseTag] = frozenset(
+    {"v0.2.0", "v0.3.0", "v0.4.0"}
+)
 
 
 def is_phase_5_single_day_verified(

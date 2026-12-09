@@ -254,6 +254,8 @@ erDiagram
 
 ### FastAPI Endpoints & Payload Contracts
 
+> **Release gating (`v0.4.9`, `v0.4.0` GA — `#85`):** `ACTIVE_PLAYABLE_RELEASES` now defaults to `v0.2.0,v0.3.0,v0.4.0` (`domain/progression_gate.py`, mirrored by `frontend/src/shared/releases.ts` and `scripts/deploy_cloud_run.sh`), so all 6 phases / 174 modules are playable; set the variable to a subset to re-gate a release (`403` "scheduled for vX").
+
 #### Core, Auth & Coach (`v0.1.x` + `v0.2.0` Hardening)
 - `GET /api/health` → Runtime & dependency diagnostics (`version`, `pythonExecutable`, `pythonVersion`, `platform`, `adapters`, `dependencies`, `workspace`, `timestamp`).
 - `GET /api/auth/config` *(public)* → `{ "authProvider": "dev|firebase", "firebaseConfig": { ... } | null }`.

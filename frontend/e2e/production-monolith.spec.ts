@@ -62,8 +62,8 @@ async function assertZeroOverflowAndBounds(page: Page) {
   expect(audit.outOfBounds, JSON.stringify(audit.outOfBounds)).toEqual([]);
 }
 
-test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewport Audit (#25, #66)', () => {
-  test('serves /api/health with unified SemVer, /api/auth/config, v0.3.0 catalog endpoints, SPA fallback HTML, WASM MIME type, and JSON API 404', async ({
+test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewport Audit (#25, #66, #85)', () => {
+  test('serves /api/health with unified SemVer, /api/auth/config, v0.4.0 GA catalog endpoints, SPA fallback HTML, WASM MIME type, and JSON API 404', async ({
     request,
   }) => {
     const healthRes = await request.get('/api/health');
@@ -98,22 +98,19 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
       }>;
     };
     expect(phasesBody.phases).toHaveLength(6);
-    expect(phasesBody.activeReleases).toEqual(expect.arrayContaining(['v0.2.0', 'v0.3.0']));
+    expect(phasesBody.activeReleases).toEqual(expect.arrayContaining(['v0.2.0', 'v0.3.0', 'v0.4.0']));
     const totalModules = phasesBody.phases.reduce((sum, p) => sum + p.modules.length, 0);
-    const playableV030 = phasesBody.phases.reduce(
+    const GA_RELEASES = ['v0.2.0', 'v0.3.0', 'v0.4.0'];
+    const playableGa = phasesBody.phases.reduce(
       (sum, p) =>
         sum +
-        p.modules.filter(
-          (item) =>
-            item.module.playableInRelease === 'v0.2.0' ||
-            item.module.playableInRelease === 'v0.3.0',
-        ).length,
+        p.modules.filter((item) => GA_RELEASES.includes(item.module.playableInRelease)).length,
       0,
     );
     const reportedPlayable = phasesBody.phases.reduce((sum, p) => sum + p.playableModules, 0);
     expect(totalModules).toBe(174);
-    expect(playableV030).toBe(96);
-    expect(reportedPlayable).toBe(96);
+    expect(playableGa).toBe(174);
+    expect(reportedPlayable).toBe(174);
 
     const p3Res = await request.get('/api/curriculum/modules/eg_3_1_1');
     expect(p3Res.status()).toBe(200);
@@ -137,6 +134,19 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
     expect(p4Body.lessons.length).toBeGreaterThan(0);
     expect(p4Body.exercises.length).toBeGreaterThan(0);
 
+    for (const moduleId of ['wp_5_1_1', 'yu_6_1_1', 'yu_6_3_18']) {
+      const gaRes = await request.get(`/api/curriculum/modules/${moduleId}`);
+      expect(gaRes.status(), `Module ${moduleId} must be served at GA`).toBe(200);
+      const gaBody = (await gaRes.json()) as {
+        module: { moduleId: string };
+        lessons: unknown[];
+        exercises: unknown[];
+      };
+      expect(gaBody.module.moduleId).toBe(moduleId);
+      expect(gaBody.lessons.length).toBeGreaterThan(0);
+      expect(gaBody.exercises.length).toBeGreaterThan(0);
+    }
+
     const manifestRes = await request.get('/manifest.webmanifest');
     expect(manifestRes.status()).toBe(200);
     expect(manifestRes.headers()['content-type']).toContain('application/manifest+json');
@@ -149,6 +159,12 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
       '/learn/eg_3_1_1?tab=practice',
       '/learn/im_4_1_1?tab=practice',
       '/profile/badges',
+      '/woodpecker',
+      '/roadmap?phase=phase_5',
+      '/roadmap?phase=phase_6',
+      '/learn/wp_5_1_1?tab=practice',
+      '/learn/yu_6_1_1?tab=practice',
+      '/profile/diary',
     ]) {
       const spaDeepRes = await request.get(deepPath);
       expect(spaDeepRes.status(), `SPA fallback failed for ${deepPath}`).toBe(200);
@@ -184,7 +200,7 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
   });
 
   for (const vp of ALL_REQUIRED_VIEWPORTS) {
-    test(`zero runtime errors and zero bounding-box overflow across v0.3.0 routes at ${vp.name} (${vp.width}x${vp.height})`, async ({
+    test(`zero runtime errors and zero bounding-box overflow across v0.4.0 GA routes at ${vp.name} (${vp.width}x${vp.height})`, async ({
       page,
     }) => {
       const consoleErrors: string[] = [];
@@ -226,6 +242,18 @@ test.describe('Production Monolith Static Serving, API Contracts & Multi-Viewpor
 
         await page.goto('/profile/badges');
         await expect(page.locator(`#${ANCHORS.badgeCabinet}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
+
+        await page.goto('/roadmap?phase=phase_6');
+        await expect(page.locator(`#${ANCHORS.roadmapDrawer}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
+
+        await page.goto('/woodpecker');
+        await expect(page.locator(`#${ANCHORS.woodpeckerDashboard}`)).toBeVisible();
+        await assertZeroOverflowAndBounds(page);
+
+        await page.goto('/profile/diary');
+        await expect(page.locator(`#${ANCHORS.annotatedDiary}`)).toBeVisible();
         await assertZeroOverflowAndBounds(page);
       }
 
