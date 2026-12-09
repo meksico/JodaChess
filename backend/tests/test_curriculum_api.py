@@ -119,7 +119,8 @@ def test_static_json_catalog_loader_loads_validates_and_rejects_broken_refs(
     loaded = load_curriculum_catalog_from_dir(tmp_path)
     assert loaded.schema_version == "v1"
     assert loaded.catalog_revision == bootstrap.catalog_revision
-    assert loaded.etag == bootstrap.etag
+    assert loaded.etag.startswith('"v1-')
+    assert loaded.etag == load_curriculum_catalog_from_dir(tmp_path).etag
     assert len(loaded.phases) == 6
     assert isinstance(loaded.phases[0], CurriculumPhase)
     assert isinstance(loaded.modules[0], Module)

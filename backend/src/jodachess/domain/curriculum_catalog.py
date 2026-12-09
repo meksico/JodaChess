@@ -285,6 +285,35 @@ class CurriculumCatalog:
         return tuple(items)
 
 
+def compute_dir_bundle_etag(
+    catalog_dir: Path,
+    schema_version: str,
+    catalog_revision: str,
+    bundle_filenames: tuple[str, ...],
+) -> str:
+    """Compute a fast, zero-parse deterministic ETag over raw static JSON bundle bytes (#84)."""
+    hasher = hashlib.sha256()
+    hasher.update(schema_version.encode("utf-8"))
+    hasher.update(b"\x1f")
+    hasher.update(catalog_revision.encode("utf-8"))
+    for filename in bundle_filenames:
+        bundle_path = catalog_dir / filename
+        if not bundle_path.is_file():
+            raise AdapterConfigurationError(f"Missing static catalog bundle: {bundle_path}")
+        try:
+            raw_bytes = bundle_path.read_bytes()
+        except OSError as exc:
+            raise AdapterConfigurationError(
+                f"Failed to read static catalog JSON '{filename}': {exc}"
+            ) from exc
+        hasher.update(b"\x1e")
+        hasher.update(filename.encode("utf-8"))
+        hasher.update(b":")
+        hasher.update(raw_bytes)
+    digest = hasher.hexdigest()[:16]
+    return f'"{schema_version}-{digest}"'
+
+
 def _compute_catalog_etag(
     schema_version: str,
     catalog_revision: str,
@@ -329,6 +358,7 @@ def build_curriculum_catalog(
     exercises_p5_file: ExercisesPhase5CatalogFile | None = None,
     exercises_p6_files: tuple[ExercisesPhase6CatalogFile, ...] = (),
     loaded_bundles: tuple[str, ...] = (),
+    etag_override: str | None = None,
 ) -> CurriculumCatalog:
     """Validate cross-file referential integrity and build indexed CurriculumCatalog."""
     ordered_phases = tuple(sorted(phases_file.phases, key=lambda item: item.order))
@@ -474,14 +504,18 @@ def build_curriculum_catalog(
     ordered_badges = tuple(sorted(badges_file.badges, key=lambda item: item.order))
     badges_by_id = {badge.badge_id: badge for badge in ordered_badges}
 
-    etag = _compute_catalog_etag(
-        phases_file.schema_version,
-        phases_file.catalog_revision,
-        ordered_phases,
-        ordered_modules,
-        ordered_lessons,
-        tuple(all_exercises),
-        ordered_badges,
+    etag = (
+        etag_override
+        if etag_override is not None
+        else _compute_catalog_etag(
+            phases_file.schema_version,
+            phases_file.catalog_revision,
+            ordered_phases,
+            ordered_modules,
+            ordered_lessons,
+            tuple(all_exercises),
+            ordered_badges,
+        )
     )
     return CurriculumCatalog(
         schema_version=phases_file.schema_version,
@@ -519,6 +553,273 @@ def _load_json_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
         raise AdapterConfigurationError(
             f"Schema validation failed for static catalog '{path.name}': {exc}"
         ) from exc
+
+
+def discover_catalog_bundles(catalog_dir: Path) -> tuple[str, ...]:
+    """Validate required catalog bundles exist and return ordered present filenames (#84)."""
+    if not catalog_dir.is_dir():
+        raise AdapterConfigurationError(
+            f"Static catalog directory does not exist: {catalog_dir}"
+        )
+    discovered: list[str] = []
+    for filename in CATALOG_BUNDLE_FILENAMES:
+        bundle_path = catalog_dir / filename
+        if not bundle_path.is_file():
+            raise AdapterConfigurationError(f"Missing static catalog bundle: {bundle_path}")
+        discovered.append(filename)
+    for filename in OPTIONAL_LESSON_BUNDLE_FILENAMES:
+        if (catalog_dir / filename).is_file():
+            discovered.append(filename)
+    for filename in ("exercises_p3.json", "exercises_p4.json", "exercises_p5.json"):
+        if (catalog_dir / filename).is_file():
+            discovered.append(filename)
+    for filename in OPTIONAL_PHASE6_EXERCISE_FILENAMES:
+        if (catalog_dir / filename).is_file():
+            discovered.append(filename)
+    return tuple(discovered)
+
+
+def load_core_catalog_metadata(catalog_dir: Path) -> CurriculumCatalog:
+    """Load only phases, modules, badges, and fast directory ETag without exercise pools (#84)."""
+    bundle_filenames = discover_catalog_bundles(catalog_dir)
+    phases_file = _load_json_model(catalog_dir / "phases.json", PhasesCatalogFile)
+    modules_file = _load_json_model(catalog_dir / "modules.json", ModulesCatalogFile)
+    badges_file = _load_json_model(catalog_dir / "badges.json", BadgesCatalogFile)
+
+    ordered_phases = tuple(sorted(phases_file.phases, key=lambda item: item.order))
+    phases_by_id = {phase.phase_id: phase for phase in ordered_phases}
+    phase_order_map = {phase.phase_id: phase.order for phase in ordered_phases}
+
+    for mod in modules_file.modules:
+        if mod.phase_id not in phases_by_id:
+            raise AdapterConfigurationError(
+                f"Module '{mod.module_id}' references unknown phaseId '{mod.phase_id}'."
+            )
+
+    ordered_modules = tuple(
+        sorted(
+            modules_file.modules,
+            key=lambda item: (phase_order_map[item.phase_id], item.order, item.module_id),
+        )
+    )
+    modules_by_id = {mod.module_id: mod for mod in ordered_modules}
+
+    for phase in ordered_phases:
+        req_mod = phase.unlock_gate.required_module_id
+        if req_mod is not None and req_mod not in modules_by_id:
+            raise AdapterConfigurationError(
+                f"Phase '{phase.phase_id}' unlockGate references unknown moduleId '{req_mod}'."
+            )
+
+    for mod in ordered_modules:
+        req_mod = mod.exit_gate.required_module_id
+        if req_mod is not None and req_mod not in modules_by_id:
+            raise AdapterConfigurationError(
+                f"Module '{mod.module_id}' exitGate references unknown moduleId '{req_mod}'."
+            )
+        for reset_mod in mod.exit_gate.reset_block_module_ids:
+            if reset_mod not in modules_by_id:
+                raise AdapterConfigurationError(
+                    f"Module '{mod.module_id}' exitGate resetBlockModuleIds references "
+                    f"unknown moduleId '{reset_mod}'."
+                )
+
+    modules_by_phase_lists: dict[str, list[Module]] = {
+        phase.phase_id: [] for phase in ordered_phases
+    }
+    for mod in ordered_modules:
+        modules_by_phase_lists[mod.phase_id].append(mod)
+    modules_by_phase = {
+        pid: tuple(mods) for pid, mods in modules_by_phase_lists.items()
+    }
+
+    ordered_badges = tuple(sorted(badges_file.badges, key=lambda item: item.order))
+    badges_by_id = {badge.badge_id: badge for badge in ordered_badges}
+    etag = compute_dir_bundle_etag(
+        catalog_dir,
+        phases_file.schema_version,
+        phases_file.catalog_revision,
+        bundle_filenames,
+    )
+    return CurriculumCatalog(
+        schema_version=phases_file.schema_version,
+        catalog_revision=phases_file.catalog_revision,
+        etag=etag,
+        phases=ordered_phases,
+        modules=ordered_modules,
+        lessons=(),
+        exercises=(),
+        badges=ordered_badges,
+        phases_by_id=phases_by_id,
+        modules_by_id=modules_by_id,
+        modules_by_phase=modules_by_phase,
+        lessons_by_module={},
+        exercises_by_module={},
+        exercises_by_id={},
+        badges_by_id=badges_by_id,
+        loaded_bundles=bundle_filenames,
+    )
+
+
+def validate_and_index_lessons(
+    lessons: list[LessonBlock],
+    modules_by_id: dict[str, Module],
+) -> dict[str, tuple[LessonBlock, ...]]:
+    """Validate lesson referential integrity and group ordered lessons by moduleId (#84)."""
+    grouped: dict[str, list[LessonBlock]] = {}
+    seen_ids: set[str] = set()
+    for lesson in lessons:
+        if lesson.lesson_id in seen_ids:
+            raise AdapterConfigurationError(
+                f"Duplicate lessonId '{lesson.lesson_id}' across static catalog bundles."
+            )
+        seen_ids.add(lesson.lesson_id)
+        target_mod = modules_by_id.get(lesson.module_id)
+        if target_mod is None:
+            raise AdapterConfigurationError(
+                f"Lesson '{lesson.lesson_id}' references unknown moduleId '{lesson.module_id}'."
+            )
+        if lesson.phase_id != target_mod.phase_id:
+            raise AdapterConfigurationError(
+                f"Lesson '{lesson.lesson_id}' phaseId '{lesson.phase_id}' does not match "
+                f"module '{target_mod.module_id}' phaseId '{target_mod.phase_id}'."
+            )
+        grouped.setdefault(lesson.module_id, []).append(lesson)
+    return {
+        mid: tuple(sorted(items, key=lambda item: (item.order, item.lesson_id)))
+        for mid, items in grouped.items()
+    }
+
+
+def validate_and_index_exercises(
+    exercises: list[ExerciseItem],
+    modules_by_id: dict[str, Module],
+) -> tuple[dict[str, tuple[ExerciseItem, ...]], dict[str, ExerciseItem]]:
+    """Validate exercise referential integrity and index by moduleId and exerciseId (#84)."""
+    by_id: dict[str, ExerciseItem] = {}
+    by_module_lists: dict[str, list[ExerciseItem]] = {}
+    for ex in exercises:
+        if ex.exercise_id in by_id:
+            raise AdapterConfigurationError(
+                f"Duplicate exerciseId '{ex.exercise_id}' across static catalog bundles."
+            )
+        target_mod = modules_by_id.get(ex.module_id)
+        if target_mod is None:
+            raise AdapterConfigurationError(
+                f"Exercise '{ex.exercise_id}' references unknown moduleId '{ex.module_id}'."
+            )
+        if ex.phase_id != target_mod.phase_id:
+            raise AdapterConfigurationError(
+                f"Exercise '{ex.exercise_id}' phaseId '{ex.phase_id}' does not match "
+                f"module '{target_mod.module_id}' phaseId '{target_mod.phase_id}'."
+            )
+        allowed_modes = {target_mod.primary_mode, *target_mod.secondary_modes}
+        if ex.mode not in allowed_modes:
+            raise AdapterConfigurationError(
+                f"Exercise '{ex.exercise_id}' mode '{ex.mode}' is not declared on "
+                f"module '{target_mod.module_id}' ({sorted(allowed_modes)})."
+            )
+        if isinstance(ex, ExamExerciseSpec) and ex.color_tier != target_mod.sub_tier:
+            raise AdapterConfigurationError(
+                f"Exercise '{ex.exercise_id}' colorTier '{ex.color_tier}' does not match "
+                f"module '{target_mod.module_id}' subTier '{target_mod.sub_tier}'."
+            )
+        solution_tree = getattr(ex, "solution_tree", None)
+        if isinstance(solution_tree, PuzzleSolutionTree):
+            remedial_id = solution_tree.remedial_module_id
+            if remedial_id is not None and remedial_id not in modules_by_id:
+                raise AdapterConfigurationError(
+                    f"Exercise '{ex.exercise_id}' remedialModuleId '{remedial_id}' not found."
+                )
+        by_id[ex.exercise_id] = ex
+        by_module_lists.setdefault(ex.module_id, []).append(ex)
+
+    by_module = {
+        mid: tuple(
+            sorted(items, key=lambda item: item.exam_slot)
+            if items and all(isinstance(item, ExamExerciseSpec) for item in items)
+            else items
+        )
+        for mid, items in by_module_lists.items()
+    }
+    return by_module, by_id
+
+
+def load_phase_lessons_from_dir(
+    catalog_dir: Path,
+    phase_id: str,
+    modules_by_id: dict[str, Module],
+) -> dict[str, tuple[LessonBlock, ...]]:
+    """Lazily load and validate only the lesson bundle covering phase_id (#84)."""
+    filename_map: dict[str, str] = {
+        "phase_1": "lessons_p1_p2.json",
+        "phase_2": "lessons_p1_p2.json",
+        "phase_3": "lessons_p3.json",
+        "phase_4": "lessons_p4.json",
+        "phase_5": "lessons_p5.json",
+        "phase_6": "lessons_p6.json",
+    }
+    filename = filename_map.get(phase_id)
+    if filename is None:
+        return {}
+    bundle_path = catalog_dir / filename
+    if not bundle_path.is_file():
+        if filename in CATALOG_BUNDLE_FILENAMES:
+            raise AdapterConfigurationError(f"Missing static catalog bundle: {bundle_path}")
+        return {}
+    lessons_file = _load_json_model(bundle_path, LessonsCatalogFile)
+    return validate_and_index_lessons(list(lessons_file.lessons), modules_by_id)
+
+
+def load_phase_exercises_from_dir(
+    catalog_dir: Path,
+    phase_id: str,
+    modules_by_id: dict[str, Module],
+    *,
+    color_tier: YusupovColorTier | None = None,
+) -> tuple[dict[str, tuple[ExerciseItem, ...]], dict[str, ExerciseItem]]:
+    """Lazily load and validate only the exercise bundle(s) for phase_id / color_tier (#84)."""
+    exercises: list[ExerciseItem] = []
+    if phase_id == "phase_1":
+        loaded = _load_json_model(
+            catalog_dir / "exercises_p1.json",
+            ExercisesPhase1CatalogFile,
+        )
+        exercises.extend(loaded.exercises)
+    elif phase_id == "phase_2":
+        loaded = _load_json_model(
+            catalog_dir / "exercises_p2.json",
+            ExercisesPhase2CatalogFile,
+        )
+        exercises.extend(loaded.exercises)
+    elif phase_id == "phase_3":
+        p3_path = catalog_dir / "exercises_p3.json"
+        if p3_path.is_file():
+            exercises.extend(_load_json_model(p3_path, ExercisesPhase3CatalogFile).exercises)
+    elif phase_id == "phase_4":
+        p4_path = catalog_dir / "exercises_p4.json"
+        if p4_path.is_file():
+            exercises.extend(_load_json_model(p4_path, ExercisesPhase4CatalogFile).exercises)
+    elif phase_id == "phase_5":
+        p5_path = catalog_dir / "exercises_p5.json"
+        if p5_path.is_file():
+            exercises.extend(_load_json_model(p5_path, ExercisesPhase5CatalogFile).exercises)
+    elif phase_id == "phase_6":
+        tier_files: dict[YusupovColorTier, str] = {
+            "Orange": "exercises_p6_orange.json",
+            "Blue": "exercises_p6_blue.json",
+            "Green": "exercises_p6_green.json",
+        }
+        selected_filenames = (
+            (tier_files[color_tier],)
+            if color_tier is not None
+            else OPTIONAL_PHASE6_EXERCISE_FILENAMES
+        )
+        for filename in selected_filenames:
+            p6_path = catalog_dir / filename
+            if p6_path.is_file():
+                exercises.extend(_load_json_model(p6_path, ExercisesPhase6CatalogFile).exercises)
+    return validate_and_index_exercises(exercises, modules_by_id)
 
 
 def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
@@ -588,6 +889,13 @@ def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
             loaded_bundles.append(filename)
     exercises_p6_files = tuple(exercises_p6_files_list)
 
+    bundle_tuple = tuple(loaded_bundles)
+    dir_etag = compute_dir_bundle_etag(
+        catalog_dir,
+        phases_file.schema_version,
+        phases_file.catalog_revision,
+        bundle_tuple,
+    )
     return build_curriculum_catalog(
         phases_file=phases_file,
         modules_file=modules_file,
@@ -600,7 +908,8 @@ def load_curriculum_catalog_from_dir(catalog_dir: Path) -> CurriculumCatalog:
         exercises_p4_file=exercises_p4_file,
         exercises_p5_file=exercises_p5_file,
         exercises_p6_files=exercises_p6_files,
-        loaded_bundles=tuple(loaded_bundles),
+        loaded_bundles=bundle_tuple,
+        etag_override=dir_etag,
     )
 
 

@@ -2,6 +2,17 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.8] - 2026-12-09
+
+### Added
+- Added paginated `GET /api/games/diary` endpoint (`backend/src/jodachess/domain/game_diary.py`, `AnnotatedDiaryResponse` & `DiaryModeFilter` in `domain/models.py`, `list_annotated_games` across `StoragePort`, `InMemoryStorageAdapter`, and `FirestoreStorageAdapter` reusing Composite Index #1 `uid ASC, createdAt DESC` with 100% parity) filtering games with completed `selfReview`, supporting `limit`, opaque cursor pagination, `mode`, Silman Move-12 `imbalance`, and `qualifiedOnly` (`STRK-08`) filters plus `qualifiedCount` and `move12Count` progress KPIs (`#84`, `REQ-UX-010`, `REQ-NFR-001`).
+- Registered canonical `/profile/diary` deep-link route (`mode`, `imbalance`, `qualified`, `settings`) in `frontend/src/shared/routes.ts` and BEM anchors (`annotated-diary`, `annotated-diary__summary`, `annotated-diary__filters`, `annotated-diary__list`, `annotated-diary__pagination`) in `frontend/src/shared/anchors.ts`; wired `getAnnotatedDiary` in `ApiPort` and `HttpApiAdapter` with offline fallback (`#84`, `REQ-UX-010`).
+- Built bilingual (`EN`/`UK`) `frontend/src/components/AnnotatedDiaryView.tsx` displaying annotated Rapid & Sparring games, `STRK-08` / `YU-6.3.18` & Move-12 / `ACH-PH-04` progress counters, Move-12 Silman imbalance chips, turning points, expandable unassisted notes, compact 5D skill breakdown, cursor pagination, and direct `5D Scorecard` / `Edit Review` navigation links wired from the Account Menu and Badge Cabinet (`#84`, `REQ-UX-010`).
+- Added comprehensive end-to-end 32-badge HTTP integration test (`ACH-PH/CG/PR/ST-01..08`, asserting `32/32` unlocked via live FastAPI routes) in `backend/tests/test_achievement_engine.py`, diary parity & lazy-catalog benchmark tests in `backend/tests/test_annotated_diary.py`, Vitest coverage in `frontend/src/components/AnnotatedDiaryView.test.tsx`, and 9-viewport Playwright E2E audit in `frontend/e2e/annotated-diary.spec.ts` (`#84`, `REQ-GAM-003`, `REQ-UX-010`).
+
+### Changed
+- Optimized `StaticJsonCatalogAdapter` and `domain/curriculum_catalog.py` with thread-safe per-phase (and per-Phase-6 Orange/Blue/Green tier) lazy/cached lesson & exercise pool loading plus fast zero-parse raw-bytes bundle ETag hashing (`compute_dir_bundle_etag`), slashing cold-start initialization from `~262ms` to `~26ms` (`<250ms` CI budget, `0` eager exercise JSON parses on metadata routes, `<=512Mi` Cloud Run RSS memory ceiling) (`#84`, `REQ-NFR-001`, `REQ-UX-010`).
+
 ## [0.4.7] - 2026-12-09
 
 ### Added

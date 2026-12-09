@@ -5,6 +5,7 @@ import type { PresetTurningPointKey, SilmanImbalanceKey } from '../domain/selfRe
 import type {
   BadgeFamilyFilter,
   BadgeRankFilter,
+  DiaryModeFilter,
   EtudeId,
   RapidTimeControl,
   RouteNoticeKey,
@@ -932,6 +933,52 @@ export interface CopyDictionary {
     examLockedPreview: string;
     examSubmitError: string;
     routeNotices: Record<RouteNoticeKey, string>;
+  };
+  diary: {
+    navDiary: string;
+    viewAria: string;
+    title: string;
+    subtitle: (total: number) => string;
+    summaryAria: string;
+    filtersAria: string;
+    listAria: string;
+    paginationAria: string;
+    kpiTotalLabel: string;
+    kpiQualifiedLabel: string;
+    kpiQualifiedProgress: (count: number, goal: number) => string;
+    kpiMove12Label: string;
+    kpiMove12Progress: (count: number, goal: number) => string;
+    modeFilterAria: string;
+    modeLabels: Record<DiaryModeFilter, string>;
+    qualifiedOnlyBtn: string;
+    imbalanceFilterLabel: string;
+    imbalanceAllOption: string;
+    resetFiltersBtn: string;
+    matchesCount: (shown: number, total: number) => string;
+    loading: string;
+    loadError: string;
+    retryBtn: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    emptyFilteredTitle: string;
+    startRapidCta: string;
+    openBadgesBtn: string;
+    qualifiedBadge: string;
+    earlyRevealBadge: string;
+    move12SectionLabel: string;
+    turningPointsSectionLabel: string;
+    notesSectionLabel: string;
+    highlightMoveLabel: string;
+    wordCountLabel: (words: number) => string;
+    variationCountLabel: (count: number) => string;
+    movesCountLabel: (moves: number) => string;
+    resultLabels: Record<'win' | 'loss' | 'draw', string>;
+    openScorecardBtn: string;
+    editReviewBtn: string;
+    expandNotesBtn: string;
+    collapseNotesBtn: string;
+    loadMoreBtn: string;
+    loadingMoreBtn: string;
   };
 }
 
@@ -2311,6 +2358,61 @@ export const COPY: Record<Lang, CopyDictionary> = {
         unknownRoute: 'Route not found — returned to Play Arena.',
       },
     },
+    diary: {
+      navDiary: '📓 Annotated Diary',
+      viewAria: 'Annotated Rapid Game Diary',
+      title: 'Annotated Game Diary',
+      subtitle: (total) => `${total} annotated`,
+      summaryAria: 'Annotated diary progress summary',
+      filtersAria: 'Annotated diary filters',
+      listAria: 'Annotated games list',
+      paginationAria: 'Annotated diary pagination',
+      kpiTotalLabel: 'Annotated',
+      kpiQualifiedLabel: 'STRK-08 / YU-6.3.18',
+      kpiQualifiedProgress: (count, goal) => `${count}/${goal} qualified`,
+      kpiMove12Label: 'Move-12 / ACH-PH-04',
+      kpiMove12Progress: (count, goal) => `${count}/${goal} audited`,
+      modeFilterAria: 'Filter annotated games by mode',
+      modeLabels: {
+        all: 'All Modes',
+        rapid_training: 'Rapid Training',
+        sparring: 'Sparring',
+      },
+      qualifiedOnlyBtn: 'STRK-08 Qualified Only',
+      imbalanceFilterLabel: 'Move-12 Imbalance',
+      imbalanceAllOption: 'All 7 Silman Imbalances',
+      resetFiltersBtn: 'Reset Filters',
+      matchesCount: (shown, total) => `Showing ${shown} of ${total} annotated games`,
+      loading: 'Loading your annotated game diary...',
+      loadError: 'Could not load annotated games. Check your connection and retry.',
+      retryBtn: 'Retry',
+      emptyTitle: 'No annotated games yet',
+      emptyDesc:
+        'Play a Rapid Training game (15+10 or 10+5), run your Move-12 Check-In, and save an unassisted Self-Review before revealing the engine.',
+      emptyFilteredTitle: 'No annotated games match your active filters.',
+      startRapidCta: 'Play Rapid 15+10 (Move-12)',
+      openBadgesBtn: 'Badges',
+      qualifiedBadge: 'STRK-08 Qualified',
+      earlyRevealBadge: 'Engine Revealed Early',
+      move12SectionLabel: 'Move-12 Imbalances',
+      turningPointsSectionLabel: 'Turning Points',
+      notesSectionLabel: 'Unassisted Notes',
+      highlightMoveLabel: 'Highlight',
+      wordCountLabel: (words) => `${words} words`,
+      variationCountLabel: (count) => `${count} var.`,
+      movesCountLabel: (moves) => `${moves} moves`,
+      resultLabels: {
+        win: 'Win',
+        loss: 'Loss',
+        draw: 'Draw',
+      },
+      openScorecardBtn: '5D Scorecard',
+      editReviewBtn: 'Edit Review',
+      expandNotesBtn: 'Read full notes',
+      collapseNotesBtn: 'Show less',
+      loadMoreBtn: 'Load More Games',
+      loadingMoreBtn: 'Loading...',
+    },
   },
   uk: {
     guardAria: 'Контроль орієнтації екрана',
@@ -3687,6 +3789,61 @@ export const COPY: Record<Lang, CopyDictionary> = {
         missingModule: 'Навчальний модуль не знайдено — повернення до дорожньої карти.',
         unknownRoute: 'Сторінку не знайдено — повернення на ігрову арену.',
       },
+    },
+    diary: {
+      navDiary: '📓 Щоденник партій',
+      viewAria: 'Щоденник анотованих рапід-партій',
+      title: 'Щоденник партій',
+      subtitle: (total) => `${total} анотованих`,
+      summaryAria: 'Зведення прогресу щоденника партій',
+      filtersAria: 'Фільтри щоденника партій',
+      listAria: 'Список анотованих партій',
+      paginationAria: 'Пагінація щоденника партій',
+      kpiTotalLabel: 'Анотовано',
+      kpiQualifiedLabel: 'STRK-08 / YU-6.3.18',
+      kpiQualifiedProgress: (count, goal) => `${count}/${goal} залікових`,
+      kpiMove12Label: 'Хід 12 / ACH-PH-04',
+      kpiMove12Progress: (count, goal) => `${count}/${goal} з аналізом`,
+      modeFilterAria: 'Фільтр анотованих партій за режимом',
+      modeLabels: {
+        all: 'Усі режими',
+        rapid_training: 'Рапід-тренування',
+        sparring: 'Спаринг',
+      },
+      qualifiedOnlyBtn: 'Лише залікові STRK-08',
+      imbalanceFilterLabel: 'Дисбаланс (хід 12)',
+      imbalanceAllOption: 'Усі 7 дисбалансів Сільмана',
+      resetFiltersBtn: 'Скинути фільтри',
+      matchesCount: (shown, total) => `Показано ${shown} із ${total} анотованих партій`,
+      loading: 'Завантажуємо ваш щоденник партій...',
+      loadError: 'Не вдалося завантажити щоденник партій. Спробуйте ще раз.',
+      retryBtn: 'Повторити',
+      emptyTitle: 'Ще немає анотованих партій',
+      emptyDesc:
+        'Зіграйте рапід-партію (15+10 або 10+5), заповніть перевірку на 12-му ході та збережіть самостійний розбір до ввімкнення рушія.',
+      emptyFilteredTitle: 'Жодна анотована партія не відповідає фільтрам.',
+      startRapidCta: 'Грати рапід 15+10 (Хід 12)',
+      openBadgesBtn: 'Нагороди',
+      qualifiedBadge: 'Залік STRK-08',
+      earlyRevealBadge: 'Рушій відкрито раніше',
+      move12SectionLabel: 'Дисбаланси на 12-му ході',
+      turningPointsSectionLabel: 'Переломні моменти',
+      notesSectionLabel: 'Самостійні нотатки',
+      highlightMoveLabel: 'Найкращий хід',
+      wordCountLabel: (words) => `${words} сл.`,
+      variationCountLabel: (count) => `${count} вар.`,
+      movesCountLabel: (moves) => `${moves} ход.`,
+      resultLabels: {
+        win: 'Перемога',
+        loss: 'Поразка',
+        draw: 'Нічия',
+      },
+      openScorecardBtn: '5D-картка',
+      editReviewBtn: 'Редагувати розбір',
+      expandNotesBtn: 'Читати повністю',
+      collapseNotesBtn: 'Згорнути',
+      loadMoreBtn: 'Завантажити ще партії',
+      loadingMoreBtn: 'Завантаження...',
     },
   },
 };

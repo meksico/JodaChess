@@ -37,8 +37,10 @@ from jodachess.domain.achievement_engine import (
     evaluate_game_achievements,
     evaluate_profile_settings_achievements,
 )
+from jodachess.domain.catalog_schemas import YusupovColorTier
 from jodachess.domain.curriculum_catalog import (
     WOODPECKER_BOTTLENECK_MODULE_IDS,
+    CurriculumCatalog,
     CurriculumModuleDetailResponse,
     CurriculumPhasesResponse,
     MistakeVaultItem,
@@ -55,15 +57,21 @@ from jodachess.domain.feedback_analytics import (
     DEFAULT_ADMIN_FEEDBACK_LIMIT,
     MAX_ADMIN_FEEDBACK_LIMIT,
 )
+from jodachess.domain.game_diary import (
+    DEFAULT_DIARY_LIMIT,
+    MAX_DIARY_LIMIT,
+)
 from jodachess.domain.models import (
     APP_VERSION,
     AdminFeedbackFilter,
     AdminFeedbackResponse,
+    AnnotatedDiaryResponse,
     AuthConfigResponse,
     CoachCommentRequest,
     CoachCommentResponse,
     CurriculumSessionCreateRequest,
     CurriculumSessionResponse,
+    DiaryModeFilter,
     ErrorResponse,
     ExamSessionDeleteResponse,
     ExamSessionResponse,
@@ -155,6 +163,29 @@ def _get_container(request: Request) -> AppContainer:
     """Retrieve the AppContainer stored on FastAPI application state."""
     container: AppContainer = request.app.state.container
     return container
+
+
+def _get_metadata_catalog(container: AppContainer) -> CurriculumCatalog:
+    """Fetch lightweight metadata catalog without loading heavy exercise bundles (#84)."""
+    meta_fn = getattr(container.catalog, "get_metadata_catalog", None)
+    if callable(meta_fn):
+        result: CurriculumCatalog = meta_fn()
+        return result
+    return container.catalog.get_catalog()
+
+
+def _get_phase_catalog(
+    container: AppContainer,
+    phase_id: str,
+    *,
+    color_tier: YusupovColorTier | None = None,
+) -> CurriculumCatalog:
+    """Fetch a phase-scoped catalog view using per-phase lazy exercise caching (#84)."""
+    phase_fn = getattr(container.catalog, "get_phase_catalog", None)
+    if callable(phase_fn):
+        result: CurriculumCatalog = phase_fn(phase_id, color_tier=color_tier)
+        return result
+    return container.catalog.get_catalog()
 
 
 def _verify_auth_user(
@@ -381,7 +412,7 @@ def _register_api_routes(app: FastAPI) -> None:
             or payload.settings.rest_days is not None
         )
         if settings_updated:
-            catalog = container.catalog.get_catalog()
+            catalog = _get_metadata_catalog(container)
             existing_rest_badge = container.storage.get_achievement(
                 updated_user.uid,
                 HEALTHY_REST_BADGE_ID,
@@ -484,7 +515,7 @@ def _register_api_routes(app: FastAPI) -> None:
             )
             phase4_exit_mastered = p4_prog is not None and p4_prog.status == "mastered"
 
-        catalog = container.catalog.get_catalog()
+        catalog = _get_metadata_catalog(container)
         stored_achievements = container.storage.list_achievements(user.uid)
         phase6_exit_ready = False
         if (
@@ -556,6 +587,37 @@ def _register_api_routes(app: FastAPI) -> None:
     ) -> list[GameRecord]:
         """List completed games saved by the authenticated player (newest first)."""
         return container.storage.list_games(user.uid)
+
+    @app.get(
+        "/api/games/diary",
+        response_model=AnnotatedDiaryResponse,
+        response_model_by_alias=True,
+        tags=["games"],
+    )
+    def get_annotated_diary(
+        response: Response,
+        user: Annotated[UserProfile, Depends(_verify_auth_user)],
+        container: Annotated[AppContainer, Depends(_get_container)],
+        limit: Annotated[
+            int,
+            Query(ge=1, le=MAX_DIARY_LIMIT),
+        ] = DEFAULT_DIARY_LIMIT,
+        cursor: Annotated[str | None, Query()] = None,
+        mode: Annotated[DiaryModeFilter, Query()] = "all",
+        imbalance: Annotated[str | None, Query()] = None,
+        qualified_only: Annotated[bool, Query(alias="qualifiedOnly")] = False,
+    ) -> AnnotatedDiaryResponse:
+        """List paginated games with completed selfReview ordered newest first (#84)."""
+        result = container.storage.list_annotated_games(
+            user.uid,
+            limit=limit,
+            cursor=cursor,
+            mode=mode,
+            imbalance=imbalance,
+            qualified_only=qualified_only,
+        )
+        response.headers["Cache-Control"] = "private, no-cache"
+        return result
 
     @app.get(
         "/api/games/{game_id}",
@@ -651,7 +713,7 @@ def _register_api_routes(app: FastAPI) -> None:
         phase_id: Annotated[str | None, Query(alias="phaseId")] = None,
     ) -> CurriculumPhasesResponse:
         """Return static curriculum phases/modules hydrated with user progress (0 catalog reads)."""
-        catalog = container.catalog.get_catalog()
+        catalog = _get_metadata_catalog(container)
         stored_progress = container.storage.list_module_progress(user.uid)
         p4_mastered = any(
             item.module_id == PHASE_4_EXIT_MODULE_ID and item.status == "mastered"
@@ -709,10 +771,16 @@ def _register_api_routes(app: FastAPI) -> None:
         ] = None,
     ) -> CurriculumModuleDetailResponse:
         """Return module metadata, bilingual lessons, drawn exercises, and user progress."""
-        catalog = container.catalog.get_catalog()
-        module = catalog.modules_by_id.get(module_id)
+        meta_catalog = _get_metadata_catalog(container)
+        module = meta_catalog.modules_by_id.get(module_id)
         if module is None:
             raise NotFoundError(f"Curriculum module '{module_id}' was not found.")
+        tier: YusupovColorTier | None = (
+            module.sub_tier  # type: ignore[assignment]
+            if module.phase_id == "phase_6" and module.sub_tier in {"Orange", "Blue", "Green"}
+            else None
+        )
+        catalog = _get_phase_catalog(container, module.phase_id, color_tier=tier)
         phase = catalog.phases_by_id[module.phase_id]
         stored_progress = container.storage.list_module_progress(user.uid)
         progress_by_module = {item.module_id: item for item in stored_progress}
@@ -793,7 +861,6 @@ def _register_api_routes(app: FastAPI) -> None:
         module_id: Annotated[str | None, Query(alias="moduleId")] = None,
     ) -> MistakeVaultResponse:
         """Return the player's active Mistake Vault re-drill queue enriched from catalog."""
-        catalog = container.catalog.get_catalog()
         states = container.storage.list_mistake_vault(
             user.uid,
             limit=limit,
@@ -801,8 +868,8 @@ def _register_api_routes(app: FastAPI) -> None:
         )
         items: list[MistakeVaultItem] = []
         for state in states:
-            exercise = catalog.exercises_by_id.get(state.exercise_id)
-            mod = catalog.modules_by_id.get(state.module_id)
+            exercise = container.catalog.get_exercise(state.exercise_id)
+            mod = container.catalog.get_module(state.module_id)
             items.append(
                 MistakeVaultItem(
                     state=state,
@@ -824,7 +891,20 @@ def _register_api_routes(app: FastAPI) -> None:
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> CurriculumSessionResponse:
         """Idempotently score a curriculum session and update progress & Mistake Vault."""
-        catalog = container.catalog.get_catalog()
+        meta_catalog = _get_metadata_catalog(container)
+        target_mod = meta_catalog.modules_by_id.get(payload.module_id)
+        if target_mod is not None:
+            tier: YusupovColorTier | None = (
+                target_mod.sub_tier  # type: ignore[assignment]
+                if (
+                    target_mod.phase_id == "phase_6"
+                    and target_mod.sub_tier in {"Orange", "Blue", "Green"}
+                )
+                else None
+            )
+            catalog = _get_phase_catalog(container, target_mod.phase_id, color_tier=tier)
+        else:
+            catalog = meta_catalog
         stored_progress = container.storage.list_module_progress(user.uid)
         is_replay = any(
             item.module_id == payload.module_id
@@ -969,7 +1049,7 @@ def _register_api_routes(app: FastAPI) -> None:
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> ExamSessionResponse:
         """Fetch resumable Phase 6 LESSON_EXAM checkpoint & cooldown status (0 writes)."""
-        catalog = container.catalog.get_catalog()
+        catalog = _get_metadata_catalog(container)
         module = validate_exam_module(
             catalog,
             module_id,
@@ -1024,7 +1104,7 @@ def _register_api_routes(app: FastAPI) -> None:
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> ExamSessionResponse:
         """Persist resumable LESSON_EXAM checkpoint; rejects locked/active cooldown (403)."""
-        catalog = container.catalog.get_catalog()
+        catalog = _get_metadata_catalog(container)
         module = validate_exam_module(
             catalog,
             module_id,
@@ -1076,7 +1156,7 @@ def _register_api_routes(app: FastAPI) -> None:
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> ExamSessionDeleteResponse:
         """Delete a saved resumable Phase 6 LESSON_EXAM checkpoint."""
-        catalog = container.catalog.get_catalog()
+        catalog = _get_metadata_catalog(container)
         module = validate_exam_module(
             catalog,
             module_id,
@@ -1097,7 +1177,7 @@ def _register_api_routes(app: FastAPI) -> None:
         container: Annotated[AppContainer, Depends(_get_container)],
     ) -> GamificationSummaryResponse:
         """Return projected user_streak_states + merged 32 catalog badges (0 writes)."""
-        catalog = container.catalog.get_catalog()
+        catalog = _get_metadata_catalog(container)
         stored_streak = container.storage.get_streak_state(user.uid)
         stored_achievements = container.storage.list_achievements(user.uid)
         summary = build_gamification_summary(

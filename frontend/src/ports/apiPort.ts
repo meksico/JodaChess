@@ -2,6 +2,8 @@ import type { AdminFilter, PhaseId } from '../shared/routes';
 import type {
   AdminFeedbackData,
   AdminFeedbackQueryOptions,
+  AnnotatedDiaryQueryOptions,
+  AnnotatedDiaryResponse,
   CoachCommentRequest,
   CoachCommentResponse,
   CurriculumModuleDetailResponse,
@@ -96,6 +98,7 @@ export interface ApiPort {
   createGameSession?(payload?: GameSessionCreateRequest): Promise<GameSessionResponse>;
   saveGame(payload: GameCreateRequest): Promise<GameCreateResponse>;
   getGame(gameId: string): Promise<GameSummary | null>;
+  getAnnotatedDiary?(options?: AnnotatedDiaryQueryOptions): Promise<AnnotatedDiaryResponse>;
   getAdminFeedback(
     filter: AdminFilter,
     options?: AdminFeedbackQueryOptions,

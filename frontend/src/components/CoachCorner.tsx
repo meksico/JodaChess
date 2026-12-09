@@ -322,6 +322,16 @@ export function CoachCorner({
           >
             {t.gamification.navBadges}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              onCloseAccount();
+              onNavigate({ name: 'diary', mode: 'all' });
+            }}
+            className="rounded-lg bg-indigo-500/15 px-2.5 py-1.5 text-left text-[11px] font-bold text-indigo-100 hover:bg-indigo-500/25"
+          >
+            {t.diary.navDiary}
+          </button>
           {onOpenSettings && (
             <button
               type="button"

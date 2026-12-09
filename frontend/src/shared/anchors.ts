@@ -92,6 +92,11 @@ export const ANCHORS = {
   badgeCabinetSummary: 'badge-cabinet__summary',
   badgeCabinetFilters: 'badge-cabinet__filters',
   badgeCabinetGrid: 'badge-cabinet__grid',
+  annotatedDiary: 'annotated-diary',
+  annotatedDiarySummary: 'annotated-diary__summary',
+  annotatedDiaryFilters: 'annotated-diary__filters',
+  annotatedDiaryList: 'annotated-diary__list',
+  annotatedDiaryPagination: 'annotated-diary__pagination',
   toastBanner: 'toast-banner',
 } as const;
 

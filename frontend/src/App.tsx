@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultAuthAdapter } from './adapters/firebaseAuthAdapter';
 import { defaultApiAdapter } from './adapters/httpApiAdapter';
 import { AdminFeedbackShell } from './components/AdminFeedbackShell';
+import { AnnotatedDiaryView } from './components/AnnotatedDiaryView';
 import { BadgeCabinetView } from './components/BadgeCabinetView';
 import { LessonCardRunner } from './components/LessonCardRunner';
 import { MistakeVaultView } from './components/MistakeVaultView';
@@ -86,6 +87,14 @@ function stripSettingsParam(route: AppRoute): AppRoute {
   if (route.name === 'badges') {
     return { name: 'badges', family: route.family, rank: route.rank };
   }
+  if (route.name === 'diary') {
+    return {
+      name: 'diary',
+      mode: route.mode,
+      ...(route.imbalance ? { imbalance: route.imbalance } : {}),
+      ...(route.qualifiedOnly ? { qualifiedOnly: true } : {}),
+    };
+  }
   if (route.name === 'woodpecker') {
     return route.cycle !== undefined
       ? { name: 'woodpecker', cycle: route.cycle }
@@ -116,6 +125,15 @@ function withSettingsOpen(route: AppRoute): AppRoute | null {
   }
   if (route.name === 'badges') {
     return { name: 'badges', family: route.family, rank: route.rank, settings: 'open' };
+  }
+  if (route.name === 'diary') {
+    return {
+      name: 'diary',
+      mode: route.mode,
+      ...(route.imbalance ? { imbalance: route.imbalance } : {}),
+      ...(route.qualifiedOnly ? { qualifiedOnly: true } : {}),
+      settings: 'open',
+    };
   }
   if (route.name === 'woodpecker') {
     return {
@@ -182,6 +200,7 @@ export function App({
     (route.name === 'play' ||
       route.name === 'roadmap' ||
       route.name === 'badges' ||
+      route.name === 'diary' ||
       route.name === 'woodpecker') &&
     route.settings === 'open';
   const isSettingsOpen = routeHasSettingsOpen || localSettingsOpen;
@@ -694,6 +713,42 @@ export function App({
             })
           }
           onRefresh={() => void refreshGamificationSummary()}
+          onOpenDiary={() => navigate({ name: 'diary', mode: 'all' })}
+          onOpenSettings={handleOpenSettings}
+          onToggleLang={handleToggleLang}
+          onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}
+        />
+      ) : route.name === 'diary' ? (
+        <AnnotatedDiaryView
+          t={t}
+          lang={lang}
+          mode={route.mode}
+          imbalance={route.imbalance}
+          qualifiedOnly={route.qualifiedOnly}
+          api={api}
+          gamificationSummary={gamificationSummary}
+          settingsOpen={isSettingsOpen}
+          onChangeFilters={(next) =>
+            navigate({
+              name: 'diary',
+              mode: next.mode,
+              ...(next.imbalance ? { imbalance: next.imbalance } : {}),
+              ...(next.qualifiedOnly ? { qualifiedOnly: true } : {}),
+            })
+          }
+          onOpenScorecard={(gameId, tab) =>
+            navigate(tab ? { name: 'scorecard', gameId, tab } : { name: 'scorecard', gameId })
+          }
+          onStartRapidMove12={() =>
+            navigate({
+              name: 'play',
+              mode: 'rapid_training',
+              tc: '15+10',
+              level: 4,
+              checkin: 'move12',
+            })
+          }
+          onOpenBadges={() => navigate({ name: 'badges', family: 'ALL', rank: 'ALL' })}
           onOpenSettings={handleOpenSettings}
           onToggleLang={handleToggleLang}
           onBackToBoard={() => navigate(DEFAULT_PLAY_ROUTE)}

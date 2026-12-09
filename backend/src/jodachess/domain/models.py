@@ -51,6 +51,7 @@ FeedbackReaction = Literal[
 ]
 PulseRating = Literal["too_easy", "just_right", "brain_fried"]
 AdminFeedbackFilter = Literal["all", "confusing", "pulse"]
+DiaryModeFilter = Literal["all", "rapid_training", "sparring"]
 AchievementFamily = Literal[
     "PHASE_GATE",
     "COGNITIVE_SKILL",
@@ -549,6 +550,18 @@ class GameCreateResponse(_CamelModel):
         default_factory=list,
         alias="unlockedPhaseIds",
     )
+
+
+class AnnotatedDiaryResponse(_CamelModel):
+    """Paginated response contract for GET /api/games/diary (#84, REQ-UX-010)."""
+
+    items: list[GameRecord] = Field(default_factory=list)
+    total: int = Field(default=0, ge=0)
+    qualified_count: int = Field(default=0, ge=0, alias="qualifiedCount")
+    move12_count: int = Field(default=0, ge=0, alias="move12Count")
+    limit: int = Field(default=10, ge=1, le=50)
+    next_cursor: str | None = Field(default=None, alias="nextCursor")
+    has_more: bool = Field(default=False, alias="hasMore")
 
 
 class FeedbackReactionRequest(_CamelModel):

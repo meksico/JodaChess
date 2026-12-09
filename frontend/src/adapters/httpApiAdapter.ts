@@ -17,6 +17,7 @@ import {
   buildOfflineExamSessionResponse,
   upsertOfflineExamSession,
 } from '../domain/lessonExam';
+import { isPersistedSelfReviewQualified } from '../domain/selfReview';
 import {
   applyOfflineWoodpeckerBatch,
   buildOfflineWoodpeckerList,
@@ -26,6 +27,8 @@ import type {
   AdminFeedbackData,
   AdminFeedbackQueryOptions,
   AdminGameTranscript,
+  AnnotatedDiaryQueryOptions,
+  AnnotatedDiaryResponse,
   CoachCommentRequest,
   CoachCommentResponse,
   CurriculumExerciseItem,
@@ -598,6 +601,100 @@ export class HttpApiAdapter implements ApiPort {
       return this.localGames.get(gameId) ?? null;
     }
     return this.localGames.get(gameId) ?? null;
+  }
+
+  async getAnnotatedDiary(
+    options?: AnnotatedDiaryQueryOptions,
+  ): Promise<AnnotatedDiaryResponse> {
+    const params = new URLSearchParams();
+    if (options?.limit !== undefined) {
+      params.set('limit', String(options.limit));
+    }
+    if (options?.cursor) {
+      params.set('cursor', options.cursor);
+    }
+    if (options?.mode && options.mode !== 'all') {
+      params.set('mode', options.mode);
+    }
+    if (options?.imbalance) {
+      params.set('imbalance', options.imbalance);
+    }
+    if (options?.qualifiedOnly) {
+      params.set('qualifiedOnly', 'true');
+    }
+    const qs = params.toString();
+    const url = qs ? `/api/games/diary?${qs}` : '/api/games/diary';
+    try {
+      const response = await this.authorizedFetch(url);
+      if (response.ok) {
+        return (await response.json()) as AnnotatedDiaryResponse;
+      }
+      if (response.status === 401) {
+        throw new AuthUnauthorizedError();
+      }
+      if (response.status === 403) {
+        throw new AuthForbiddenError();
+      }
+    } catch (err) {
+      if (err instanceof AuthUnauthorizedError || err instanceof AuthForbiddenError) {
+        throw err;
+      }
+      // Offline preview fallback below
+    }
+
+    const limit = Math.min(50, Math.max(1, options?.limit ?? 10));
+    const annotated = Array.from(this.localGames.values())
+      .filter((game) => {
+        const sr = game.selfReview;
+        if (!sr) {
+          return false;
+        }
+        return (
+          sr.unassistedNotes.trim().length > 0 ||
+          sr.wordCount > 0 ||
+          sr.variationCount > 0 ||
+          sr.turningPoints.length > 0 ||
+          sr.move12Imbalances.length > 0
+        );
+      })
+      .sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''));
+
+    const qualifiedCount = annotated.filter((g) => isPersistedSelfReviewQualified(g.selfReview))
+      .length;
+    const move12Count = annotated.filter(
+      (g) =>
+        Boolean(g.selfReview?.completedBeforeEngine) &&
+        (g.selfReview?.move12Imbalances.some((tag) => tag.trim().length > 0) ?? false),
+    ).length;
+
+    const filtered = annotated.filter((game) => {
+      if (options?.mode && options.mode !== 'all' && game.mode !== options.mode) {
+        return false;
+      }
+      if (options?.qualifiedOnly && !isPersistedSelfReviewQualified(game.selfReview)) {
+        return false;
+      }
+      if (options?.imbalance) {
+        const tags = (game.selfReview?.move12Imbalances ?? []).map((item) =>
+          item.trim().toLowerCase(),
+        );
+        if (!tags.includes(options.imbalance)) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const pageItems = filtered.slice(0, limit);
+    return {
+      items: pageItems,
+      total: filtered.length,
+      qualifiedCount,
+      move12Count,
+      limit,
+      nextCursor: null,
+      hasMore: filtered.length > limit,
+    };
   }
 
   async getAdminFeedback(

@@ -1,4 +1,8 @@
+import type { SilmanImbalanceKey } from '../domain/selfReview';
+import { SILMAN_IMBALANCE_KEYS } from '../domain/selfReview';
+
 export type PlayMode = 'sparring' | 'etude' | 'rapid_training';
+export type DiaryModeFilter = 'all' | 'rapid_training' | 'sparring';
 export type SparringLevel = 1 | 2 | 3;
 export type RapidLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export type RapidTimeControl = '15+10' | '10+5';
@@ -40,6 +44,13 @@ export type AppRoute =
       family: BadgeFamilyFilter;
       rank: BadgeRankFilter;
       settings?: 'open';
+    }
+  | {
+      name: 'diary';
+      mode: DiaryModeFilter;
+      imbalance?: SilmanImbalanceKey;
+      qualifiedOnly?: boolean;
+      settings?: 'open';
     };
 
 export type RouteNoticeKey = 'invalidEtude' | 'missingGame' | 'missingModule' | 'unknownRoute';
@@ -55,6 +66,7 @@ export const ROUTE_PATHS = {
   mistakeVault: '/mistake-vault',
   woodpecker: '/woodpecker',
   profileBadges: '/profile/badges',
+  profileDiary: '/profile/diary',
 } as const;
 
 export const QUERY_KEYS = {
@@ -72,6 +84,8 @@ export const QUERY_KEYS = {
   cycle: 'cycle',
   family: 'family',
   rank: 'rank',
+  imbalance: 'imbalance',
+  qualified: 'qualified',
   settings: 'settings',
 } as const;
 
@@ -142,6 +156,17 @@ export const WOODPECKER_CYCLE_NUMBERS: readonly WoodpeckerCycleNumber[] = [
 
 export const DEFAULT_WOODPECKER_ROUTE: AppRoute = {
   name: 'woodpecker',
+};
+
+export const DIARY_MODE_FILTERS: readonly DiaryModeFilter[] = [
+  'all',
+  'rapid_training',
+  'sparring',
+] as const;
+
+export const DEFAULT_DIARY_ROUTE: AppRoute = {
+  name: 'diary',
+  mode: 'all',
 };
 
 function normalizePathname(pathname: string): string {
@@ -237,6 +262,28 @@ function parseBadgeRankFilter(value: string | null): BadgeRankFilter {
 
 function parseSettingsParam(value: string | null): 'open' | undefined {
   return value === 'open' ? 'open' : undefined;
+}
+
+function parseDiaryModeFilter(value: string | null): DiaryModeFilter {
+  if (value !== null && (DIARY_MODE_FILTERS as readonly string[]).includes(value)) {
+    return value as DiaryModeFilter;
+  }
+  return 'all';
+}
+
+function parseDiaryImbalanceFilter(value: string | null): SilmanImbalanceKey | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const normalized = value.trim().toLowerCase();
+  if ((SILMAN_IMBALANCE_KEYS as readonly string[]).includes(normalized)) {
+    return normalized as SilmanImbalanceKey;
+  }
+  return undefined;
+}
+
+function parseDiaryQualifiedOnly(value: string | null): boolean | undefined {
+  return value === 'true' || value === '1' ? true : undefined;
 }
 
 function parseWoodpeckerCycle(value: string | null): WoodpeckerCycleNumber | undefined {
@@ -377,6 +424,23 @@ export function buildRouteUrl(route: AppRoute): string {
       const qs = params.toString();
       return qs ? `${ROUTE_PATHS.profileBadges}?${qs}` : ROUTE_PATHS.profileBadges;
     }
+    case 'diary': {
+      const params = new URLSearchParams();
+      if (route.mode !== 'all') {
+        params.set(QUERY_KEYS.mode, route.mode);
+      }
+      if (route.imbalance) {
+        params.set(QUERY_KEYS.imbalance, route.imbalance);
+      }
+      if (route.qualifiedOnly) {
+        params.set(QUERY_KEYS.qualified, 'true');
+      }
+      if (route.settings === 'open') {
+        params.set(QUERY_KEYS.settings, 'open');
+      }
+      const qs = params.toString();
+      return qs ? `${ROUTE_PATHS.profileDiary}?${qs}` : ROUTE_PATHS.profileDiary;
+    }
   }
 }
 
@@ -503,6 +567,20 @@ export function parseRoute(
       name: 'badges',
       family: parseBadgeFamilyFilter(params.get(QUERY_KEYS.family)),
       rank: parseBadgeRankFilter(params.get(QUERY_KEYS.rank)),
+      ...(settings ? { settings } : {}),
+    };
+    return { route, canonicalUrl: buildRouteUrl(route) };
+  }
+
+  if (path === ROUTE_PATHS.profileDiary) {
+    const settings = parseSettingsParam(params.get(QUERY_KEYS.settings));
+    const imbalance = parseDiaryImbalanceFilter(params.get(QUERY_KEYS.imbalance));
+    const qualifiedOnly = parseDiaryQualifiedOnly(params.get(QUERY_KEYS.qualified));
+    const route: AppRoute = {
+      name: 'diary',
+      mode: parseDiaryModeFilter(params.get(QUERY_KEYS.mode)),
+      ...(imbalance ? { imbalance } : {}),
+      ...(qualifiedOnly ? { qualifiedOnly } : {}),
       ...(settings ? { settings } : {}),
     };
     return { route, canonicalUrl: buildRouteUrl(route) };

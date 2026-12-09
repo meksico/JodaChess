@@ -8,6 +8,8 @@ from typing import Protocol
 from jodachess.domain.models import (
     AdminFeedbackFilter,
     AdminFeedbackResponse,
+    AnnotatedDiaryResponse,
+    DiaryModeFilter,
     FeedbackEvent,
     FeedbackPulseRequest,
     FeedbackReactionRequest,
@@ -64,6 +66,19 @@ class StoragePort(Protocol):
 
     def list_games(self, uid: str) -> list[GameRecord]:
         """List games belonging to a user ordered newest first."""
+        ...
+
+    def list_annotated_games(
+        self,
+        uid: str,
+        *,
+        limit: int = 10,
+        cursor: str | None = None,
+        mode: DiaryModeFilter = "all",
+        imbalance: str | None = None,
+        qualified_only: bool = False,
+    ) -> AnnotatedDiaryResponse:
+        """List paginated games with completed selfReview ordered newest first (#84)."""
         ...
 
     def log_feedback_event(

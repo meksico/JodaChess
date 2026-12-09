@@ -33,6 +33,7 @@ export interface BadgeCabinetViewProps {
   settingsOpen?: boolean;
   onChangeFilters: (next: { family: BadgeFamilyFilter; rank: BadgeRankFilter }) => void;
   onRefresh: () => void;
+  onOpenDiary?: () => void;
   onOpenSettings: () => void;
   onToggleLang: () => void;
   onBackToBoard: () => void;
@@ -56,6 +57,7 @@ export function BadgeCabinetView({
   settingsOpen = false,
   onChangeFilters,
   onRefresh,
+  onOpenDiary,
   onOpenSettings,
   onToggleLang,
   onBackToBoard,
@@ -117,6 +119,15 @@ export function BadgeCabinetView({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {onOpenDiary && (
+            <button
+              type="button"
+              onClick={onOpenDiary}
+              className="min-h-[26px] rounded-md border border-indigo-400/60 bg-indigo-500/15 px-2 text-[10px] font-bold text-indigo-100 hover:bg-indigo-500/25"
+            >
+              {t.diary.navDiary}
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenSettings}

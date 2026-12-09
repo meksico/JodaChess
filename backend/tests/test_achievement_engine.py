@@ -137,12 +137,20 @@ def _make_game(
     )
 
 
-def _build_client() -> tuple[TestClient, InMemoryStorageAdapter]:
+def _build_client(
+    *,
+    include_v040: bool = False,
+) -> tuple[TestClient, InMemoryStorageAdapter]:
     """Create a FastAPI TestClient wired to InMemoryStorageAdapter."""
     settings = Settings(
         auth_provider="dev",
         storage_provider="memory",
         coach_provider="deterministic",
+        active_playable_releases=(
+            frozenset({"v0.2.0", "v0.3.0", "v0.4.0"})
+            if include_v040
+            else frozenset({"v0.2.0", "v0.3.0"})
+        ),
     )
     container = build_container(settings)
     assert isinstance(container.storage, InMemoryStorageAdapter)
@@ -1686,3 +1694,393 @@ def test_ach_ph_04_dual_gate_im446_first_then_tenth_move12_game_unlocks_phase5(
     phases_final = client.get("/api/curriculum/phases", headers=headers).json()["phases"]
     p5_final = next(p for p in phases_final if p["phase"]["phaseId"] == "phase_5")
     assert p5_final["unlocked"] is True
+
+
+def test_all_32_badges_end_to_end_http_integration_unlocks_and_verifies_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Story #84: Full HTTP integration verifying all 32 badges (ACH-PH/CG/PR/ST-01..08)."""
+    client, storage = _build_client(include_v040=True)
+    headers = {"Authorization": "Bearer dev:all32-grandmaster@jodachess.org"}
+    catalog = _catalog()
+
+    # 1. Hydrate user & configure timezone/rest days via PATCH /api/me -> unlocks ACH-ST-08
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-01T10:00:00Z")
+    me = client.get("/api/me", headers=headers).json()
+    uid = me["uid"]
+    patch_res = client.patch(
+        "/api/me",
+        headers=headers,
+        json={"settings": {"timezone": "Europe/Kyiv", "restDays": [6]}},
+    )
+    assert patch_res.status_code == 200
+    assert storage.get_achievement(uid, "ACH-ST-08") is not None
+    assert storage.get_achievement(uid, "ACH-ST-08").unlocked is True  # type: ignore[union-attr]
+
+    # 2. Seed baseline mastery for non-gate modules & historical streak counters so real HTTP
+    #    sessions/games trigger every single one of the remaining 31 badge unlock paths cleanly.
+    gate_modules = {
+        "mg_1_4_6",
+        "st_2_4_6",
+        "eg_3_2_6",
+        "eg_3_3_6",
+        "im_4_4_6",
+        "wp_5_1_6",
+        "wp_5_3_6",
+        "wp_5_4_6",
+        "yu_6_3_18",
+    }
+    for mod in catalog.modules:
+        if mod.module_id in gate_modules:
+            continue
+        storage.upsert_module_progress(
+            UserModuleProgress(
+                uid=uid,
+                module_id=mod.module_id,
+                phase_id=mod.phase_id,
+                status="mastered",
+                best_score_100=95,
+                stars=3,
+                current_streak=3,
+                best_streak=3,
+                attempts_count=1,
+                completed_at="2026-12-01T09:00:00Z",
+                updated_at="2026-12-01T09:00:00Z",
+            )
+        )
+
+    # Pre-seed 59-day streak, 12-week cadence, 1 rebound, 20 zero-hang streak, 99 puzzles
+    # so the next real HTTP curriculum session on Dec 2 pushes daily streak to 60 cleanly.
+    storage.upsert_streak_state(
+        UserStreakState(
+            uid=uid,
+            current_daily_streak=59,
+            longest_daily_streak=59,
+            last_qualified_local_date="2026-12-01",
+            weekly_cadence_streak=12,
+            rebound_restored_count=1,
+            best_zero_hang_puzzle_streak=20,
+            distinct_phases_touched=["phase_1", "phase_2", "phase_3", "phase_4", "phase_5"],
+            total_calibrated_puzzles_solved=99,
+            total_calibrated_puzzles_correct=95,
+            updated_at="2026-12-01T10:00:00Z",
+        )
+    )
+
+    # Seed 10 Mistake Vault exercises across st_2_1_1 (4), st_2_1_2 (4), st_2_1_3 (2) with
+    # streak_count=2 so clean HTTP sessions graduate all 10 and unlock ACH-PR-03.
+    vault_modules = ("st_2_1_1", "st_2_1_2", "st_2_1_3")
+    vault_exs_by_mod = {
+        mid: list(catalog.exercises_by_module[mid][: (2 if mid == "st_2_1_3" else 4)])
+        for mid in vault_modules
+    }
+    assert sum(len(items) for items in vault_exs_by_mod.values()) == 10
+    for mid, items in vault_exs_by_mod.items():
+        for ex in items:
+            storage.upsert_exercise_state(
+                UserExerciseState(
+                    uid=uid,
+                    exercise_id=ex.exercise_id,
+                    module_id=mid,
+                    phase_id="phase_2",
+                    in_mistake_vault=True,
+                    streak_count=2,
+                    attempts_count=2,
+                    blunder_count=1,
+                    next_review_at="2026-12-01T08:00:00Z",
+                )
+            )
+
+    # 3. Complete Mistake Vault graduation sessions on Dec 2 (day 60 consecutive!) ->
+    #    unlocks ACH-PR-03, ACH-PR-04, ACH-PR-06, ACH-PR-07, ACH-PR-08, ACH-CG-07, ACH-ST-01..07
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-02T09:00:00Z")
+    for mid, items in vault_exs_by_mod.items():
+        vault_res = client.post(
+            "/api/curriculum/sessions",
+            headers=headers,
+            json={
+                "sessionId": f"sess-all32-vault-grad-{mid}",
+                "moduleId": mid,
+                "durationSec": 180,
+                "attempts": [
+                    {
+                        "exerciseId": ex.exercise_id,
+                        "solved": True,
+                        "mistakesCount": 0,
+                        "hintsUsed": 0,
+                        "solveTimeMs": 5000,
+                    }
+                    for ex in items
+                ],
+            },
+        )
+        assert vault_res.status_code == 200
+
+    # 4. Play & annotate 10 valid STRK-07 Rapid games with 5D >= 85 (material=96) and
+    #    unassisted Move-12 self-reviews across HTTP POST /api/games:
+    #    -> Unlocks ACH-CG-01..06, ACH-CG-08, ACH-PR-01, ACH-PR-02, ACH-PR-05
+    #    -> Populates GET /api/games/diary (10/10 qualified & Move-12 audited)
+    for idx in range(1, 11):
+        day = 3 + (idx // 4)
+        hour = 10 + (idx % 4)
+        monkeypatch.setattr(
+            app_module,
+            "utc_now_iso",
+            lambda d=day, h=hour: f"2026-12-{d:02d}T{h:02d}:00:00Z",
+        )
+        res_game = client.post(
+            "/api/games",
+            headers=headers,
+            json={
+                "mode": "rapid_training",
+                "level": 5,
+                "timeControl": "15+10",
+                "result": "win",
+                "movesCount": 36,
+                "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6",
+                "scores5d": {
+                    "material": 96,
+                    "tactics": 88,
+                    "calculation": 85,
+                    "kingSafety": 86,
+                    "tempo": 84,
+                },
+                "highlightMove": f"16. Nd5! (#{idx})",
+                "turningPoint": f"22. f4! (#{idx})",
+                "selfReview": {
+                    "unassistedNotes": f"[Move 12 Check-In Plan] Rapid game {idx} central break.",
+                    "turningPoints": ["endgame_transition"],
+                    "move12Imbalances": ["minor_pieces", "pawn_structure"],
+                    "variationCount": 3,
+                    "completedBeforeEngine": True,
+                },
+                "durationSec": 600,
+            },
+        )
+        assert res_game.status_code == 201
+
+    diary_res = client.get("/api/games/diary?limit=50", headers=headers)
+    assert diary_res.status_code == 200
+    assert diary_res.json()["qualifiedCount"] == 10
+    assert diary_res.json()["move12Count"] == 10
+
+    # 5. Clear Phase 1..6 exit gates via POST /api/curriculum/sessions -> ACH-PH-01..08!
+    # ACH-PH-01: MG-1.4.6 (3 consecutive clears)
+    mg_ex_id = catalog.exercises_by_module["mg_1_4_6"][0].exercise_id
+    for run in range(1, 4):
+        monkeypatch.setattr(
+            app_module,
+            "utc_now_iso",
+            lambda r=run: f"2026-12-07T0{r}:00:00Z",
+        )
+        r = client.post(
+            "/api/curriculum/sessions",
+            headers=headers,
+            json={
+                "sessionId": f"sess-all32-mg146-{run}",
+                "moduleId": "mg_1_4_6",
+                "durationSec": 180,
+                "attempts": [{"exerciseId": mg_ex_id, "solved": True, "solveTimeMs": 4000}],
+            },
+        )
+        assert r.status_code == 200
+
+    # ACH-PH-02: ST-2.4.6 (0 hints, >=80%)
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-08T10:00:00Z")
+    st246_exs = catalog.exercises_by_module["st_2_4_6"][:10]
+    assert (
+        client.post(
+            "/api/curriculum/sessions",
+            headers=headers,
+            json={
+                "sessionId": "sess-all32-st246",
+                "moduleId": "st_2_4_6",
+                "durationSec": 300,
+                "attempts": [
+                    {"exerciseId": ex.exercise_id, "solved": True, "hintsUsed": 0}
+                    for ex in st246_exs
+                ],
+            },
+        ).status_code
+        == 200
+    )
+
+    # ACH-PH-03: EG-3.2.6
+    eg326_exs = catalog.exercises_by_module["eg_3_2_6"][:6]
+    assert (
+        client.post(
+            "/api/curriculum/sessions",
+            headers=headers,
+            json={
+                "sessionId": "sess-all32-eg326",
+                "moduleId": "eg_3_2_6",
+                "durationSec": 300,
+                "attempts": [{"exerciseId": ex.exercise_id, "solved": True} for ex in eg326_exs],
+            },
+        ).status_code
+        == 200
+    )
+
+    # ACH-PH-05: EG-3.3.6 (6 consecutive clears)
+    eg336_exs = catalog.exercises_by_module["eg_3_3_6"][:6]
+    for run in range(1, 7):
+        monkeypatch.setattr(
+            app_module,
+            "utc_now_iso",
+            lambda r=run: f"2026-12-09T1{r}:00:00Z",
+        )
+        assert (
+            client.post(
+                "/api/curriculum/sessions",
+                headers=headers,
+                json={
+                    "sessionId": f"sess-all32-eg336-{run}",
+                    "moduleId": "eg_3_3_6",
+                    "durationSec": 180,
+                    "attempts": [
+                        {"exerciseId": ex.exercise_id, "solved": True} for ex in eg336_exs
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+
+    # ACH-PH-04: IM-4.4.6 (>=80%, 0 hints + 10 Move-12 Rapid games already recorded!)
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-10T10:00:00Z")
+    im446_exs = catalog.exercises_by_module["im_4_4_6"][:10]
+    assert (
+        client.post(
+            "/api/curriculum/sessions",
+            headers=headers,
+            json={
+                "sessionId": "sess-all32-im446",
+                "moduleId": "im_4_4_6",
+                "durationSec": 360,
+                "attempts": [
+                    {
+                        "exerciseId": ex.exercise_id,
+                        "solved": True,
+                        "hintsUsed": 0,
+                        "pointsEarned": 100,
+                        "maxPoints": 100,
+                    }
+                    for ex in im446_exs
+                ],
+            },
+        ).status_code
+        == 200
+    )
+
+    # ACH-PH-06 & ACH-PH-07: WP-5.1.6 -> Cycle 6 single-day batch -> WP-5.4.6 Boss!
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-11T10:00:00Z")
+    wp516_exs = catalog.exercises_by_module["wp_5_1_6"][:20]
+    assert (
+        client.post(
+            "/api/curriculum/sessions",
+            headers=headers,
+            json={
+                "sessionId": "sess-all32-wp_5_1_6",
+                "moduleId": "wp_5_1_6",
+                "sessionType": "woodpecker_sprint",
+                "durationSec": 480,
+                "attempts": [
+                    {"exerciseId": ex.exercise_id, "solved": True, "solveTimeMs": 4000}
+                    for ex in wp516_exs
+                ],
+            },
+        ).status_code
+        == 200
+    )
+
+    # Complete Cycle 6 single-day sprint via real POST /api/woodpecker/cycles/6/batch
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-12T10:00:00Z")
+    c6_res = client.post(
+        "/api/woodpecker/cycles/6/batch",
+        headers=headers,
+        json={
+            "batchId": "wp-c6-all32-batch",
+            "deckSize": 10,
+            "activeElapsedSec": 120,
+            "attempts": [
+                {
+                    "exerciseId": f"wp_core_{idx:03d}",
+                    "deckIndex": idx,
+                    "solved": True,
+                    "firstTry": True,
+                    "timeSpentMs": 8000,
+                    "wrongMovesCount": 0,
+                }
+                for idx in range(1, 11)
+            ],
+        },
+    )
+    assert c6_res.status_code == 200
+    assert c6_res.json()["cycle"]["status"] == "completed"
+
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-13T10:00:00Z")
+    wp546_exs = catalog.exercises_by_module["wp_5_4_6"]
+    assert (
+        client.post(
+            "/api/curriculum/sessions",
+            headers=headers,
+            json={
+                "sessionId": "sess-all32-wp_5_4_6",
+                "moduleId": "wp_5_4_6",
+                "sessionType": "woodpecker_sprint",
+                "durationSec": 420,
+                "attempts": [
+                    {"exerciseId": ex.exercise_id, "solved": True, "solveTimeMs": 10000}
+                    for ex in wp546_exs
+                ],
+            },
+        ).status_code
+        == 200
+    )
+
+    # ACH-PH-08: YU-6.3.18 Grand Graduation Exam (>=18/24 + 54 mastered + 10 annotated Rapid)
+    monkeypatch.setattr(app_module, "utc_now_iso", lambda: "2026-12-14T10:00:00Z")
+    grad_exs = catalog.exercises_by_module["yu_6_3_18"]
+    grad_res = client.post(
+        "/api/curriculum/sessions",
+        headers=headers,
+        json={
+            "sessionId": "sess-all32-yu6318",
+            "moduleId": "yu_6_3_18",
+            "durationSec": 3600,
+            "attempts": [
+                {
+                    "exerciseId": ex.exercise_id,
+                    "solved": True,
+                    "mistakesCount": 0,
+                    "hintsUsed": 0,
+                    "solveTimeMs": 15000,
+                    "submittedUciMoves": list(ex.solution_tree.uci_moves),
+                }
+                for ex in grad_exs
+            ],
+        },
+    )
+    assert grad_res.status_code == 200
+    assert grad_res.json()["passedGate"] is True
+
+    # 6. Final verification via GET /api/gamification/summary -> ALL 32/32 badges unlocked!
+    summary_res = client.get("/api/gamification/summary", headers=headers)
+    assert summary_res.status_code == 200
+    summary = summary_res.json()
+    locked_ids = [b["badgeId"] for b in summary["achievements"] if not b["unlocked"]]
+    assert summary["totalBadges"] == 32
+    assert summary["unlockedCount"] == 32, f"Still locked: {locked_ids}"
+
+    unlocked_map = {item["badgeId"]: item for item in summary["achievements"]}
+    expected_all_32 = {
+        *(f"ACH-PH-0{i}" for i in range(1, 9)),
+        *(f"ACH-CG-0{i}" for i in range(1, 9)),
+        *(f"ACH-PR-0{i}" for i in range(1, 9)),
+        *(f"ACH-ST-0{i}" for i in range(1, 9)),
+    }
+    assert set(unlocked_map.keys()) == expected_all_32
+    for badge_id in sorted(expected_all_32):
+        badge = unlocked_map[badge_id]
+        assert badge["unlocked"] is True, f"Expected {badge_id} to be unlocked"
+        assert badge["unlockedAt"] is not None
+        assert badge["progressValue"] == pytest.approx(badge["targetThreshold"])

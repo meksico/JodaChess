@@ -1,5 +1,6 @@
 import type { ArrowHint, BackendTacticalFactsPayload } from '../domain/chessTypes';
-import type { EtudeId } from './routes';
+import type { SilmanImbalanceKey } from '../domain/selfReview';
+import type { DiaryModeFilter, EtudeId } from './routes';
 
 export type Lang = 'en' | 'uk';
 export type Persona = 'academy' | 'hustler';
@@ -207,6 +208,24 @@ export interface GameSummary {
   highlightMove: string;
   turningPoint: string;
   savedAt?: string;
+}
+
+export interface AnnotatedDiaryQueryOptions {
+  limit?: number;
+  cursor?: string | null;
+  mode?: DiaryModeFilter;
+  imbalance?: SilmanImbalanceKey | null;
+  qualifiedOnly?: boolean;
+}
+
+export interface AnnotatedDiaryResponse {
+  items: GameSummary[];
+  total: number;
+  qualifiedCount: number;
+  move12Count: number;
+  limit: number;
+  nextCursor?: string | null;
+  hasMore: boolean;
 }
 
 export interface ReactionCounts {

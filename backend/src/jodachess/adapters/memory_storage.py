@@ -18,10 +18,16 @@ from jodachess.domain.feedback_analytics import (
     slice_admin_feedback_page,
     validate_admin_limit,
 )
+from jodachess.domain.game_diary import (
+    DEFAULT_DIARY_LIMIT,
+    build_annotated_diary_response,
+)
 from jodachess.domain.models import (
     AdminFeedbackCounters,
     AdminFeedbackFilter,
     AdminFeedbackResponse,
+    AnnotatedDiaryResponse,
+    DiaryModeFilter,
     FeedbackEvent,
     FeedbackPulseRequest,
     FeedbackReactionRequest,
@@ -183,6 +189,27 @@ class InMemoryStorageAdapter:
                 if self._games[gid].uid == uid
             ]
         return results
+
+    def list_annotated_games(
+        self,
+        uid: str,
+        *,
+        limit: int = DEFAULT_DIARY_LIMIT,
+        cursor: str | None = None,
+        mode: DiaryModeFilter = "all",
+        imbalance: str | None = None,
+        qualified_only: bool = False,
+    ) -> AnnotatedDiaryResponse:
+        """Return paginated games with completed selfReview for uid (newest first)."""
+        user_games = self.list_games(uid)
+        return build_annotated_diary_response(
+            user_games,
+            limit=limit,
+            cursor=cursor,
+            mode=mode,
+            imbalance=imbalance,
+            qualified_only=qualified_only,
+        )
 
     def log_feedback_event(
         self,

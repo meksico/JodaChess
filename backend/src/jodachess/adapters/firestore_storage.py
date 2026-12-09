@@ -24,12 +24,18 @@ from jodachess.domain.feedback_analytics import (
     slice_admin_feedback_page,
     validate_admin_limit,
 )
+from jodachess.domain.game_diary import (
+    DEFAULT_DIARY_LIMIT,
+    build_annotated_diary_response,
+)
 from jodachess.domain.models import (
     DEFAULT_ACTIVE_MODULE_ID,
     DEFAULT_ACTIVE_PHASE_ID,
     AdminFeedbackCounters,
     AdminFeedbackFilter,
     AdminFeedbackResponse,
+    AnnotatedDiaryResponse,
+    DiaryModeFilter,
     FeedbackEvent,
     FeedbackPulseRequest,
     FeedbackReaction,
@@ -800,6 +806,46 @@ class FirestoreStorageAdapter:
                 records.append(record)
         records.sort(key=lambda item: item.saved_at, reverse=True)
         return records
+
+    def list_annotated_games(
+        self,
+        uid: str,
+        *,
+        limit: int = DEFAULT_DIARY_LIMIT,
+        cursor: str | None = None,
+        mode: DiaryModeFilter = "all",
+        imbalance: str | None = None,
+        qualified_only: bool = False,
+    ) -> AnnotatedDiaryResponse:
+        """List paginated games with completed selfReview using games Index #1 (#84)."""
+        games_col = self._client.collection(GAMES_COLLECTION)
+        query: object = _apply_where(games_col, "uid", "==", uid)
+        if callable(getattr(query, "order_by", None)):
+            query = _apply_order_by(query, "createdAt", _ORDER_DESCENDING)
+        stream_fn = getattr(query, "stream", None)
+        snapshots = (
+            stream_fn()
+            if callable(stream_fn)
+            else _query_collection_by_uid(games_col, uid)
+        )
+        records: list[GameRecord] = []
+        for snapshot in snapshots:
+            if not snapshot.exists:
+                continue
+            data = snapshot.to_dict()
+            if not isinstance(data, Mapping):
+                continue
+            record = self._deserialize_game(snapshot.id, data)
+            if record.uid == uid:
+                records.append(record)
+        return build_annotated_diary_response(
+            records,
+            limit=limit,
+            cursor=cursor,
+            mode=mode,
+            imbalance=imbalance,
+            qualified_only=qualified_only,
+        )
 
     def log_feedback_event(
         self,
