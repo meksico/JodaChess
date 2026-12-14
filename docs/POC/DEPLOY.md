@@ -102,6 +102,17 @@ The script automatically:
 
 ---
 
+### 3.1 Standing Operator Authorization (decided 2026-12-09, Story `#85`)
+
+The operator (Eugene) has **pre-authorized agents** to run, without asking again, for any story whose acceptance criteria include a Cloud Run rollout:
+
+- `scripts/deploy_cloud_run.sh` against project `jodachess`, service `jodachess-poc`, region `europe-west1`, using the already-authenticated local `gcloud` account.
+- Env values are **read from the live service** (`gcloud run services describe jodachess-poc --format=json`) and exported into the shell only; never print or commit `FIREBASE_WEB_API_KEY`, `ADMIN_EMAILS`, or secrets.
+- Missing Firestore composite indexes from `firestore.indexes.json` are created with `gcloud firestore indexes composite create --async`.
+- Mandatory sequence: tests/E2E green -> atomic commit & push -> `--dry-run` -> real deploy -> verify `/api/health` version, playable-module count, and `/api/auth/config` -> record telemetry/ledger.
+
+Still requires an explicit new request: changing region/project/service, raising `--max-instances` above `3` or `min-instances` above `0`, enabling paid services, deleting services/indexes/data, or rolling back production traffic.
+
 ## 4. Local Docker Monolith Smoke Test (Offline Mode)
 
 Verify the exact production container locally without any GCP credentials:
