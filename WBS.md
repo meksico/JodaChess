@@ -10,32 +10,32 @@
 ## 0. Project Executive Summary Card
 
 > **Project:** `JodaChess` · **Archetype:** `fullstack-web` · **Status:** `ACTIVE` · **Milestone:** `v0.4.0`  
-> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-09 09:12 UTC`
+> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-14 12:24 UTC`
 
 | Delivery & Velocity | Value | PM / PO Health Score | Value | Band |
 | :--- | :--- | :--- | :---: | :---: |
-| **Progress (`SP`)** | `██████████` `98.1%` (`255 / 260 SP` · `45/46` stories) | **Value Delivery Ratio (`VDR`)** | `80.0%` | `GREEN` |
-| **Active Speed** | `14.1 min/SP` (`4.27 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `8.3%` | `GREEN` |
-| **Unit Economics** | Pure `~$0.60/SP` · Loaded TCO `~$0.65/SP` | **Rework Ratio (`RWR`)** | `12.5%` | `GREEN` |
-| **Total Spend (TCO)** | `354.76M` tok (`15.96M/335.46M/3.35M`) · `~$157.42` · Cache `95.5%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
-| **Remaining Forecast** | ~1.2h · ~$3.25 | **Calibration Source** | `Local (42 stories)` | `RED` |
+| **Progress (`SP`)** | `██████████` `98.1%` (`255 / 260 SP` · `45/46` stories) | **Value Delivery Ratio (`VDR`)** | `79.1%` | `GREEN` |
+| **Active Speed** | `42.4 min/SP` (`1.42 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `9.0%` | `GREEN` |
+| **Unit Economics** | Pure `~$0.61/SP` · Loaded TCO `~$0.66/SP` | **Rework Ratio (`RWR`)** | `12.8%` | `GREEN` |
+| **Total Spend (TCO)** | `363.11M` tok (`16.83M/342.89M/3.39M`) · `~$162.83` · Cache `95.3%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
+| **Remaining Forecast** | ~3.5h · ~$3.30 | **Calibration Source** | `Local (43 stories)` | `RED` |
 
 | Cost Decomposition Bucket | Absolute Tokens | API-Eq. USD | Share (`%`) | Distribution | Band |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `147.47M` | `~$61.82` | `39.3%` | `████░░░░░░` | `RED` |
-| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `124.79M` | `~$64.13` | `40.7%` | `████░░░░░░` | `GREEN` |
-| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `50.82M` | `~$18.33` | `11.6%` | `█░░░░░░░░░` | `GREEN` |
-| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `31.69M` | `~$13.14` | `8.3%` | `█░░░░░░░░░` | `GREEN` |
-| **Total Project TCO (`Direct + Overhead`)** | **`354.76M`** | **`~$157.42`** | `100.0%` | `██████████` | **`RED`** |
+| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `150.01M` | `~$62.74` | `38.5%` | `████░░░░░░` | `RED` |
+| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `127.61M` | `~$66.14` | `40.6%` | `████░░░░░░` | `GREEN` |
+| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `52.44M` | `~$19.37` | `11.9%` | `█░░░░░░░░░` | `GREEN` |
+| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `33.05M` | `~$14.58` | `9.0%` | `█░░░░░░░░░` | `GREEN` |
+| **Total Project TCO (`Direct + Overhead`)** | **`363.11M`** | **`~$162.83`** | `100.0%` | `██████████` | **`RED`** |
 <!-- WBS-SUMMARY-CARD:END -->
 
 ---
 
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
-1. **Active Target (`IN PROGRESS` — code & gates complete in `v0.4.9`, Cloud Run deploy pending operator go-ahead — Final Story for `v0.4.0` MVP 3 GA · `5 SP` remaining):**
-   - [`#85`](https://github.com/meksico/JodaChess/issues/85) — **Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship `v0.4.0` GA to Cloud Run** (`5 SP`, `P2`, Feature `#83`, Epic `#82`, `v0.4.0`)
-2. **Last Completed (`DONE` — `60/65 SP` in `v0.4.0` · Story `#84` Complete):**
+1. **Active Target (none — `v0.4.0` MVP 3 GA shipped & deployed as `v0.4.9`; open items: bugs `#86`, `#87`)**
+2. **Last Completed (`DONE` — `65/65 SP` in `v0.4.0` · Story `#85` Complete, live on Cloud Run `jodachess-poc-00006-wst`):**
+   - [`#85`](https://github.com/meksico/JodaChess/issues/85) — **Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship `v0.4.0` GA to Cloud Run** (`5 SP`, `P2`, Feature `#83`, Epic `#82`, `v0.4.0` — shipped `v0.4.9`)
    - [`#84`](https://github.com/meksico/JodaChess/issues/84) — **Add `/profile/diary` Annotated Rapid Journal, Optimize Per-Phase Catalog Caching & Verify All 32 Badges** (`5 SP`, `P2`, Feature `#83`, Epic `#82`, `v0.4.0` — shipped `v0.4.8`)
 
 ---
@@ -135,10 +135,10 @@
 | [`#79`](https://github.com/meksico/JodaChess/issues/79) | Generate Validated exercises_p6_green.json (18 Modules + Grand Graduation Pool) & Cross-Bundle CI Suite *(Parent: #77)* | Story | P1 - High | 5 | DONE | — | v0.4.0 |
 | [`#80`](https://github.com/meksico/JodaChess/issues/80) | **[FEAT] LessonExamArena UI, Cooldown Lockout UX & Color-Tier Roadmap Progression** *(Parent: #74)* | Feature | P1 - High | Σ 8 | DONE | — | v0.4.0 |
 | [`#81`](https://github.com/meksico/JodaChess/issues/81) | Build LessonExamArena (60–180m Clock, 24-Pt Breakdown, Cooldown Banner, Color-Tier UX) & 9-Viewport E2E *(Parent: #80)* | Story | P1 - High | 8 | DONE | — | v0.4.0 |
-| [`#82`](https://github.com/meksico/JodaChess/issues/82) | **[EPIC] Full-Curriculum Analytics, Bundle Optimization & v0.4.0 GA Production Release** | Epic | P2 - Medium | Σ 10 | IN PROGRESS | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
-| [`#83`](https://github.com/meksico/JodaChess/issues/83) | **[FEAT] Annotated Diary, Lazy Catalog Optimization & v0.4.0 Cloud Run GA Rollout** *(Parent: #82)* | Feature | P2 - Medium | Σ 10 | IN PROGRESS | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
+| [`#82`](https://github.com/meksico/JodaChess/issues/82) | **[EPIC] Full-Curriculum Analytics, Bundle Optimization & v0.4.0 GA Production Release** | Epic | P2 - Medium | Σ 10 | DONE | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
+| [`#83`](https://github.com/meksico/JodaChess/issues/83) | **[FEAT] Annotated Diary, Lazy Catalog Optimization & v0.4.0 Cloud Run GA Rollout** *(Parent: #82)* | Feature | P2 - Medium | Σ 10 | DONE | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
 | [`#84`](https://github.com/meksico/JodaChess/issues/84) | Add /profile/diary Annotated Rapid Journal, Optimize Per-Phase Catalog Caching & Verify All 32 Badges *(Parent: #83)* | Story | P2 - Medium | 5 | DONE | `22.16M (413k/21.65M/101k) · ~$8.24 ~est` | v0.4.0 |
-| [`#85`](https://github.com/meksico/JodaChess/issues/85) | Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship v0.4.0 GA to Cloud Run *(Parent: #83)* | Story | P2 - Medium | 5 | IN PROGRESS | — | v0.4.0 |
+| [`#85`](https://github.com/meksico/JodaChess/issues/85) | Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship v0.4.0 GA to Cloud Run *(Parent: #83)* | Story | P2 - Medium | 5 | DONE | `8.35M (873k/7.44M/38k) · ~$5.41` | v0.4.0 |
 
 ---
 

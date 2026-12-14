@@ -4,6 +4,9 @@ All notable changes to **JodaChess** are documented in this file following [Sema
 
 ## [0.4.9] - 2026-12-09
 
+### Deployed
+- Live on Cloud Run `jodachess-poc` (`europe-west1`, revision `jodachess-poc-00006-wst`, `min=0`/`max=3`, Always-Free guardrails) with `ACTIVE_PLAYABLE_RELEASES=v0.2.0,v0.3.0,v0.4.0`; created Firestore composite index #7 `woodpecker_cycles` (all 7 indexes `READY`); `/api/health` reports `0.4.9` (`#85`, `REQ-INFRA-001`).
+
 ### Changed
 - Activated `v0.4.0` in the default `ACTIVE_PLAYABLE_RELEASES` (`backend/src/jodachess/domain/progression_gate.py`, `frontend/src/shared/releases.ts`, `.env.example`, `scripts/deploy_cloud_run.sh`) so all `6` phases / `174` modules are playable at GA (`#85`, `REQ-INFRA-001`).
 - Bumped unified SemVer to `0.4.9` across backend, frontend, `pyproject.toml`, `.env.example`, `SRS.md`, `README.md`, and `ARCHITECTURE.md` (`#85`).
