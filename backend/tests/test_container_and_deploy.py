@@ -6,11 +6,13 @@ import os
 import subprocess
 import tomllib
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 
 from jodachess.config import Settings
+from jodachess.domain.models import LEGACY_IANA_TIMEZONE_ALIASES
 from jodachess.presentation.app import create_app
 
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
@@ -230,3 +232,16 @@ def test_pyproject_package_data_covers_v030_static_catalog_bundles() -> None:
     assert not missing, f"Missing static catalog wheel assets: {sorted(missing)}"
     schema_assets = [f for f in bundled_files if f.startswith("catalog/schemas/")]
     assert len(schema_assets) >= 11
+
+
+def test_pyproject_declares_tzdata_and_legacy_alias_targets_resolve() -> None:
+    """pyproject.toml bundles tzdata and all alias targets resolve in zoneinfo (#86)."""
+    pyproject_data = tomllib.loads(
+        (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    deps = pyproject_data["project"]["dependencies"]
+    assert any(str(dep).lower().startswith("tzdata") for dep in deps)
+
+    for canonical_tz in set(LEGACY_IANA_TIMEZONE_ALIASES.values()):
+        resolved = ZoneInfo(canonical_tz)
+        assert resolved.key == canonical_tz

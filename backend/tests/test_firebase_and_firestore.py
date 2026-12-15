@@ -1112,6 +1112,31 @@ def test_v0115_firestore_documents_deserialize_with_safe_defaults() -> None:
     assert fake_db.collections["system_counters"]["admin_feedback"]["totalGames"] == 1
 
 
+def test_firestore_deserializes_legacy_iana_timezone_to_canonical() -> None:
+    """Stored users/{uid}.settings with legacy Europe/Kiev canonicalizes cleanly (#86)."""
+    fake_db = _FakeFirestoreClient()
+    fake_db.collections["users"] = {
+        "fb-kiev-1": {
+            "uid": "fb-kiev-1",
+            "email": "kiev@jodachess.local",
+            "displayName": "Kyiv Player",
+            "settings": {
+                "timezone": "Europe/Kiev",
+                "restDays": [5, 6],
+                "dailyGoalMin": 30,
+                "fatigueCapMin": 120,
+            },
+        }
+    }
+    storage = FirestoreStorageAdapter(client=fake_db)
+    loaded = storage.get_user("fb-kiev-1")
+    assert loaded is not None
+    assert loaded.settings.timezone == "Europe/Kyiv"
+    assert loaded.settings.rest_days == [5, 6]
+    assert loaded.settings.daily_goal_min == 30
+    assert loaded.settings.fatigue_cap_min == 120
+
+
 def test_admin_feedback_atomic_counters_lazy_backfill_and_zero_full_scans() -> None:
     """Verify system_counters/admin_feedback atomic updates, backfill, and bounded reads."""
     fake_db = _FakeFirestoreClient()

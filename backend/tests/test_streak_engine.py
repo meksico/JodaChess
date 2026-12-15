@@ -309,6 +309,18 @@ def test_logical_date_0359_cutoff_and_dst_transitions() -> None:
     ) == date(2026, 12, 5)
 
 
+def test_legacy_iana_timezone_alias_resolves_logical_date_without_utc_fallback() -> None:
+    """Legacy aliases like Europe/Kiev resolve to Kyiv (UTC+2 winter) rather than UTC."""
+    assert resolve_logical_date(
+        datetime(2026, 12, 6, 1, 59, 59, tzinfo=timezone.utc),
+        "Europe/Kiev",
+    ) == date(2026, 12, 5)
+    assert resolve_logical_date(
+        datetime(2026, 12, 6, 2, 0, 0, tzinfo=timezone.utc),
+        "Europe/Kiev",
+    ) == date(2026, 12, 6)
+
+
 def test_strk01_or_rule_and_same_day_dedup() -> None:
     """STRK-01 qualifies via >=1 lesson/module OR >=10 calibrated puzzles at >=70%."""
     assert not is_day_qualified(DailyActivityBucket())

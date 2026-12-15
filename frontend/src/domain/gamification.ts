@@ -31,6 +31,152 @@ export const COMMON_IANA_TIMEZONES: readonly string[] = [
   'Australia/Sydney',
 ] as const;
 
+export const LEGACY_IANA_TIMEZONE_ALIASES: Readonly<Record<string, string>> = {
+  // Europe
+  'Europe/Kiev': 'Europe/Kyiv',
+  'Europe/Uzhgorod': 'Europe/Kyiv',
+  'Europe/Zaporozhye': 'Europe/Kyiv',
+  'Europe/Tiraspol': 'Europe/Chisinau',
+  'Europe/Nicosia': 'Asia/Nicosia',
+  'Europe/Belfast': 'Europe/London',
+  GB: 'Europe/London',
+  'GB-Eire': 'Europe/London',
+  Eire: 'Europe/Dublin',
+  Portugal: 'Europe/Lisbon',
+  Poland: 'Europe/Warsaw',
+  Iceland: 'Atlantic/Reykjavik',
+  Turkey: 'Europe/Istanbul',
+  'Asia/Istanbul': 'Europe/Istanbul',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+  'Atlantic/Jan_Mayen': 'Arctic/Longyearbyen',
+  // Asia
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Dacca': 'Asia/Dhaka',
+  'Asia/Thimbu': 'Asia/Thimphu',
+  'Asia/Ashkhabad': 'Asia/Ashgabat',
+  'Asia/Chungking': 'Asia/Shanghai',
+  'Asia/Chongqing': 'Asia/Shanghai',
+  'Asia/Harbin': 'Asia/Shanghai',
+  PRC: 'Asia/Shanghai',
+  'Asia/Kashgar': 'Asia/Urumqi',
+  'Asia/Macao': 'Asia/Macau',
+  'Asia/Tel_Aviv': 'Asia/Jerusalem',
+  Israel: 'Asia/Jerusalem',
+  'Asia/Ujung_Pandang': 'Asia/Makassar',
+  'Asia/Ulan_Bator': 'Asia/Ulaanbaatar',
+  'Asia/Choibalsan': 'Asia/Ulaanbaatar',
+  Hongkong: 'Asia/Hong_Kong',
+  Japan: 'Asia/Tokyo',
+  ROK: 'Asia/Seoul',
+  ROC: 'Asia/Taipei',
+  Singapore: 'Asia/Singapore',
+  Iran: 'Asia/Tehran',
+  // Americas
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'America/Catamarca': 'America/Argentina/Catamarca',
+  'America/Cordoba': 'America/Argentina/Cordoba',
+  'America/Rosario': 'America/Argentina/Cordoba',
+  'America/Jujuy': 'America/Argentina/Jujuy',
+  'America/Mendoza': 'America/Argentina/Mendoza',
+  'America/Godthab': 'America/Nuuk',
+  'America/Indianapolis': 'America/Indiana/Indianapolis',
+  'America/Fort_Wayne': 'America/Indiana/Indianapolis',
+  'US/East-Indiana': 'America/Indiana/Indianapolis',
+  'America/Knox_IN': 'America/Indiana/Knox',
+  'US/Indiana-Starke': 'America/Indiana/Knox',
+  'America/Louisville': 'America/Kentucky/Louisville',
+  'America/Montreal': 'America/Toronto',
+  'America/Nipigon': 'America/Toronto',
+  'America/Thunder_Bay': 'America/Toronto',
+  'Canada/Eastern': 'America/Toronto',
+  'America/Pangnirtung': 'America/Iqaluit',
+  'America/Rainy_River': 'America/Winnipeg',
+  'Canada/Central': 'America/Winnipeg',
+  'America/Santa_Isabel': 'America/Tijuana',
+  'America/Ensenada': 'America/Tijuana',
+  'Mexico/BajaNorte': 'America/Tijuana',
+  'America/Shiprock': 'America/Denver',
+  'US/Mountain': 'America/Denver',
+  'America/Yellowknife': 'America/Edmonton',
+  'Canada/Mountain': 'America/Edmonton',
+  'America/Porto_Acre': 'America/Rio_Branco',
+  'Brazil/Acre': 'America/Rio_Branco',
+  'America/Virgin': 'America/Puerto_Rico',
+  'America/Atka': 'America/Adak',
+  'America/Coral_Harbour': 'America/Atikokan',
+  'US/Eastern': 'America/New_York',
+  'US/Central': 'America/Chicago',
+  'US/Pacific': 'America/Los_Angeles',
+  'US/Alaska': 'America/Anchorage',
+  'US/Hawaii': 'Pacific/Honolulu',
+  'Pacific/Johnston': 'Pacific/Honolulu',
+  'US/Arizona': 'America/Phoenix',
+  'US/Michigan': 'America/Detroit',
+  'US/Samoa': 'Pacific/Pago_Pago',
+  'Pacific/Samoa': 'Pacific/Pago_Pago',
+  'Canada/Pacific': 'America/Vancouver',
+  'Canada/Atlantic': 'America/Halifax',
+  'Canada/Newfoundland': 'America/St_Johns',
+  'Canada/Saskatchewan': 'America/Regina',
+  'Canada/Yukon': 'America/Whitehorse',
+  'Mexico/General': 'America/Mexico_City',
+  'Mexico/BajaSur': 'America/Mazatlan',
+  'Brazil/East': 'America/Sao_Paulo',
+  'Brazil/West': 'America/Manaus',
+  'Brazil/DeNoronha': 'America/Noronha',
+  'Chile/Continental': 'America/Santiago',
+  'Chile/EasterIsland': 'Pacific/Easter',
+  Cuba: 'America/Havana',
+  Jamaica: 'America/Jamaica',
+  // Africa / Australia / Pacific / UTC
+  'Africa/Asmera': 'Africa/Asmara',
+  'Africa/Timbuktu': 'Africa/Bamako',
+  Egypt: 'Africa/Cairo',
+  Libya: 'Africa/Tripoli',
+  'Australia/ACT': 'Australia/Sydney',
+  'Australia/Canberra': 'Australia/Sydney',
+  'Australia/NSW': 'Australia/Sydney',
+  'Australia/LHI': 'Australia/Lord_Howe',
+  'Australia/North': 'Australia/Darwin',
+  'Australia/Queensland': 'Australia/Brisbane',
+  'Australia/South': 'Australia/Adelaide',
+  'Australia/Tasmania': 'Australia/Hobart',
+  'Australia/Currie': 'Australia/Hobart',
+  'Australia/Victoria': 'Australia/Melbourne',
+  'Australia/West': 'Australia/Perth',
+  'Australia/Yancowinna': 'Australia/Broken_Hill',
+  NZ: 'Pacific/Auckland',
+  'NZ-CHAT': 'Pacific/Chatham',
+  'Pacific/Enderbury': 'Pacific/Kanton',
+  'Pacific/Ponape': 'Pacific/Pohnpei',
+  'Pacific/Truk': 'Pacific/Chuuk',
+  'Pacific/Yap': 'Pacific/Chuuk',
+  'Etc/UTC': 'UTC',
+  'Etc/UCT': 'UTC',
+  'Etc/Universal': 'UTC',
+  'Etc/Zulu': 'UTC',
+  UCT: 'UTC',
+  Universal: 'UTC',
+  Zulu: 'UTC',
+  GMT: 'UTC',
+  'Etc/GMT': 'UTC',
+  'Etc/GMT+0': 'UTC',
+  'Etc/GMT-0': 'UTC',
+  'Etc/GMT0': 'UTC',
+  Greenwich: 'UTC',
+};
+
+export function normalizeIanaTimezone(timezone?: string | null): string | null {
+  const cleaned = timezone?.trim();
+  if (!cleaned) {
+    return null;
+  }
+  return LEGACY_IANA_TIMEZONE_ALIASES[cleaned] ?? cleaned;
+}
+
 const ICON_GLYPH_MAP: Readonly<Record<string, string>> = {
   shield_bronze: '🛡️',
   tactics_silver: '⚔️',
@@ -73,7 +219,7 @@ export function getBadgeIconGlyph(iconKey: string): string {
 export function detectBrowserTimezone(): string | null {
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return tz && tz.trim().length > 0 ? tz.trim() : null;
+    return normalizeIanaTimezone(tz);
   } catch {
     return null;
   }
@@ -86,10 +232,10 @@ export function buildTimezoneOptions(
   const seen = new Set<string>();
   const ordered: string[] = [];
   const push = (tz?: string | null) => {
-    const cleaned = tz?.trim();
-    if (cleaned && !seen.has(cleaned)) {
-      seen.add(cleaned);
-      ordered.push(cleaned);
+    const normalized = normalizeIanaTimezone(tz);
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      ordered.push(normalized);
     }
   };
   push(currentTimezone);

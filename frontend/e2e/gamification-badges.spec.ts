@@ -121,6 +121,65 @@ test.describe('Streak HUD, Settings Modal, Fatigue Banner & /profile/badges Cabi
     await expect(page.locator(`#${ANCHORS.toastBanner}`)).toBeVisible();
   });
 
+  test('canonicalizes legacy browser Europe/Kiev timezone and saves via live PATCH /api/me (#86)', async ({
+    page,
+    request,
+  }) => {
+    await page.addInitScript(() => {
+      const orig = Intl.DateTimeFormat.prototype.resolvedOptions;
+      Intl.DateTimeFormat.prototype.resolvedOptions = function () {
+        const res = orig.call(this);
+        return { ...res, timeZone: 'Europe/Kiev' };
+      };
+    });
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/profile/badges?settings=open');
+
+    const modal = page.locator(`#${ANCHORS.settingsModal}`);
+    await expect(modal).toBeVisible();
+
+    const tzSelect = page.locator(`#${ANCHORS.settingsModalTimezone}`);
+    await expect(tzSelect.locator('option[value="Europe/Kiev"]')).toHaveCount(0);
+    await expect(tzSelect.locator('option[value="Europe/Kyiv"]')).toHaveCount(1);
+
+    if ((await tzSelect.inputValue()) !== 'UTC') {
+      await tzSelect.selectOption('UTC');
+    }
+
+    const detectBtn = modal.getByRole('button', { name: /Use browser \(Europe\/Kyiv\)/i });
+    await expect(detectBtn).toBeVisible();
+    await detectBtn.click();
+    await expect(tzSelect).toHaveValue('Europe/Kyiv');
+
+    const patchPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/me') && res.request().method() === 'PATCH',
+    );
+    await modal.getByRole('button', { name: /Save Schedule/i }).click();
+    const patchRes = await patchPromise;
+    expect(patchRes.status()).toBe(200);
+    const patchJson = (await patchRes.json()) as { settings: { timezone: string } };
+    expect(patchJson.settings.timezone).toBe('Europe/Kyiv');
+
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator(`#${ANCHORS.toastBanner}`)).toBeVisible();
+
+    const e2eHeaders = { Authorization: 'Bearer dev:tz-e2e@jodachess.local' };
+    const apiOk = await request.patch('/api/me', {
+      headers: e2eHeaders,
+      data: { settings: { timezone: 'Europe/Kiev' } },
+    });
+    expect(apiOk.status()).toBe(200);
+    const apiOkBody = (await apiOk.json()) as { settings: { timezone: string } };
+    expect(apiOkBody.settings.timezone).toBe('Europe/Kyiv');
+
+    const apiBad = await request.patch('/api/me', {
+      headers: e2eHeaders,
+      data: { settings: { timezone: 'Mars/Olympus' } },
+    });
+    expect(apiBad.status()).toBe(422);
+  });
+
   test('renders /profile/badges with all 32 badges, filters by family & rank with URL history & EN/UK parity', async ({
     page,
   }) => {
