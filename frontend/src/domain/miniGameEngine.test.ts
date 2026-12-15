@@ -142,6 +142,102 @@ describe('Phase 1 Mini-Games Dual-Rule Sandbox Engine (#39)', () => {
     expect(oppPromoState!.outcome).toEqual({ status: 'lost', reason: 'opponent_promotion' });
   });
 
+  it('adjudicates blocked kingless pawn deadlocks as lost rather than won (#87)', () => {
+    const pawnRace = {
+      engineType: 'kingless_pawns' as const,
+      boardDimensions: { files: 8, ranks: 8 },
+      botLevel: 1 as const,
+      winCondition: 'promotion' as const,
+      parMoves: 12,
+      maxMovesLimit: 30,
+      boardMask: [],
+      gemSquares: [],
+      mineSquares: [],
+      scriptedOpponentMoves: [],
+    };
+
+    // Screenshot 1 exact repro (MG-1.1.2): White plays a3->a4 locking all pawns
+    const shot1Ex = makeExercise({
+      exerciseId: 'ex_mg_1_1_2_01',
+      moduleId: 'mg_1_1_2',
+      fen: '8/8/6p1/p1p1p1Pp/2P1P2P/P7/8/8 w - - 0 1',
+      sandboxConfig: pawnRace,
+    });
+    const shot1Res = applyMiniGameMove(createMiniGameState(shot1Ex), 'a3', 'a4');
+    expect(shot1Res).not.toBeNull();
+    expect(shot1Res!.outcome).toEqual({ status: 'lost', reason: 'blocked_stalemate' });
+    expect(computeLocalSandboxScore(shot1Res!)).toBe(0);
+    expect(buildMiniGameTacticalSummary(shot1Res!).isStalemate).toBe(true);
+
+    // Screenshot 2 exact repro (MG-1.1.2): White plays a2->a3 locking all pawns
+    const shot2Ex = makeExercise({
+      exerciseId: 'ex_mg_1_1_2_01',
+      moduleId: 'mg_1_1_2',
+      fen: '8/8/7p/2p1p1pP/p1P1P1P1/8/P7/8 w - - 0 1',
+      sandboxConfig: pawnRace,
+    });
+    const shot2Res = applyMiniGameMove(createMiniGameState(shot2Ex), 'a2', 'a3');
+    expect(shot2Res).not.toBeNull();
+    expect(shot2Res!.outcome).toEqual({ status: 'lost', reason: 'blocked_stalemate' });
+    expect(computeLocalSandboxScore(shot2Res!)).toBe(0);
+
+    // Black locking White's pawns is also blocked_stalemate, not player_eliminated
+    const blackLocksEx = makeExercise({
+      exerciseId: 'ex_mg_1_1_2_01',
+      moduleId: 'mg_1_1_2',
+      fen: '8/8/p7/8/P7/8/8/8 b - - 0 1',
+      sandboxConfig: pawnRace,
+    });
+    const blackLocksRes = applyMiniGameMove(createMiniGameState(blackLocksEx), 'a6', 'a5');
+    expect(blackLocksRes!.outcome).toEqual({ status: 'lost', reason: 'blocked_stalemate' });
+
+    // Asymmetric opponent stalemate before promotion: White still has h2, Black a5 is blocked
+    const asymEx = makeExercise({
+      exerciseId: 'ex_mg_1_1_2_01',
+      moduleId: 'mg_1_1_2',
+      fen: '8/8/8/p7/8/P7/7P/8 w - - 0 1',
+      sandboxConfig: pawnRace,
+    });
+    const asymRes = applyMiniGameMove(createMiniGameState(asymEx), 'a3', 'a4');
+    expect(asymRes!.outcome).toEqual({ status: 'lost', reason: 'blocked_stalemate' });
+
+    // Hint search must avoid the immediate a3a4 deadlock and advance h2 instead
+    const hint = computeMiniGameHint(createMiniGameState(asymEx));
+    expect(hint).not.toBeNull();
+    expect(hint!.uci).not.toBe('a3a4');
+    expect(hint!.from).toBe('h2');
+
+    // Genuine elimination still wins
+    const elimEx = makeExercise({
+      exerciseId: 'ex_mg_1_1_2_01',
+      moduleId: 'mg_1_1_2',
+      fen: '8/8/8/3p4/4P3/8/8/8 w - - 0 1',
+      sandboxConfig: pawnRace,
+    });
+    const elimRes = applyMiniGameMove(createMiniGameState(elimEx), 'e4', 'd5');
+    expect(elimRes!.outcome).toEqual({ status: 'won', reason: 'eliminate_all' });
+
+    // eliminate_all (advancing_pawns) blockade avoids soft-lock by passing turn back to White
+    const blockadeEx = makeExercise({
+      exerciseId: 'ex_mg_1_1_4_01',
+      moduleId: 'mg_1_1_4',
+      fen: '8/8/p7/8/8/8/8/R7 w - - 0 1',
+      sandboxConfig: {
+        ...pawnRace,
+        engineType: 'advancing_pawns',
+        winCondition: 'eliminate_all',
+        parMoves: 10,
+        maxMovesLimit: 18,
+      },
+    });
+    const afterBlockade = applyMiniGameMove(createMiniGameState(blockadeEx), 'a1', 'a5');
+    expect(afterBlockade).not.toBeNull();
+    expect(afterBlockade!.outcome.status).toBe('playing');
+    expect(afterBlockade!.turn).toBe('w');
+    const afterCapture = applyMiniGameMove(afterBlockade!, 'a5', 'a6');
+    expect(afterCapture!.outcome).toEqual({ status: 'won', reason: 'eliminate_all' });
+  });
+
   it('executes scripted advancing pawns (MG-1.1.4), skips captured pawns, and evaluates elimination win', () => {
     const hunter = makeExercise({
       exerciseId: 'ex_mg_1_1_4_01',
