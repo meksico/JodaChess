@@ -10,32 +10,33 @@
 ## 0. Project Executive Summary Card
 
 > **Project:** `JodaChess` · **Archetype:** `fullstack-web` · **Status:** `ACTIVE` · **Milestone:** `v0.4.0`  
-> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-15 14:45 UTC`
+> **Navigation:** [Global Portfolio (`PORTFOLIO.md`)](https://github.com/meksico/agentic-library/blob/main/PORTFOLIO.md) · [SRS Baseline](./SRS.md) · [Telemetry Ledger](./.wbs/telemetry.jsonl) · **Last Synced:** `2026-12-15 14:52 UTC`
 
 | Delivery & Velocity | Value | PM / PO Health Score | Value | Band |
 | :--- | :--- | :--- | :---: | :---: |
-| **Progress (`SP`)** | `██████████` `100.0%` (`260 / 260 SP` · `46/46` stories) | **Value Delivery Ratio (`VDR`)** | `79.1%` | `GREEN` |
-| **Active Speed** | `42.1 min/SP` (`1.43 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `8.9%` | `GREEN` |
-| **Unit Economics** | Pure `~$0.61/SP` · Loaded TCO `~$0.66/SP` | **Rework Ratio (`RWR`)** | `12.8%` | `GREEN` |
-| **Total Spend (TCO)** | `366.96M` tok (`17.37M/346.17M/3.42M`) · `~$163.44` · Cache `95.2%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
+| **Progress (`SP`)** | `██████████` `100.0%` (`260 / 260 SP` · `46/46` stories) | **Value Delivery Ratio (`VDR`)** | `79.0%` | `GREEN` |
+| **Active Speed** | `41.8 min/SP` (`1.44 SP/hr`) | **Governance Overhead Tax (`OHT`)** | `8.9%` | `GREEN` |
+| **Unit Economics** | Pure `~$0.61/SP` · Loaded TCO `~$0.65/SP` | **Rework Ratio (`RWR`)** | `12.9%` | `GREEN` |
+| **Total Spend (TCO)** | `371.91M` tok (`17.65M/350.82M/3.44M`) · `~$163.93` · Cache `95.2%` | **Cost Perf. Index (`CPI`)** | `1.00` | `GREEN` |
 | **Remaining Forecast** | Completed | **Calibration Source** | `Completed` | `RED` |
 
 | Cost Decomposition Bucket | Absolute Tokens | API-Eq. USD | Share (`%`) | Distribution | Band |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `152.04M` | `~$63.06` | `38.6%` | `████░░░░░░` | `RED` |
-| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `128.17M` | `~$66.23` | `40.5%` | `████░░░░░░` | `GREEN` |
-| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `53.51M` | `~$19.55` | `12.0%` | `█░░░░░░░░░` | `GREEN` |
-| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `33.24M` | `~$14.60` | `8.9%` | `█░░░░░░░░░` | `GREEN` |
-| **Total Project TCO (`Direct + Overhead`)** | **`366.96M`** | **`~$163.44`** | `100.0%` | `██████████` | **`RED`** |
+| **1. Planning & Discovery** *(SRS, arch, reading, plans)* | `154.91M` | `~$63.35` | `38.6%` | `████░░░░░░` | `RED` |
+| **2. Delivery & Coding** *(production code, UI, first-pass tests)* | `128.17M` | `~$66.23` | `40.4%` | `████░░░░░░` | `GREEN` |
+| **3. Verification & Rework** *(QA runs, test-fix loops, bugs)* | `55.25M` | `~$19.71` | `12.0%` | `█░░░░░░░░░` | `GREEN` |
+| **4. Governance & Ops** *(global rules, WBS/GitHub sync, git)* | `33.57M` | `~$14.63` | `8.9%` | `█░░░░░░░░░` | `GREEN` |
+| **Total Project TCO (`Direct + Overhead`)** | **`371.91M`** | **`~$163.93`** | `100.0%` | `██████████` | **`RED`** |
 <!-- WBS-SUMMARY-CARD:END -->
 
 ---
 
 ## 1. Executive Status Board (Cold-Start Fast Track)
 
-1. **Active Target (none — `v0.4.0` MVP 3 GA shipped & deployed as `v0.4.9`, Bug `#86` fixed in `v0.4.11`; open item: bug `#87` on PR `#88`)**
-2. **Last Completed (`DONE` — `65/65 SP` in `v0.4.0` · Bug `#86` Resolved on `fix/86-timezone-settings-save-error`):**
+1. **Active Target (none — `v0.4.0` MVP 3 GA shipped & deployed as `v0.4.9`; post-GA bugs `#87` (`v0.4.10`) & `#86` (`v0.4.11`) resolved)**
+2. **Last Completed (`DONE` — `65/65 SP` in `v0.4.0` · Bugs `#87` & `#86` Resolved):**
    - [`#86`](https://github.com/meksico/JodaChess/issues/86) — **[BUG] Timezone settings save error** (`2 SP`, `P1`, Parent `#46`, `v0.2.0` — fixed in `v0.4.11`)
+   - [`#87`](https://github.com/meksico/JodaChess/issues/87) — **[BUG] White pawns wrongly won being blocked by black** (`2 SP`, `P1`, Parent `#39`, `v0.2.0` — fixed in `v0.4.10`)
    - [`#85`](https://github.com/meksico/JodaChess/issues/85) — **Run Full 6-Phase 9-Viewport Regression Audit, Deploy 7 Firestore Indexes & Ship `v0.4.0` GA to Cloud Run** (`5 SP`, `P2`, Feature `#83`, Epic `#82`, `v0.4.0` — shipped `v0.4.9`)
    - [`#84`](https://github.com/meksico/JodaChess/issues/84) — **Add `/profile/diary` Annotated Rapid Journal, Optimize Per-Phase Catalog Caching & Verify All 32 Badges** (`5 SP`, `P2`, Feature `#83`, Epic `#82`, `v0.4.0` — shipped `v0.4.8`)
 

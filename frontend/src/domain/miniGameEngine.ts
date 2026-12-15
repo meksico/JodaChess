@@ -110,6 +110,7 @@ export type MiniGameOutcomeReason =
   | 'eliminate_all'
   | 'zero_hang_clear'
   | 'stalemate'
+  | 'blocked_stalemate'
   | 'draw'
   | 'opponent_promotion'
   | 'player_eliminated'
@@ -1061,10 +1062,8 @@ export function applyMiniGameMove(
         mineSet,
       );
       if (nextLegal.length === 0) {
-        outcome =
-          nextTurn === opponentColor
-            ? { status: 'won', reason: 'eliminate_all' }
-            : { status: 'lost', reason: 'player_eliminated' };
+        // #87: Both sides still have pawns and nobody promoted — blocked deadlock is a loss, not a win.
+        outcome = { status: 'lost', reason: 'blocked_stalemate' };
       }
     }
   } else if (winCond === 'eliminate_all') {
@@ -1074,6 +1073,39 @@ export function applyMiniGameMove(
       outcome = { status: 'won', reason: 'eliminate_all' };
     } else if (playerNonKingCount === 0) {
       outcome = { status: 'lost', reason: 'player_eliminated' };
+    } else if (!hasKingsMode(state.config.engineType)) {
+      const nextLegal = generateVariantLegalMoves(
+        nextPieces,
+        nextTurn,
+        state.config.engineType,
+        state.bounds,
+        mineSet,
+      );
+      if (nextLegal.length === 0) {
+        if (nextTurn === opponentColor) {
+          const playerLegal = generateVariantLegalMoves(
+            nextPieces,
+            state.playerColor,
+            state.config.engineType,
+            state.bounds,
+            mineSet,
+          );
+          if (playerLegal.length > 0) {
+            // #87: Prevent soft-lock when White blockades the last enemy pawn in eliminate_all drills.
+            nextTurn = state.playerColor;
+            nextFen = serializePiecesToFen(
+              nextPieces,
+              nextTurn,
+              Math.max(1, nextPlayerMoves + 1),
+            );
+            nextPositionHistory[nextPositionHistory.length - 1] = normalizePositionKey(nextFen);
+          } else {
+            outcome = { status: 'lost', reason: 'blocked_stalemate' };
+          }
+        } else {
+          outcome = { status: 'lost', reason: 'blocked_stalemate' };
+        }
+      }
     }
   } else if (winCond === 'zero_hang_win') {
     if (
@@ -1261,7 +1293,11 @@ function negamaxSearch(
       return -90000 - depth * 100;
     }
     if (!hasKingsMode(engineType)) {
-      return -50000 - depth * 100;
+      if (countNonKingPieces(pieces, side, bounds) === 0) {
+        return -50000 - depth * 100;
+      }
+      // Blocked stalemate with pieces still on the board is not an elimination win (#87).
+      return 0;
     }
     return 0;
   }
@@ -1488,15 +1524,33 @@ export function computeMiniGameHint(state: MiniGameState): MiniGameMove | null {
   const enemy: PieceColor = state.turn === 'w' ? 'b' : 'w';
   const promoRank = getPromotionRank(state.turn, state.bounds);
 
+  const hasKings = hasKingsMode(state.config.engineType);
+  const winCond = state.config.winCondition;
+
   const scored = orderMoves(legal).map((mv) => {
     const nextPieces = applyVariantMoveToPieces(state.pieces, mv);
     let score: number;
-    if (
-      !hasKingsMode(state.config.engineType) &&
-      mv.piece === 'p' &&
-      Number.parseInt(mv.to[1], 10) === promoRank
+    if (!hasKings && mv.piece === 'p' && Number.parseInt(mv.to[1], 10) === promoRank) {
+      score = 95000;
+    } else if (
+      !hasKings &&
+      (winCond === 'eliminate_all' || (winCond === 'promotion' && state.initialEnemyNonKingCount > 0)) &&
+      countNonKingPieces(nextPieces, enemy, state.bounds) === 0
     ) {
-      score = 90000;
+      score = 95000;
+    } else if (
+      !hasKings &&
+      winCond === 'promotion' &&
+      generateVariantLegalMoves(
+        nextPieces,
+        enemy,
+        state.config.engineType,
+        state.bounds,
+        mineSet,
+      ).length === 0
+    ) {
+      // #87: Avoid moves that lock all pawns into a blocked_stalemate loss.
+      score = -95000;
     } else {
       score = -negamaxSearch(
         nextPieces,
@@ -1547,7 +1601,8 @@ export function buildMiniGameTacticalSummary(
     inCheck,
     isCheckmate:
       state.outcome.reason === 'checkmate' || state.outcome.reason === 'player_checkmated',
-    isStalemate: state.outcome.reason === 'stalemate',
+    isStalemate:
+      state.outcome.reason === 'stalemate' || state.outcome.reason === 'blocked_stalemate',
     isDraw: state.outcome.status === 'draw',
     isGameOver: state.outcome.status !== 'playing',
     materialBalance: ctrl.whiteMaterial - ctrl.blackMaterial,
