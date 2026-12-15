@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
+import { HttpApiAdapter } from '../adapters/httpApiAdapter';
 import { buildDemoGamificationSummary } from '../domain/gamification';
 import type { ApiPort } from '../ports/apiPort';
 import type { AuthPort, AuthState } from '../ports/authPort';
@@ -71,6 +72,11 @@ function createMockAuth(): AuthPort {
 }
 
 describe('StreakHudPill, FatigueBanner, SettingsModal & BadgeCabinetView (#46)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     window.matchMedia = vi.fn().mockImplementation(() => ({
       matches: false,
@@ -329,5 +335,113 @@ describe('StreakHudPill, FatigueBanner, SettingsModal & BadgeCabinetView (#46)',
     });
     const toast = await screen.findByRole('status');
     expect(toast).toHaveTextContent(/Badge unlocked: Healthy Rest & Recovery/i);
+  });
+
+  it('canonicalizes legacy browser/initial Europe/Kiev timezone in SettingsModal (#86)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      locale: 'en-US',
+      calendar: 'gregory',
+      numberingSystem: 'latn',
+      timeZone: 'Europe/Kiev',
+    });
+
+    const onSave = vi.fn();
+    render(
+      <SettingsModal
+        t={COPY.en}
+        isOpen
+        initialSettings={{ timezone: 'UTC', restDays: [6], dailyGoalMin: 20, fatigueCapMin: 90 }}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    const select = screen.getByLabelText(/Local Timezone/i) as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((opt) => opt.value);
+    expect(optionValues).not.toContain('Europe/Kiev');
+    expect(optionValues.filter((val) => val === 'Europe/Kyiv')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: /Use browser \(Europe\/Kyiv\)/i }));
+    expect(select.value).toBe('Europe/Kyiv');
+
+    await user.click(screen.getByRole('button', { name: /Save Schedule/i }));
+    expect(onSave).toHaveBeenCalledWith({
+      timezone: 'Europe/Kyiv',
+      restDays: [6],
+      dailyGoalMin: 20,
+      fatigueCapMin: 90,
+    });
+  });
+
+  it('normalizes legacy initialSettings.timezone Europe/Kiev to Europe/Kyiv (#86)', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <SettingsModal
+        t={COPY.en}
+        isOpen
+        initialSettings={{
+          timezone: 'Europe/Kiev',
+          restDays: [6],
+          dailyGoalMin: 20,
+          fatigueCapMin: 90,
+        }}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    const select = screen.getByLabelText(/Local Timezone/i) as HTMLSelectElement;
+    expect(select.value).toBe('Europe/Kyiv');
+    await user.click(screen.getByRole('button', { name: /Save Schedule/i }));
+    expect(onSave).toHaveBeenCalledWith({
+      timezone: 'Europe/Kyiv',
+      restDays: [6],
+      dailyGoalMin: 20,
+      fatigueCapMin: 90,
+    });
+  });
+
+  it('HttpApiAdapter.patchMe normalizes legacy timezone and surfaces FastAPI 422 detail messages (#86)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            uid: 'dev-local-player',
+            email: 'player@jodachess.local',
+            displayName: 'Local Tester',
+            isAdmin: true,
+            settings: {
+              timezone: 'Europe/Kyiv',
+              restDays: [6],
+              dailyGoalMin: 20,
+              fatigueCapMin: 90,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            detail: [{ msg: "Value error, Invalid IANA timezone 'Mars/Olympus'." }],
+          }),
+          { status: 422, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const adapter = new HttpApiAdapter('player@jodachess.local');
+    const updated = await adapter.patchMe({ settings: { timezone: 'Europe/Kiev' } });
+    expect(updated.settings?.timezone).toBe('Europe/Kyiv');
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      settings: { timezone: 'Europe/Kyiv' },
+    });
+
+    await expect(adapter.patchMe({ settings: { timezone: 'Mars/Olympus' } })).rejects.toThrow(
+      "Invalid IANA timezone 'Mars/Olympus'.",
+    );
   });
 });

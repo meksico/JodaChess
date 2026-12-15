@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildDemoGamificationSummary,
   buildTimezoneOptions,
   computeBadgeProgressPct,
+  detectBrowserTimezone,
   filterAchievements,
+  normalizeIanaTimezone,
   toggleRestDaySelection,
 } from './gamification';
 
 describe('gamification domain helpers (#46)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('builds a complete 32-badge offline catalog across all 4 families and 4 tier ranks', () => {
     const summary = buildDemoGamificationSummary();
     expect(summary.totalBadges).toBe(32);
@@ -51,6 +56,25 @@ describe('gamification domain helpers (#46)', () => {
     expect(options[0]).toBe('Pacific/Auckland');
     expect(options[1]).toBe('Europe/Kyiv');
     expect(new Set(options).size).toBe(options.length);
+  });
+
+  it('normalizes legacy IANA aliases like Europe/Kiev to Europe/Kyiv without duplicates (#86)', () => {
+    expect(normalizeIanaTimezone(' Europe/Kiev ')).toBe('Europe/Kyiv');
+    expect(normalizeIanaTimezone('Asia/Calcutta')).toBe('Asia/Kolkata');
+    expect(normalizeIanaTimezone('   ')).toBeNull();
+
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      locale: 'en-US',
+      calendar: 'gregory',
+      numberingSystem: 'latn',
+      timeZone: 'Europe/Kiev',
+    });
+    expect(detectBrowserTimezone()).toBe('Europe/Kyiv');
+
+    const options = buildTimezoneOptions('Europe/Kiev', 'Europe/Kiev');
+    expect(options[0]).toBe('Europe/Kyiv');
+    expect(options).not.toContain('Europe/Kiev');
+    expect(options.filter((tz) => tz === 'Europe/Kyiv')).toHaveLength(1);
   });
 
   it('computes clamped badge progress percentages', () => {

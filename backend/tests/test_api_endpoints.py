@@ -362,6 +362,55 @@ def test_patch_me_updates_preferences_settings_and_rejects_privileged_fields() -
         assert bad_res.status_code == 422, f"Expected 422 for {bad}, got {bad_res.status_code}"
 
 
+def test_patch_me_canonicalizes_legacy_iana_timezone_aliases() -> None:
+    """PATCH /api/me canonicalizes legacy IANA timezone aliases like Europe/Kiev (#86)."""
+    client = _build_client()
+    headers = {"Authorization": "Bearer dev:kyiv-player@jodachess.local"}
+
+    patch_res = client.patch(
+        "/api/me",
+        headers=headers,
+        json={"settings": {"timezone": "Europe/Kiev", "restDays": [6]}},
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["settings"]["timezone"] == "Europe/Kyiv"
+
+    me_res = client.get("/api/me", headers=headers)
+    assert me_res.status_code == 200
+    assert me_res.json()["settings"]["timezone"] == "Europe/Kyiv"
+
+    summary_res = client.get("/api/gamification/summary", headers=headers)
+    assert summary_res.status_code == 200
+    summary_body = summary_res.json()
+    assert summary_body["timezone"] == "Europe/Kyiv"
+    ach_by_id = {item["badgeId"]: item for item in summary_body["achievements"]}
+    assert ach_by_id["ACH-ST-08"]["unlocked"] is True
+
+    alias_cases: tuple[tuple[str, str], ...] = (
+        ("Asia/Calcutta", "Asia/Kolkata"),
+        ("Asia/Saigon", "Asia/Ho_Chi_Minh"),
+        ("America/Buenos_Aires", "America/Argentina/Buenos_Aires"),
+        ("US/Eastern", "America/New_York"),
+        ("Etc/UTC", "UTC"),
+    )
+    for raw_tz, canonical_tz in alias_cases:
+        res = client.patch(
+            "/api/me",
+            headers=headers,
+            json={"settings": {"timezone": raw_tz}},
+        )
+        assert res.status_code == 200, f"Expected 200 for {raw_tz}, got {res.text}"
+        assert res.json()["settings"]["timezone"] == canonical_tz
+
+    for bad_tz in ("Mars/Olympus", "   "):
+        bad_res = client.patch(
+            "/api/me",
+            headers=headers,
+            json={"settings": {"timezone": bad_tz}},
+        )
+        assert bad_res.status_code == 422
+
+
 def test_game_session_and_extended_self_review_telemetry_flow() -> None:
     """POST /api/games/session issues server gameId and POST /api/games persists v0.2.0 fields."""
     client = _build_client(admin_emails=frozenset({"admin@jodachess.local"}))

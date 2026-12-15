@@ -12,6 +12,7 @@ import { defaultAuthAdapter } from './firebaseAuthAdapter';
 import {
   buildDemoGamificationSummary,
   DEFAULT_USER_SETTINGS,
+  normalizeIanaTimezone,
 } from '../domain/gamification';
 import {
   buildOfflineExamSessionResponse,
@@ -405,64 +406,91 @@ export class HttpApiAdapter implements ApiPort {
 
   async patchMe(payload: UserProfilePatchRequest): Promise<UserSession> {
     const isFirebaseMode = this.auth?.provider === 'firebase';
+    const normalizedTimezone =
+      payload.settings?.timezone !== undefined
+        ? (normalizeIanaTimezone(payload.settings.timezone) ?? payload.settings.timezone)
+        : undefined;
+    const outboundPayload: UserProfilePatchRequest = payload.settings
+      ? {
+          ...payload,
+          settings: {
+            ...payload.settings,
+            ...(normalizedTimezone !== undefined ? { timezone: normalizedTimezone } : {}),
+          },
+        }
+      : payload;
+
+    let response: Response;
     try {
-      const response = await this.authorizedFetch('/api/me', {
+      response = await this.authorizedFetch('/api/me', {
         method: 'PATCH',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(outboundPayload),
       });
-      if (response.ok) {
-        const updated = (await response.json()) as UserSession;
-        if (updated.settings) {
-          this.localSettings = { ...updated.settings };
-          this.localSettingsConfigured = true;
-        }
-        return updated;
-      }
-      if (response.status === 401) {
-        throw new AuthUnauthorizedError();
-      }
-      if (response.status === 403) {
-        throw new AuthForbiddenError();
-      }
-      let detail = `Profile update failed (${response.status})`;
-      try {
-        const body = (await response.json()) as { detail?: string };
-        if (typeof body.detail === 'string' && body.detail.trim()) {
-          detail = body.detail;
-        }
-      } catch {
-        // Keep default detail
-      }
-      throw new Error(detail);
     } catch (err) {
       if (
         err instanceof AuthUnauthorizedError ||
         err instanceof AuthForbiddenError ||
-        isFirebaseMode ||
-        (err instanceof Error && err.message.includes('Profile update failed'))
+        isFirebaseMode
       ) {
         throw err;
       }
-      // Offline preview fallback (dev mode only)
-    }
-    if (payload.settings) {
-      this.localSettings = {
-        timezone: payload.settings.timezone ?? this.localSettings.timezone,
-        restDays: payload.settings.restDays ?? this.localSettings.restDays,
-        dailyGoalMin: payload.settings.dailyGoalMin ?? this.localSettings.dailyGoalMin,
-        fatigueCapMin: payload.settings.fatigueCapMin ?? this.localSettings.fatigueCapMin,
+      // Offline preview fallback (dev mode only when backend is unreachable)
+      if (outboundPayload.settings) {
+        this.localSettings = {
+          timezone: outboundPayload.settings.timezone ?? this.localSettings.timezone,
+          restDays: outboundPayload.settings.restDays ?? this.localSettings.restDays,
+          dailyGoalMin: outboundPayload.settings.dailyGoalMin ?? this.localSettings.dailyGoalMin,
+          fatigueCapMin: outboundPayload.settings.fatigueCapMin ?? this.localSettings.fatigueCapMin,
+        };
+        if (
+          outboundPayload.settings.timezone !== undefined ||
+          outboundPayload.settings.restDays !== undefined
+        ) {
+          this.localSettingsConfigured = true;
+        }
+      }
+      return {
+        uid: 'dev-local-player',
+        email: this.devEmail,
+        displayName: 'Local Tester',
+        isAdmin: true,
+        settings: { ...this.localSettings },
       };
-      if (payload.settings.timezone !== undefined || payload.settings.restDays !== undefined) {
+    }
+
+    if (response.ok) {
+      const updated = (await response.json()) as UserSession;
+      if (updated.settings) {
+        this.localSettings = { ...updated.settings };
         this.localSettingsConfigured = true;
       }
+      return updated;
     }
-    return {
-      uid: 'dev-local-player',
-      email: this.devEmail,
-      displayName: 'Local Tester',
-      isAdmin: true,
-      settings: { ...this.localSettings },
-    };
+    if (response.status === 401) {
+      throw new AuthUnauthorizedError();
+    }
+    if (response.status === 403) {
+      throw new AuthForbiddenError();
+    }
+    let detail = `Profile update failed (${response.status})`;
+    try {
+      const body = (await response.json()) as {
+        detail?: string | Array<{ msg?: string }>;
+      };
+      if (typeof body.detail === 'string' && body.detail.trim()) {
+        detail = body.detail.trim();
+      } else if (Array.isArray(body.detail) && body.detail.length > 0) {
+        const messages = body.detail
+          .map((item) => item?.msg?.replace(/^Value error,\s*/i, '').trim())
+          .filter((msg): msg is string => Boolean(msg));
+        if (messages.length > 0) {
+          detail = messages.join('; ');
+        }
+      }
+    } catch {
+      // Keep default detail
+    }
+    throw new Error(detail);
   }
 
   async getGamificationSummary(): Promise<GamificationSummaryResponse> {

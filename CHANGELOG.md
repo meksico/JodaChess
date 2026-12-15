@@ -2,6 +2,11 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.11] - 2026-12-15
+
+### Fixed
+- Fixed `#86` (`[BUG] Timezone settings save error`, Parent `#46`, `0.4.10` reserved for open PR `#88`/`#87`): added `"tzdata>=2024.1"` to `pyproject.toml` dependencies, canonicalized legacy IANA backward-link timezone identifiers (`Europe/Kiev` → `Europe/Kyiv`, `Asia/Calcutta` → `Asia/Kolkata`, `America/Buenos_Aires` → `America/Argentina/Buenos_Aires`, etc.) in `backend/src/jodachess/domain/models.py` (`LEGACY_IANA_TIMEZONE_ALIASES`, `canonicalize_iana_timezone`, `_validate_iana_timezone`) and `backend/src/jodachess/domain/streak_engine.py` (`resolve_zone_info`), mirrored canonicalization in `frontend/src/domain/gamification.ts` (`normalizeIanaTimezone`, `detectBrowserTimezone`, `buildTimezoneOptions`), `SettingsModal.tsx`, and `HttpApiAdapter.patchMe` (also surfacing FastAPI array `422` `detail` errors cleanly without swallowing HTTP errors into offline dev fallback), and added backend, Vitest, and Playwright E2E regression tests (`REQ-USER-002`, `REQ-GAM-001`, `REQ-UX-008`).
+
 ## [0.4.9] - 2026-12-09
 
 ### Deployed

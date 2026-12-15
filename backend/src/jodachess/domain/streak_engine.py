@@ -29,6 +29,7 @@ from jodachess.domain.models import (
     UserProfile,
     UserStreakState,
     WeeklyLoopRatio,
+    canonicalize_iana_timezone,
 )
 from jodachess.domain.progression_gate import GateDecision, SessionScoreMetrics
 
@@ -151,10 +152,11 @@ def format_utc_iso(dt: datetime) -> str:
 
 
 def resolve_zone_info(tz_name: str) -> ZoneInfo:
-    """Resolve an IANA timezone name via zoneinfo with safe UTC fallback."""
-    cleaned = tz_name.strip() if tz_name else "UTC"
+    """Resolve an IANA timezone name (canonicalizing legacy aliases) with UTC fallback."""
+    canonical = canonicalize_iana_timezone(tz_name) if tz_name else ""
+    target = canonical or "UTC"
     try:
-        return ZoneInfo(cleaned)
+        return ZoneInfo(target)
     except (ZoneInfoNotFoundError, ValueError, KeyError):
         return ZoneInfo("UTC")
 
