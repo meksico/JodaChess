@@ -2,6 +2,11 @@
 
 All notable changes to **JodaChess** are documented in this file following [Semantic Versioning](https://semver.org/).
 
+## [0.4.10] - 2026-12-15
+
+### Fixed
+- Fixed `#87` in `frontend/src/domain/miniGameEngine.ts` (`applyMiniGameMove`, `negamaxSearch`, `computeMiniGameHint`, `buildMiniGameTacticalSummary`) and `frontend/src/shared/i18n.ts`: blocked kingless pawn deadlocks (`MG-1.1.2` `kingless_pawns`, `promotion` win condition) now adjudicate as `{ status: 'lost', reason: 'blocked_stalemate' }` (`0/100`) instead of falsely reporting `'won'` / `'eliminate_all'`, `eliminate_all` blockades avoid turn soft-locks when the player still has legal moves, and hint/minimax evaluation no longer treats blocking deadlocks as winning lines; added unit & `MiniGameArena` regression tests (`REQ-CURR-002`, `REQ-CURR-003`).
+
 ## [0.4.9] - 2026-12-09
 
 ### Deployed

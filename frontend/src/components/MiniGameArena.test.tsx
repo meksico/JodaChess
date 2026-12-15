@@ -605,4 +605,95 @@ describe('MiniGameArena (#39)', () => {
     const submitted = vi.mocked(api.submitCurriculumSession).mock.calls[0][0];
     expect(submitted.attempts[0].solved).toBe(true);
   });
+
+  it('marks blocked MG-1.1.2 kingless pawn deadlock as lost with 0/100 instead of won (#87)', async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(async (payload) => ({
+      sessionId: payload.sessionId,
+      moduleId: payload.moduleId,
+      phaseId: 'phase_1',
+      idempotentReplay: false,
+      score100: 0,
+      stars: 0,
+      accuracyPct: 0,
+      passedGate: false,
+      gateReason: 'Objective not completed.',
+      progress: makeProgress({
+        moduleId: payload.moduleId,
+        status: 'unlocked',
+        bestScore100: 0,
+        stars: 0,
+        attemptsCount: 1,
+      }),
+      unlockedModuleIds: [],
+      unlockedPhaseIds: [],
+      mistakeVaultUpdated: [],
+      remedialModuleIds: [],
+      recordedAt: '2026-12-15T12:00:00Z',
+    }));
+
+    const blockedPawnEx: Phase1ExerciseSpec = {
+      exerciseId: 'ex_mg_1_1_2_01',
+      moduleId: 'mg_1_1_2',
+      phaseId: 'phase_1',
+      mode: 'SANDBOX_DRILL',
+      fen: '8/8/6p1/p1p1p1Pp/2P1P2P/P7/8/8 w - - 0 1',
+      playerColor: 'w',
+      themeTags: ['kingless_pawns', 'promotion'],
+      ratingBand: 500,
+      prompt: {
+        en: 'Race eight pawns across the board with no kings and promote first.',
+        uk: 'Проведіть одного з восьми пішаків першим у грі без королів.',
+      },
+      sandboxConfig: {
+        engineType: 'kingless_pawns',
+        boardDimensions: { files: 8, ranks: 8 },
+        botLevel: 1,
+        winCondition: 'promotion',
+        parMoves: 12,
+        maxMovesLimit: 30,
+        boardMask: [],
+        gemSquares: [],
+        mineSquares: [],
+        scriptedOpponentMoves: [],
+      },
+    };
+
+    render(
+      <MiniGameArena
+        t={COPY.en}
+        lang="en"
+        phase={PHASE_1}
+        module={makeModule({ moduleId: 'mg_1_1_2', code: 'MG-1.1.2' })}
+        progress={makeProgress({ moduleId: 'mg_1_1_2' })}
+        exercise={blockedPawnEx}
+        visualAids={DEFAULT_VISUAL_AIDS}
+        api={api}
+        onChangeTab={vi.fn()}
+        onToggleLang={vi.fn()}
+        onBackToRoadmap={vi.fn()}
+        onBackToBoard={vi.fn()}
+        onProgressUpdated={vi.fn()}
+        onNotify={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'a3' }));
+    await user.click(screen.getByRole('button', { name: 'a4' }));
+
+    await waitFor(() => {
+      expect(document.getElementById(ANCHORS.learnArenaResult)).not.toBeNull();
+    });
+
+    const resultPanel = document.getElementById(ANCHORS.learnArenaResult)!;
+    expect(resultPanel).toHaveTextContent(/Drill Missed/i);
+    expect(resultPanel).toHaveTextContent(/Position blocked/i);
+    expect(resultPanel).toHaveTextContent(/0\/100/);
+    expect(resultPanel).not.toHaveTextContent(/Drill Cleared/i);
+    expect(resultPanel).not.toHaveTextContent(/All opponent targets cleared/i);
+
+    expect(api.submitCurriculumSession).toHaveBeenCalledTimes(1);
+    const submitted = vi.mocked(api.submitCurriculumSession).mock.calls[0][0];
+    expect(submitted.attempts[0].solved).toBe(false);
+  });
 });
